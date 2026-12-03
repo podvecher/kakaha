@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kakaha — Клуб Димаса и Лёхи 💩</title>
+<style>
+  :root {
+    --bg: #140f0c;
+    --bg2: #1f1712;
+    --card: #281e18;
+    --card-hover: #33261e;
+    --border: #423127;
+    --text: #f5ebe0;
+    --muted: #b39c8d;
+    --accent: #e5a93c;
+    --accent2: #8bc34a;
+    --danger: #ef5350;
+    --dimas: #4ade80;
+    --leha: #38bdf8;
+    --gold: #fbbf24;
+    --radius: 14px;
+    --shadow: 0 8px 28px rgba(0,0,0,0.45);
+  }
+  [data-theme="jungle"] {
+    --bg: #0b1410; --bg2: #12211a; --card: #182b22; --card-hover: #20382d;
+    --border: #2a4a3b; --text: #e8f5ee; --muted: #8fb3a1; --accent: #34d399; --accent2: #fbbf24;
+  }
+  [data-theme="neon"] {
+    --bg: #0c0a18; --bg2: #151229; --card: #1d1938; --card-hover: #27224a;
+    --border: #372f66; --text: #f0eeff; --muted: #a199cc; --accent: #c084fc; --accent2: #38bdf8;
+  }
+  [data-theme="obsidian"] {
+    --bg: #0d0d0f; --bg2: #16161a; --card: #1e1e24; --card-hover: #282830;
+    --border: #32323d; --text: #f4f4f6; --muted: #9898a6; --accent: #f59e0b; --accent2: #10b981;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select, textarea {
+    font-family: inherit;
+    color: var(--text);
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 14px;
+    outline: none;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 600;
+    transition: transform .1s, background .15s, border-color .15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  button:hover { background: var(--card-hover); border-color: var(--accent); }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--accent); color: #16110e; border-color: var(--accent); }
+  button.primary:hover { filter: brightness(1.1); }
+  button.danger { background: rgba(239,83,80,.15); border-color: var(--danger); color: #ff8a80; }
+  button.danger:hover { background: rgba(239,83,80,.3); }
+  button.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(20,15,12,0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+  }
+  .header-inner {
+    max-width: 1260px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-logo {
+    font-size: 30px; cursor: pointer; user-select: none;
+    transition: transform .2s;
+  }
+  .brand-logo:hover { transform: rotate(-12deg) scale(1.15); }
+  .brand h1 { font-size: 20px; letter-spacing: .5px; color: var(--accent); }
+  .brand span { font-size: 11px; color: var(--muted); display: block; margin-top: -2px; }
+
+  .user-switch {
+    display: inline-flex; background: var(--bg); padding: 4px;
+    border-radius: 12px; border: 1px solid var(--border); gap: 4px;
+  }
+  .user-btn {
+    border: none; background: transparent; padding: 6px 14px; border-radius: 9px;
+    font-weight: 700; font-size: 13px; color: var(--muted);
+  }
+  .user-btn.active-dimas { background: rgba(74,222,128,.2); color: var(--dimas); box-shadow: inset 0 0 0 1px var(--dimas); }
+  .user-btn.active-leha { background: rgba(56,189,248,.2); color: var(--leha); box-shadow: inset 0 0 0 1px var(--leha); }
+
+  .header-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .sync-dot.ok { background: var(--dimas); box-shadow: 0 0 8px var(--dimas); }
+  .sync-dot.err { background: var(--danger); }
+
+  /* Navigation */
+  nav {
+    max-width: 1260px; margin: 12px auto 0; padding: 0 16px;
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .tab-btn {
+    background: var(--card); border: 1px solid var(--border);
+    padding: 8px 13px; border-radius: 11px; font-size: 13px; color: var(--muted);
+  }
+  .tab-btn.active {
+    background: var(--accent); color: #140f0c; border-color: var(--accent); font-weight: 700;
+  }
+  .badge-cnt {
+    background: rgba(0,0,0,.28); color: inherit; font-size: 11px;
+    padding: 1px 6px; border-radius: 20px; margin-left: 2px;
+  }
+
+  /* Main layout */
+  main { max-width: 1260px; margin: 14px auto 40px; padding: 0 16px; }
+  .panel { display: none; animation: fadeIn .2s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; align-items: start; }
+  .grid-even { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid-2, .grid-even { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  }
+  .card h2 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+
+  /* Ticker */
+  .ticker {
+    max-width: 1260px; margin: 10px auto 0; padding: 0 16px;
+  }
+  .ticker-box {
+    background: var(--bg2); border: 1px dashed var(--border); border-radius: 10px;
+    padding: 7px 12px; font-size: 12.5px; color: var(--muted);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+
+  /* Wheel */
+  .wheel-wrap {
+    position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 0;
+  }
+  .pointer {
+    width: 0; height: 0;
+    border-left: 14px solid transparent; border-right: 14px solid transparent;
+    border-top: 26px solid var(--accent);
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,.6));
+    margin-bottom: -10px; z-index: 5;
+  }
+  canvas#wheelCanvas {
+    max-width: 100%; height: auto; border-radius: 50%;
+    box-shadow: 0 0 0 6px var(--border), 0 14px 40px rgba(0,0,0,.65);
+  }
+  .wheel-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 13px;
+  }
+  .wheel-item .left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .wheel-item .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .dot-user { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .dot-dimas { background: var(--dimas); }
+  .dot-leha { background: var(--leha); }
+  .dot-auto { background: var(--accent); }
+
+  /* Autocomplete */
+  .ac-wrap { position: relative; flex: 1; min-width: 200px; }
+  .ac-wrap input { width: 100%; }
+  .ac-list {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+    background: var(--bg2); border: 1px solid var(--accent); border-radius: 10px;
+    margin-top: 4px; max-height: 280px; overflow-y: auto; box-shadow: var(--shadow);
+    display: none;
+  }
+  .ac-list.open { display: block; }
+  .ac-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer;
+    border-bottom: 1px solid var(--border);
+  }
+  .ac-item:hover { background: var(--card-hover); }
+  .ac-item img { width: 34px; height: 48px; object-fit: cover; border-radius: 5px; background: var(--bg); flex-shrink: 0; }
+
+  /* Diary dual cards */
+  .diary-item {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+    margin-bottom: 8px; overflow: hidden; transition: border-color .15s;
+  }
+  .diary-item:hover { border-color: var(--accent); }
+  .diary-head {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer;
+  }
+  .poster-sm {
+    width: 38px; height: 54px; object-fit: cover; border-radius: 6px;
+    background: var(--card); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+  .diary-meta { flex: 1; min-width: 0; }
+  .diary-title { font-weight: 700; font-size: 14.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dual-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .u-pill {
+    font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 8px;
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  }
+  .u-pill.dimas { background: rgba(74,222,128,.14); color: var(--dimas); border: 1px solid rgba(74,222,128,.35); }
+  .u-pill.leha { background: rgba(56,189,248,.14); color: var(--leha); border: 1px solid rgba(56,189,248,.35); }
+  .u-pill.empty { background: transparent; color: var(--muted); border: 1px dashed var(--border); font-weight: 500; }
+  .u-pill.dropped { opacity: .85; text-decoration: line-through; }
+
+  .diary-body {
+    display: none; padding: 12px; border-top: 1px solid var(--border); background: rgba(0,0,0,.18);
+  }
+  .diary-item.open .diary-body { display: block; }
+  .dual-reviews { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  @media (max-width: 720px) { .dual-reviews { grid-template-columns: 1fr; } }
+  .rev-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+  }
+  .rev-box.dimas { border-top: 3px solid var(--dimas); }
+  .rev-box.leha { border-top: 3px solid var(--leha); }
+
+  /* Pills & tags */
+  .tag {
+    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 20px;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+  }
+  .pill-filter { background: var(--bg2); border: 1px solid var(--border); padding: 6px 11px; border-radius: 20px; font-size: 12.5px; color: var(--muted); }
+  .pill-filter.active { background: var(--accent); color: #140f0c; border-color: var(--accent); font-weight: 700; }
+
+  /* Bingo */
+  .bingo-grid { display: grid; gap: 8px; margin-top: 12px; }
+  .bingo-cell {
+    background: var(--bg2); border: 2px solid var(--border); border-radius: 12px;
+    padding: 12px 10px; min-height: 92px; cursor: pointer; position: relative;
+    display: flex; flex-direction: column; justify-content: space-between; text-align: center;
+    font-size: 13px; transition: transform .12s, border-color .15s;
+  }
+  .bingo-cell:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .bingo-cell.has-dimas { border-color: var(--dimas); background: rgba(74,222,128,.09); }
+  .bingo-cell.has-leha { border-color: var(--leha); background: rgba(56,189,248,.09); }
+  .bingo-cell.has-both {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, rgba(74,222,128,.16), rgba(56,189,248,.16));
+  }
+  .bingo-marks { display: flex; justify-content: center; gap: 6px; margin-top: 8px; font-size: 11px; font-weight: 700; }
+
+  /* Playoff */
+  .bracket-rounds { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 10px; }
+  .round-col { min-width: 230px; display: flex; flex-direction: column; justify-content: space-around; gap: 12px; }
+  .match-card {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 8px;
+  }
+  .match-slot {
+    padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .match-slot:hover { background: var(--card-hover); }
+  .match-slot.winner { background: rgba(229,169,60,.22); color: var(--accent); font-weight: 700; }
+  .match-vs { text-align: center; font-size: 11px; color: var(--muted); margin: 3px 0; display: flex; justify-content: space-between; align-items: center; }
+
+  /* Stats */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center;
+  }
+  .kpi .val { font-size: 28px; font-weight: 800; color: var(--accent); margin: 4px 0; }
+  .kpi .lbl { font-size: 12px; color: var(--muted); }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+  .bar-track { flex: 1; height: 14px; background: var(--bg); border-radius: 7px; overflow: hidden; display: flex; gap: 2px; }
+  .bar-fill-d { background: var(--dimas); height: 100%; }
+  .bar-fill-l { background: var(--leha); height: 100%; }
+
+  /* Feed */
+  .feed-item {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; margin-bottom: 8px;
+  }
+  .feed-icon { font-size: 20px; width: 32px; text-align: center; flex-shrink: 0; }
+  .feed-time { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Modals */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 100;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--card); border: 1px solid var(--accent); border-radius: 16px;
+    max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.7);
+  }
+  .modal h3 { margin-bottom: 12px; color: var(--accent); }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 200;
+    background: var(--card); border: 1px solid var(--accent); color: var(--text);
+    padding: 11px 16px; border-radius: 12px; box-shadow: var(--shadow);
+    font-size: 13.5px; font-weight: 600; opacity: 0; transform: translateY(14px);
+    transition: all .22s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .coin-anim { display: inline-block; animation: spinCoin .55s ease; }
+  @keyframes spinCoin { 0% { transform: rotateY(0); } 100% { transform: rotateY(720deg); } }
+
+  /* Filter chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip {
+    padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer;
+    background: var(--bg2); border: 1px solid var(--border); color: var(--muted); user-select: none;
+  }
+  .chip.on { background: rgba(239,83,80,.2); border-color: var(--danger); color: #ffab91; }
+  .chip.good { background: rgba(74,222,128,.2); border-color: var(--dimas); color: var(--dimas); }
+</style>
+</head>
+<body data-theme="kakaha">
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-logo" onclick="playPoopEasterEgg()" title="Нажми для прикола">💩</div>
+      <div>
+        <h1>Kakaha</h1>
+        <span>Клуб Димаса и Лёхи • Кино & Игры</span>
+      </div>
+    </div>
+
+    <div class="user-switch" title="Кто сейчас сидит за пультом?">
+      <button id="btnUserDimas" class="user-btn" onclick="setUser('dimas')">👑 Димас</button>
+      <button id="btnUserLeha" class="user-btn" onclick="setUser('leha')">🧻 Лёха</button>
+    </div>
+
+    <div class="header-tools">
+      <select id="themeSelect" onchange="setTheme(this.value)" title="Тема оформления">
+        <option value="kakaha">💩 Какаха</option>
+        <option value="jungle">🌿 Джунгли</option>
+        <option value="neon">⚡ Неон</option>
+        <option value="obsidian">🖤 Обсидиан</option>
+      </select>
+      <select id="soundSelect" onchange="setSound(this.value)" title="Звуки">
+        <option value="poop">💨 Туалетные</option>
+        <option value="soft">🔔 Мягкие</option>
+        <option value="8bit">👾 8-бит</option>
+        <option value="off">🔇 Без звука</option>
+      </select>
+      <button class="small" onclick="syncCloud(true)" title="Синхронизировать с облаком">
+        <span id="syncDot" class="sync-dot"></span> 🔄
+      </button>
+      <button class="small" onclick="openModal('settingsModal')">🔌 API & Облако</button>
+    </div>
+  </div>
+</header>
+
+<div class="ticker">
+  <div class="ticker-box">
+    <span id="tickerText">🧻 Лента пока пуста — закрутите колесо или вбросьте друг другу шедевр!</span>
+    <button class="small" onclick="switchTab('feed')">Вся лента →</button>
+  </div>
+</div>
+
+<nav id="mainNav">
+  <button class="tab-btn active" data-tab="wheel">🎡 Колесо</button>
+  <button class="tab-btn" data-tab="filters">⚙️ Фильтры</button>
+  <button class="tab-btn" data-tab="playoff">🏆 Плей-офф</button>
+  <button class="tab-btn" data-tab="bingo">🎯 Гонка Бинго</button>
+  <button class="tab-btn" data-tab="backlog">📋 Бэклог & Вбросы <span id="badgeDrops" class="badge-cnt">0</span></button>
+  <button class="tab-btn" data-tab="diary">📖 Дневник <span id="badgeDiary" class="badge-cnt">0</span></button>
+  <button class="tab-btn" data-tab="stats">📊 Стата</button>
+  <button class="tab-btn" data-tab="feed">📰 Лента</button>
+</nav>
+
+<main>
+  <!-- 1. WHEEL -->
+  <section id="tab-wheel" class="panel active">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>🎡 Колесо Судьбы</span>
+          <div class="row">
+            <select id="wheelMode" style="padding:4px 8px;font-size:12px;">
+              <option value="normal">Обычное</option>
+              <option value="elim">На выбывание</option>
+            </select>
+            <label class="muted" style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" id="useMods" style="width:auto;"> Модификаторы
+            </label>
+          </div>
+        </h2>
+
+        <div class="wheel-wrap">
+          <div class="pointer"></div>
+          <canvas id="wheelCanvas" width="430" height="430"></canvas>
+        </div>
+
+        <div class="row" style="justify-content:center;margin-top:10px;">
+          <button id="spinBtn" class="primary" style="padding:11px 24px;font-size:15px;" onclick="spinWheel()">
+            💩 Крутить (Пробел)
+          </button>
+          <button onclick="chaosWheel()" title="Перемешать веса и подкинуть сюрприз">🌪️ Хаос колеса</button>
+          <label class="muted" style="font-size:12px;">
+            Сек: <b id="spinSecVal">6</b>
+            <input type="range" id="spinSec" min="3" max="15" value="6" oninput="document.getElementById('spinSecVal').textContent=this.value" style="width:70px;vertical-align:middle;">
+          </label>
+        </div>
+
+        <div class="row" style="justify-content:center;margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <button class="small" onclick="loadPoolFromFilters()">🎲 Нарандомить из базы</button>
+          <button class="small" onclick="loadWheelFromRecommendations()">📨 Из вбросов друга</button>
+          <button class="small" onclick="loadWheelFromBacklog()">📋 Из моего бэклога</button>
+          <button class="small" onclick="clearWheel()">🚽 Смыть всё</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Участники (<span id="wheelCount">0</span>)</span>
+          <span class="muted" style="font-size:11px;">🟢 Димас • 🔵 Лёха • 🟡 База</span>
+        </h2>
+
+        <div class="row" style="margin-bottom:10px;">
+          <div class="ac-wrap">
+            <input id="wheelAddInput" placeholder="Добавить фильм или игру (с поиском)..." autocomplete="off">
+            <div id="wheelAcList" class="ac-list"></div>
+          </div>
+          <select id="wheelAddType" style="width:92px;">
+            <option value="movie">🎬 Кино</option>
+            <option value="game">🎮 Игра</option>
+          </select>
+          <button class="primary" onclick="addManualToWheel()">+</button>
+        </div>
+
+        <div id="wheelList" class="col" style="max-height:460px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. FILTERS -->
+  <section id="tab-filters" class="panel">
+    <div class="grid-even">
+      <div class="card">
+        <h2>⚙️ Настройки рандома</h2>
+        <div class="col">
+          <div class="row">
+            <label>Что ищем:</label>
+            <select id="fMediaType" onchange="toggleFilterBoxes()">
+              <option value="movie">🎬 Фильмы (TMDB / Локалка)</option>
+              <option value="game">🎮 Игры (RAWG / Локалка)</option>
+              <option value="mix">🎲 Микс (Кино + Игры)</option>
+            </select>
+          </div>
+          <div class="row">
+            <label>Слотов на колесе: <b id="fSlotsVal">8</b></label>
+            <input type="range" id="fSlots" min="4" max="16" value="8" oninput="document.getElementById('fSlotsVal').textContent=this.value">
+          </div>
+          <div class="row">
+            <label>Годы:</label>
+            <input type="number" id="fYearFrom" value="1985" style="width:85px;"> —
+            <input type="number" id="fYearTo" value="2026" style="width:85px;">
+          </div>
+          <div class="row">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="fAntiRepeat" checked style="width:auto;">
+              Умный анти-повтор (скрывать всё из Дневника и Бан-листа)
+            </label>
+          </div>
+
+          <div id="movieFilterBox" class="col" style="border-top:1px solid var(--border);padding-top:10px;">
+            <b>🎬 Фильтры для кино</b>
+            <div class="row">
+              <label>Мин. рейтинг:</label>
+              <input type="number" id="fMinRating" value="5.5" step="0.1" min="0" max="10" style="width:75px;">
+              <label>Мин. оценок:</label>
+              <input type="number" id="fMinVotes" value="500" step="100" min="0" style="width:95px;">
+            </div>
+            <div>
+              <div class="muted">Исключить жанры (нажми, чтобы вычеркнуть):</div>
+              <div id="movieExclGenres" class="chips"></div>
+            </div>
+            <div>
+              <div class="muted">Исключить страны:</div>
+              <div id="movieExclCountries" class="chips"></div>
+            </div>
+          </div>
+
+          <div id="gameFilterBox" class="col" style="border-top:1px solid var(--border);padding-top:10px;display:none;">
+            <b>🎮 Фильтры для игр</b>
+            <div class="row">
+              <label>Мин. Metacritic:</label>
+              <input type="number" id="fMinMeta" value="60" min="0" max="100" style="width:80px;">
+              <label>Платформа:</label>
+              <select id="fPlatform">
+                <option value="4">PC</option>
+                <option value="">Любая</option>
+                <option value="187,18">PlayStation</option>
+                <option value="186,1">Xbox</option>
+                <option value="7">Switch</option>
+              </select>
+            </div>
+            <div>
+              <div class="muted">Исключить жанры игр:</div>
+              <div id="gameExclGenres" class="chips"></div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:8px;">
+            <button class="primary" onclick="loadPoolFromFilters(); switchTab('wheel');">🎲 Собрать в колесо</button>
+            <button onclick="saveCurrentPreset()">💾 Сохранить пресет</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <h2>⚡ Пресеты фильтров</h2>
+          <div id="presetsList" class="col"></div>
+        </div>
+        <div class="card">
+          <h2>🚫 Бан-лист (Смыто навсегда)</h2>
+          <div id="banListBox" class="col" style="max-height:240px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PLAYOFF -->
+  <section id="tab-playoff" class="panel">
+    <div class="card">
+      <h2>
+        <span>🏆 Плей-офф сетка (1 на 1)</span>
+        <div class="row">
+          <select id="poSize" style="padding:4px 8px;">
+            <option value="4">4 участника</option>
+            <option value="8" selected>8 участников</option>
+            <option value="16">16 участников</option>
+          </select>
+          <button class="small primary" onclick="startPlayoff('wheel')">Из колеса</button>
+          <button class="small" onclick="startPlayoff('filters')">🎲 По фильтрам</button>
+          <button class="small" onclick="startPlayoff('backlog')">📋 Из бэклога</button>
+          <button class="small" onclick="autoRoundPlayoff()">🪙 Авто-раунд</button>
+        </div>
+      </h2>
+      <div id="playoffArea" style="margin-top:12px;">
+        <p class="muted">Выбери источник сверху — сетка столкнёт тайтлы лбами. В спорных парах жми «🪙 Монетка»!</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. BINGO RACE -->
+  <section id="tab-bingo" class="panel">
+    <div class="card">
+      <h2>
+        <span>🎯 Гонка Бинго: Димас vs Лёха</span>
+        <div class="row">
+          <select id="bingoSize" style="padding:4px 8px;">
+            <option value="3">3×3</option>
+            <option value="4" selected>4×4</option>
+          </select>
+          <button class="small primary" onclick="generateBingo()">🎲 Новая доска</button>
+          <button class="small" onclick="addCustomBingoTask()">+ Своё условие</button>
+        </div>
+      </h2>
+
+      <div class="row" style="justify-content:space-between;background:var(--bg2);padding:10px 14px;border-radius:11px;border:1px solid var(--border);">
+        <div style="color:var(--dimas);font-weight:700;">👑 Димас: <span id="bingoScoreDimas">0 кл. / 0 лин.</span></div>
+        <div class="muted" style="font-size:12px;">Клик по клетке отмечает её за активного игрока (<b id="bingoActiveLabel">Димас</b>)</div>
+        <div style="color:var(--leha);font-weight:700;">🧻 Лёха: <span id="bingoScoreLeha">0 кл. / 0 лин.</span></div>
+      </div>
+
+      <div id="bingoGrid" class="bingo-grid"></div>
+    </div>
+  </section>
+
+  <!-- 5. BACKLOG & RECOMMENDATIONS -->
+  <section id="tab-backlog" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>📋 Бэклог и Вбросы</span>
+          <div class="row">
+            <button class="pill-filter active" data-bl="incoming" onclick="setBacklogFilter('incoming',this)">📨 Вбросы мне</button>
+            <button class="pill-filter" data-bl="mine" onclick="setBacklogFilter('mine',this)">📋 Мой бэклог</button>
+            <button class="pill-filter" data-bl="friend" onclick="setBacklogFilter('friend',this)">👀 У друга</button>
+          </div>
+        </h2>
+        <div id="backlogList" class="col" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>📨 Сделать вброс другу (<span id="friendNameTarget">Лёхе</span>)</h2>
+        <p class="muted" style="margin-bottom:10px;">Подкинь корешу фильм или игру — залетит прямо к нему во вкладку «Вбросы мне» и в Ленту событий.</p>
+        <div class="col">
+          <div class="row">
+            <div class="ac-wrap">
+              <input id="recInput" placeholder="Название фильма или игры..." autocomplete="off">
+              <div id="recAcList" class="ac-list"></div>
+            </div>
+            <select id="recType" style="width:95px;">
+              <option value="movie">🎬 Кино</option>
+              <option value="game">🎮 Игра</option>
+            </select>
+          </div>
+          <textarea id="recNote" rows="3" placeholder="Комментарий для друга (например: Посмотри обязательно, концовка отвал башки!)"></textarea>
+          <div class="row">
+            <button class="primary" onclick="submitRecommendation(true)">💩 Вбросить другу</button>
+            <button onclick="submitRecommendation(false)">📋 Добавить себе в бэклог</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. DIARY (DUAL CARDS) -->
+  <section id="tab-diary" class="panel">
+    <div class="card">
+      <h2>
+        <span>📖 Общий Дневник (Двойные карточки)</span>
+        <div class="row">
+          <button class="small" onclick="exportJSON()">⬇️ Экспорт JSON</button>
+          <button class="small" onclick="document.getElementById('importFile').click()">⬆️ Импорт JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+        </div>
+      </h2>
+
+      <!-- Quick Add -->
+      <div class="row" style="background:var(--bg2);padding:10px;border-radius:11px;border:1px solid var(--border);margin-bottom:12px;">
+        <div class="ac-wrap">
+          <input id="diaryAddInput" placeholder="Добавить запись в дневник (подсказки с постерами)..." autocomplete="off">
+          <div id="diaryAcList" class="ac-list"></div>
+        </div>
+        <select id="diaryAddType" style="width:92px;">
+          <option value="movie">🎬 Кино</option>
+          <option value="game">🎮 Игра</option>
+        </select>
+        <select id="diaryAddStatus" style="width:130px;">
+          <option value="done">✅ Пройдено</option>
+          <option value="playing">⏳ В процессе</option>
+          <option value="dropped">🚽 Слито (Дроп)</option>
+        </select>
+        <input type="number" id="diaryAddRating" min="1" max="10" placeholder="1-10" style="width:72px;">
+        <button class="primary" onclick="addDiaryEntry()">+ Записать</button>
+      </div>
+
+      <!-- Filters -->
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <div class="row">
+          <button class="pill-filter active" onclick="setDiaryFilter('all',this)">Все</button>
+          <button class="pill-filter" onclick="setDiaryFilter('dimas',this)">👑 Димас</button>
+          <button class="pill-filter" onclick="setDiaryFilter('leha',this)">🧻 Лёха</button>
+          <button class="pill-filter" onclick="setDiaryFilter('shared',this)">🤝 Общие</button>
+          <button class="pill-filter" onclick="setDiaryFilter('dropped',this)">🚽 Слитые</button>
+        </div>
+        <div class="row">
+          <input id="diarySearch" placeholder="Поиск по дневнику..." oninput="renderDiary()" style="width:170px;">
+          <select id="diarySort" onchange="renderDiary()">
+            <option value="new">Сначала новые</option>
+            <option value="rating">По средней оценке</option>
+            <option value="dispute">По главному срачу 🔥</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="diaryList"></div>
+    </div>
+  </section>
+
+  <!-- 7. STATS -->
+  <section id="tab-stats" class="panel">
+    <div id="statsContent"></div>
+  </section>
+
+  <!-- 8. FEED -->
+  <section id="tab-feed" class="panel">
+    <div class="card">
+      <h2>
+        <span>📰 Лента последних событий</span>
+        <div class="row">
+          <button class="pill-filter active" onclick="setFeedFilter('all',this)">Все</button>
+          <button class="pill-filter" onclick="setFeedFilter('dimas',this)">👑 Димас</button>
+          <button class="pill-filter" onclick="setFeedFilter('leha',this)">🧻 Лёха</button>
+          <button class="small danger" onclick="clearFeed()">Очистить</button>
+        </div>
+      </h2>
+      <div id="feedList" style="margin-top:10px;"></div>
+    </div>
+  </section>
+</main>
+
+<!-- WINNER / INFO MODAL -->
+<div id="infoModal" class="modal-bg" onclick="if(event.target===this)closeModal('infoModal')">
+  <div class="modal" id="infoModalContent"></div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="settingsModal" class="modal-bg" onclick="if(event.target===this)closeModal('settingsModal')">
+  <div class="modal">
+    <h3>🔌 API Ключи и Общее Облако</h3>
+    <div class="col">
+      <div>
+        <label class="muted">TMDB API Key (v3 auth) — для фильмов:</label>
+        <input id="setTmdb" style="width:100%;margin-top:4px;" placeholder="Например: 6365563fb5...">
+      </div>
+      <div>
+        <label class="muted">RAWG API Key — для игр:</label>
+        <input id="setRawg" style="width:100%;margin-top:4px;" placeholder="Ключ с rawg.io/apidocs">
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;">
+        <label class="muted">☁️ Firebase Realtime Database URL (чтобы синхронизироваться с Лёхой):</label>
+        <input id="setCloud" style="width:100%;margin-top:4px;" placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app">
+        <p class="muted" style="font-size:11.5px;margin-top:5px;">
+          Пока поле пустое — всё сохраняется локально в браузере. Когда подключите бесплатную базу Firebase, просто вставьте сюда одну и ту же ссылку у себя и у Лёхи — Дневник, Вбросы, Бинго и Лента начнут синхронизироваться автоматически!
+        </p>
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:8px;">
+        <button onclick="closeModal('settingsModal')">Отмена</button>
+        <button class="primary" onclick="saveSettings()">💾 Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+/* ===================== DATA & DEFAULTS ===================== */
+const USERS = {
+  dimas: { name: 'Димас', short: 'Д', emoji: '👑', color: '#4ade80' },
+  leha:  { name: 'Лёха',  short: 'Л', emoji: '🧻', color: '#38bdf8' }
+};
+
+const MOVIE_GENRES = [
+  {id:99,name:'Документалка'},{id:10402,name:'Мюзикл'},{id:10751,name:'Семейный'},
+  {id:10749,name:'Мелодрама'},{id:16,name:'Мультфильм'},{id:27,name:'Ужасы'},
+  {id:35,name:'Комедия'},{id:18,name:'Драма'},{id:28,name:'Боевик'},{id:878,name:'Фантастика'}
+];
+const COUNTRIES = [
+  {id:'IN',name:'Индия'},{id:'TR',name:'Турция'},{id:'CN',name:'Китай'},
+  {id:'RU',name:'Россия'},{id:'KR',name:'Корея'},{id:'JP',name:'Япония'}
+];
+const GAME_GENRES = [
+  {id:'sports',name:'Спорт'},{id:'racing',name:'Гонки'},{id:'puzzle',name:'Головоломки'},
+  {id:'casual',name:'Казуальные'},{id:'fighting',name:'Файтинги'},{id:'strategy',name:'Стратегии'}
+];
+
+const MODIFIERS = [
+  '🧻 Смотреть/играть с вкусняшкой, без телефона в руках',
+  '💩 Если захочется дропнуть — терпеть минимум 45 минут',
+  '🎧 Обязательно в наушниках и в темноте',
+  '🗣️ В оригинале с субтитрами',
+  '📝 После финала накатать честный разнос в Дневник',
+  '⚔️ Для игры: повысить сложность на 1 уровень',
+  '🧭 Для игры: игнорировать лишний гринд, идти по сюжету',
+  '🤝 Обсудить с корешем в голосовом сразу после финала'
+];
+
+const BINGO_POOL = [
+  'Посмотреть фильм старше 1990 года', 'Поставить чему-то 9 или 10', 'Честно слить тайтл в унитаз (дроп) 🚽',
+  'Оценить вброс от друга', 'Посмотреть фильм с рейтингом ниже 6.0 и выжить', 'Пройти игру до титров',
+  'Разойтись с другом в оценке на 3+ балла 🔥', 'Сойтись с другом в оценке 1-в-1 🤝',
+  'Выкрутить победу в режиме «На выбывание»', 'Посмотреть кино длиннее 2.5 часов',
+  'Написать рецензию длиннее 3 предложений', 'Заценить инди-игру', 'Победить в Плей-офф через Монетку 🪙',
+  'Посмотреть триллер или детектив', 'Сыграть в старую классику (до 2010)', 'Посмотреть ужастик ночью',
+  'Поставить чему-то 4 или ниже 💩', 'Посмотреть комедию и реально посмеяться',
+  'Добавить другу 2 вброса за неделю', 'Закрыть тайтл из своего Бэклога',
+  'Посмотреть фильм не из США', 'Крутануть «Хаос колеса» и принять судьбу',
+  'Пройти короткую игру за один-два вечера', 'Посмотреть научную фантастику',
+  'Пересмотреть старый любимый фильм', 'Заценить криминальную драму', 'Посмотреть фильм с оценкой 8.0+',
+  'Открыть для себя малоизвестный гем', 'Поставить 7/10 — честный середняк', 'Пройти игру с крутым сюжетом'
+];
+
+const LOCAL_DB = [
+  {id:'m1',type:'movie',title:'Бойцовский клуб',year:1999,extRating:8.4,genres:['Драма','Триллер'],country:'US',desc:'Страховой работник и продавец мыла создают подпольный клуб, который выходит из-под контроля.'},
+  {id:'m2',type:'movie',title:'Славные парни',year:1990,extRating:8.5,genres:['Криминал','Драма'],country:'US',desc:'История взлёта и падения гангстера Генри Хилла в нью-йоркской мафии.'},
+  {id:'m3',type:'movie',title:'Большой куш',year:2000,extRating:7.8,genres:['Криминал','Комедия'],country:'GB',desc:'Четырёхпалый Фрэнки перевозит украденный бриллиант, но в дело вмешиваются подпольные бои и цыгане.'},
+  {id:'m4',type:'movie',title:'Остров проклятых',year:2010,extRating:8.2,genres:['Триллер','Детектив'],country:'US',desc:'Два судебных пристава отправляются в психиатрическую клинику на острове расследовать исчезновение пациентки.'},
+  {id:'m5',type:'movie',title:'Драйв',year:2011,extRating:7.6,genres:['Драма','Криминал'],country:'US',desc:'Молчаливый каскадёр днём и водитель для ограблений ночью пытается помочь соседке.'},
+  {id:'m6',type:'movie',title:'Нечто',year:1982,extRating:8.1,genres:['Ужасы','Фантастика'],country:'US',desc:'На полярной станции в Антарктиде учёные сталкиваются с инопланетным организмом, копирующим людей.'},
+  {id:'m7',type:'movie',title:'Зелёная комната',year:2015,extRating:6.7,genres:['Ужасы','Триллер'],country:'US',desc:'Панк-группа становится свидетелем преступления в глухом клубе и вынуждена держать оборону в гримёрке.'},
+  {id:'m8',type:'movie',title:'Пленницы',year:2013,extRating:8.1,genres:['Драма','Триллер'],country:'US',desc:'Когда пропадают две маленькие девочки, отец одной из них берёт расследование в свои руки.'},
+  {id:'m9',type:'movie',title:'Апгрейд',year:2018,extRating:7.5,genres:['Фантастика','Боевик'],country:'AU',desc:'Парализованному механику вживляют экспериментальный чип, превращающий его тело в идеальное оружие.'},
+  {id:'m10',type:'movie',title:'Тренировочный день',year:2001,extRating:7.5,genres:['Криминал','Драма'],country:'US',desc:'Первый рабочий день новичка в отделе по борьбе с наркотиками под началом коррумпированного ветерана.'},
+  {id:'m11',type:'movie',title:'Залечь на дно в Брюгге',year:2008,extRating:7.5,genres:['Комедия','Криминал'],country:'GB',desc:'Два киллера после проваленного задания ждут звонка от босса в тихом бельгийском городке.'},
+  {id:'m12',type:'movie',title:'Костяной томагавк',year:2015,extRating:6.9,genres:['Вестерн','Ужасы'],country:'US',desc:'Шериф и трое добровольцев отправляются в пустыню спасать похищенных диким племенем горожан.'},
+  {id:'m13',type:'movie',title:'Стрингер',year:2014,extRating:7.7,genres:['Триллер','Драма'],country:'US',desc:'Амбициозный социопат находит призвание в ночной съёмке аварий и преступлений Лос-Анджелеса.'},
+  {id:'m14',type:'movie',title:'Поезд в Пусан',year:2016,extRating:7.8,genres:['Ужасы','Боевик'],country:'KR',desc:'Пассажиры скоростного поезда пытаются выжить в разгар внезапной зомби-эпидемии.'},
+  {id:'m15',type:'movie',title:'Хардкор',year:2015,extRating:6.3,genres:['Боевик','Фантастика'],country:'RU',desc:'Безумный экшен полностью от первого лица о киборге, спасающем жену в Москве.'},
+  {id:'m16',type:'movie',title:'Куб',year:1997,extRating:6.8,genres:['Фантастика','Триллер'],country:'CA',desc:'Незнакомцы просыпаются в гигантском лабиринте из кубических комнат со смертельными ловушками.'},
+  {id:'m17',type:'movie',title:'Олдбой',year:2003,extRating:8.3,genres:['Триллер','Детектив'],country:'KR',desc:'Мужчину без объяснений держат в заточении 15 лет, а затем внезапно отпускают.'},
+  {id:'m18',type:'movie',title:'Тропический гром',year:2008,extRating:6.7,genres:['Комедия','Боевик'],country:'US',desc:'Избалованные актёры на съёмках военного блокбастера попадают в лапы реальных наркоторговцев.'},
+  {id:'m19',type:'movie',title:'Туман (Мгла)',year:2007,extRating:6.9,genres:['Ужасы','Фантастика'],country:'US',desc:'Жители городка оказываются заперты в супермаркете, когда снаружи опускается зловещий туман.'},
+  {id:'m20',type:'movie',title:'Джентльмены',year:2019,extRating:7.7,genres:['Криминал','Комедия'],country:'GB',desc:'Американский наркобарон в Лондоне пытается продать свой бизнес, запуская цепочку интриг.'},
+  {id:'g1',type:'game',title:'Red Dead Redemption 2',year:2018,extRating:97,genres:['Экшен','Приключения'],desc:'Эпическая история банды Датча ван дер Линде на закате эпохи Дикого Запада.'},
+  {id:'g2',type:'game',title:'Mafia II',year:2010,extRating:77,genres:['Экшен','Криминал'],desc:'Вито Скалетта возвращается с войны и вместе с другом Джо пытается подняться в криминальном мире.'},
+  {id:'g3',type:'game',title:'Disco Elysium',year:2019,extRating:91,genres:['RPG'],desc:'Детективная ролевая игра про сыщика с амнезией и голосами в собственной голове.'},
+  {id:'g4',type:'game',title:'Hotline Miami',year:2012,extRating:85,genres:['Инди','Экшен'],desc:'Кислотный ультрадинамичный экшен в Майами 1989 года под безумный синтвейв.'},
+  {id:'g5',type:'game',title:'Max Payne 3',year:2012,extRating:87,genres:['Шутер','Экшен'],desc:'Постаревший Макс работает телохранителем в Сан-Паулу и снова ввязывается в перестрелки.'},
+  {id:'g6',type:'game',title:'Katana ZERO',year:2019,extRating:83,genres:['Инди','Экшен'],desc:'Стильный нео-нуарный платформер-слэшер про самурая, способного предвидеть будущее.'},
+  {id:'g7',type:'game',title:'Sleeping Dogs',year:2012,extRating:80,genres:['Экшен','Криминал'],desc:'Полицейский под прикрытием внедряется в триады Гонконга.'},
+  {id:'g8',type:'game',title:'Spec Ops: The Line',year:2012,extRating:76,genres:['Шутер'],desc:'Военный шутер в занесённом песком Дубае, постепенно превращающийся в психологический кошмар.'},
+  {id:'g9',type:'game',title:'Inscryption',year:2021,extRating:85,genres:['Инди','Карточная'],desc:'Мрачный карточный рогалик в хижине таинственного лесника, полный неожиданных поворотов.'},
+  {id:'g10',type:'game',title:'Firewatch',year:2016,extRating:81,genres:['Приключения','Инди'],desc:'Короткая атмосферная история о смотрителе пожарной вышки в лесах Вайоминга.'},
+  {id:'g11',type:'game',title:'Resident Evil 2 Remake',year:2019,extRating:91,genres:['Хоррор','Экшен'],desc:'Выживание в охваченном зомби полицейском участке Раккун-Сити.'},
+  {id:'g12',type:'game',title:'S.T.A.L.K.E.R.: Тень Чернобыля',year:2007,extRating:82,genres:['Шутер','RPG'],desc:'Атмосферное путешествие Меченого вглубь Чернобыльской Зоны Отчуждения.'},
+  {id:'g13',type:'game',title:'Hades',year:2020,extRating:93,genres:['Рогалик','Экшен'],desc:'Сын Аида снова и снова пытается сбежать из подземного царства.'},
+  {id:'g14',type:'game',title:'Metro 2033 Redux',year:2014,extRating:90,genres:['Шутер','Хоррор'],desc:'Постапокалиптическое выживание в туннелях московского метро.'},
+  {id:'g15',type:'game',title:'L.A. Noire',year:2011,extRating:83,genres:['Детектив','Приключения'],desc:'Детектив Коул Фелпс расследует преступления в Лос-Анджелесе 1947 года.'},
+  {id:'g16',type:'game',title:'Portal 2',year:2011,extRating:95,genres:['Головоломка'],desc:'Остроумная головоломка с портальной пушкой и саркастичным ИИ GLaDOS.'}
+];
+
+/* ===================== STATE & STORAGE ===================== */
+let activeUser = localStorage.getItem('kakaha_user') || 'dimas';
+let currentTheme = localStorage.getItem('kakaha_theme') || 'kakaha';
+let currentSound = localStorage.getItem('kakaha_sound') || 'poop';
+let apiKeys = {
+  tmdb: localStorage.getItem('kakaha_tmdb') || localStorage.getItem('mr_tmdb_key') || localStorage.getItem('monkeyroll_tmdb_key') || '',
+  rawg: localStorage.getItem('kakaha_rawg') || localStorage.getItem('mr_rawg_key') || localStorage.getItem('monkeyroll_rawg_key') || '',
+  cloud: localStorage.getItem('kakaha_cloud') || ''
+};
+
+let state = {
+  updatedAt: 0,
+  wheel: [],
+  diary: [],
+  backlog: [],
+  bingo: { size: 4, cells: [], customTasks: [] },
+  banList: [],
+  presets: [
+    { name: '🎬 Кино на вечер (6.5+)', media:'movie', slots:8, yFrom:1995, yTo:2026, minR:6.5, minV:1000, exG:[99,10402,10751], exC:['IN','TR'] },
+    { name: '💩 Трэш-рулетка (5.0+)', media:'movie', slots:10, yFrom:1985, yTo:2026, minR:5.0, minV:200, exG:[99,10402], exC:['IN'] },
+    { name: '🎮 Классика ПК (70+ MC)', media:'game', slots:8, yFrom:2004, yTo:2025, minMeta:70, platform:'4', exGG:['sports','racing'] }
+  ],
+  feed: []
+};
+
+let excludedMovieGenres = new Set([99, 10402]);
+let excludedCountries = new Set(['IN']);
+let excludedGameGenres = new Set(['sports']);
+let diaryFilter = 'all';
+let backlogFilter = 'incoming';
+let feedFilter = 'all';
+let selectedAcItem = { wheel: null, diary: null, rec: null };
+let wheelAngle = 0;
+let isSpinning = false;
+let playoffState = null;
+
+function migrateOldData() {
+  try {
+    const oldDiary = JSON.parse(localStorage.getItem('monkeyroll_diary') || localStorage.getItem('mr_diary') || '[]');
+    if (Array.isArray(oldDiary) && oldDiary.length && state.diary.length === 0) {
+      oldDiary.forEach(item => {
+        state.diary.push({
+          id: item.id || ('mig_' + Math.random().toString(36).slice(2,8)),
+          type: item.type || 'movie',
+          title: item.title || 'Без названия',
+          year: item.year || '',
+          poster: item.poster || '',
+          desc: item.desc || item.overview || '',
+          genres: item.genres || [],
+          extRating: item.extRating || item.rating || '',
+          url: item.url || '',
+          users: {
+            dimas: {
+              status: item.status === 'dropped' ? 'dropped' : (item.status === 'watching' || item.status === 'playing' ? 'playing' : 'done'),
+              rating: Number(item.myRating || item.userRating || 0) || '',
+              review: item.review || item.notes || '',
+              updatedAt: item.date ? new Date(item.date).getTime() : Date.now()
+            }
+          }
+        });
+      });
+    }
+  } catch(e) {}
+}
+
+function loadLocalState() {
+  const saved = localStorage.getItem('kakaha_state_v5');
+  if (saved) {
+    try { state = { ...state, ...JSON.parse(saved) }; } catch(e) {}
+  } else {
+    migrateOldData();
+    if (state.wheel.length === 0) {
+      state.wheel = LOCAL_DB.slice(0, 6).map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
+    }
+  }
+  if (!state.bingo || !state.bingo.cells || !state.bingo.cells.length) {
+    buildBingoData(4);
+  }
+}
+
+function saveState(skipCloud = false) {
+  state.updatedAt = Date.now();
+  localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+  updateBadges();
+  updateTicker();
+  if (!skipCloud && apiKeys.cloud) pushCloud();
+}
+
+/* ===================== CLOUD SYNC (FIREBASE REST) ===================== */
+function getCloudEndpoint() {
+  if (!apiKeys.cloud) return '';
+  let u = apiKeys.cloud.trim().replace(/\/+$/, '');
+  if (!u.endsWith('.json')) u += '/kakaha_club.json';
+  return u;
+}
+
+async function pushCloud() {
+  const url = getCloudEndpoint();
+  if (!url) return;
+  try {
+    await fetch(url, { method: 'PUT', body: JSON.stringify(state) });
+    setSyncDot('ok');
+  } catch(e) { setSyncDot('err'); }
+}
+
+async function syncCloud(manual = false) {
+  const url = getCloudEndpoint();
+  if (!url) {
+    setSyncDot('');
+    if (manual) toast('Облако не подключено — зайди в «🔌 API & Облако»');
+    return;
+  }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const remote = await res.json();
+    if (!remote) {
+      await pushCloud();
+      if (manual) toast('☁️ Локальные данные загружены в облако!');
+    } else if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
+      state = { ...state, ...remote };
+      localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+      renderAll();
+      if (manual) toast('☁️ Подтянули свежие данные из облака!');
+    } else {
+      await pushCloud();
+      if (manual) toast('☁️ Всё синхронизировано!');
+    }
+    setSyncDot('ok');
+  } catch(e) {
+    setSyncDot('err');
+    if (manual) toast('Ошибка облака: проверь ссылку Firebase и правила доступа');
+  }
+}
+
+function setSyncDot(cls) {
+  const d = document.getElementById('syncDot');
+  d.className = 'sync-dot ' + cls;
+}
+
+/* ===================== AUDIO ENGINE (WITH POOP FX!) ===================== */
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playSound(kind) {
+  if (currentSound === 'off') return;
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    if (kind === 'tick') {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      if (currentSound === 'poop') {
+        o.type = 'sine';
+        o.frequency.setValueAtTime(220, now);
+        o.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      } else if (currentSound === '8bit') {
+        o.type = 'square';
+        o.frequency.setValueAtTime(660, now);
+        g.gain.setValueAtTime(0.05, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      } else {
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(520, now);
+        g.gain.setValueAtTime(0.07, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+      }
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now); o.stop(now + 0.06);
+    } else if (kind === 'fart') {
+      const o = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(115, now);
+      o.frequency.exponentialRampToValueAtTime(52, now + 0.38);
+      lfo.frequency.setValueAtTime(28, now);
+      lfoGain.gain.setValueAtTime(22, now);
+      lfo.connect(lfoGain); lfoGain.connect(o.frequency);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now); lfo.start(now);
+      o.stop(now + 0.43); lfo.stop(now + 0.43);
+    } else if (kind === 'win') {
+      const notes = currentSound === 'poop' ? [261, 329, 392, 523] : [440, 554, 659];
+      notes.forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = currentSound === '8bit' ? 'square' : 'triangle';
+        o.frequency.setValueAtTime(f, now + i * 0.09);
+        g.gain.setValueAtTime(0.11, now + i * 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.22);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.24);
+      });
+    }
+  } catch(e) {}
+}
+
+function playPoopEasterEgg() {
+  playSound('fart');
+  const phrases = [
+    '💩 Пррр! Заседание клуба Kakaha открыто!',
+    '🧻 Бумага на месте, можно крутить!',
+    '🚽 Слив засчитан!',
+    '💩 Димас и Лёха одобряют этот звук'
+  ];
+  toast(phrases[Math.floor(Math.random() * phrases.length)]);
+}
+
+/* ===================== UI HELPERS ===================== */
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function logEvent(icon, text) {
+  state.feed.unshift({ id: Date.now() + '_' + Math.random().toString(36).slice(2,6), user: activeUser, icon, text, ts: Date.now() });
+  if (state.feed.length > 80) state.feed.length = 80;
+}
+
+function setUser(u) {
+  activeUser = u;
+  localStorage.setItem('kakaha_user', u);
+  document.getElementById('btnUserDimas').className = 'user-btn' + (u === 'dimas' ? ' active-dimas' : '');
+  document.getElementById('btnUserLeha').className = 'user-btn' + (u === 'leha' ? ' active-leha' : '');
+  const friend = u === 'dimas' ? 'Лёхе' : 'Димасу';
+  document.getElementById('friendNameTarget').textContent = friend;
+  document.getElementById('bingoActiveLabel').textContent = USERS[u].name;
+  renderBacklog();
+  renderDiary();
+  renderBingo();
+  updateBadges();
+  toast(`${USERS[u].emoji} Теперь за пультом ${USERS[u].name}`);
+}
+
+function setTheme(t) {
+  currentTheme = t;
+  document.body.setAttribute('data-theme', t);
+  localStorage.setItem('kakaha_theme', t);
+  drawWheel();
+}
+
+function setSound(s) {
+  currentSound = s;
+  localStorage.setItem('kakaha_sound', s);
+  if (s === 'poop') playSound('fart'); else playSound('tick');
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+  if (id === 'wheel') drawWheel();
+  if (id === 'stats') renderStats();
+  if (id === 'feed') renderFeed();
+  if (id === 'diary') renderDiary();
+  if (id === 'backlog') renderBacklog();
+  if (id === 'bingo') renderBingo();
+}
+
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+function openModal(id) {
+  if (id === 'settingsModal') {
+    document.getElementById('setTmdb').value = apiKeys.tmdb;
+    document.getElementById('setRawg').value = apiKeys.rawg;
+    document.getElementById('setCloud').value = apiKeys.cloud;
+  }
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function saveSettings() {
+  apiKeys.tmdb = document.getElementById('setTmdb').value.trim();
+  apiKeys.rawg = document.getElementById('setRawg').value.trim();
+  apiKeys.cloud = document.getElementById('setCloud').value.trim();
+  localStorage.setItem('kakaha_tmdb', apiKeys.tmdb);
+  localStorage.setItem('kakaha_rawg', apiKeys.rawg);
+  localStorage.setItem('kakaha_cloud', apiKeys.cloud);
+  closeModal('settingsModal');
+  toast('Настройки сохранены!');
+  if (apiKeys.cloud) syncCloud(true);
+}
+
+function updateBadges() {
+  const incoming = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy).length;
+  document.getElementById('badgeDrops').textContent = incoming;
+  document.getElementById('badgeDiary').textContent = state.diary.length;
+}
+
+function updateTicker() {
+  const el = document.getElementById('tickerText');
+  if (!state.feed.length) {
+    el.textContent = '🧻 Лента пока пуста — закрутите колесо или вбросьте друг другу шедевр!';
+    return;
+  }
+  const f = state.feed[0];
+  const u = USERS[f.user] || USERS.dimas;
+  el.innerHTML = `${f.icon} <b style="color:${u.color}">${u.name}</b>: ${esc(f.text)} <span class="muted">(${relTime(f.ts)})</span>`;
+}
+
+function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function relTime(ts) {
+  const diff = Math.floor((Date.now() - ts) / 1000);
+  if (diff < 60) return 'только что';
+  if (diff < 3600) return Math.floor(diff/60) + ' мин назад';
+  if (diff < 86400) return Math.floor(diff/3600) + ' ч назад';
+  return new Date(ts).toLocaleDateString('ru-RU');
+}
+
+/* ===================== LIVE API & AUTOCOMPLETE ===================== */
+async function searchMedia(query, type) {
+  query = query.trim();
+  if (query.length < 2) return [];
+  const results = [];
+  // Try TMDB
+  if (type === 'movie' && apiKeys.tmdb) {
+    try {
+      const r = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(apiKeys.tmdb)}&language=ru-RU&query=${encodeURIComponent(query)}`);
+      if (r.ok) {
+        const d = await r.json();
+        (d.results || []).slice(0, 6).forEach(m => results.push({
+          id: 'tmdb_' + m.id, type: 'movie', title: m.title || m.original_title,
+          year: (m.release_date || '').slice(0,4),
+          poster: m.poster_path ? 'https://image.tmdb.org/t/p/w185' + m.poster_path : '',
+          desc: m.overview || '', extRating: m.vote_average ? +m.vote_average.toFixed(1) : '',
+          genres: [], url: `https://www.themoviedb.org/movie/${m.id}`
+        }));
+      }
+    } catch(e) {}
+  }
+  // Try RAWG
+  if (type === 'game' && apiKeys.rawg) {
+    try {
+      const r = await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(apiKeys.rawg)}&search=${encodeURIComponent(query)}&page_size=6`);
+      if (r.ok) {
+        const d = await r.json();
+        (d.results || []).forEach(g => results.push({
+          id: 'rawg_' + g.id, type: 'game', title: g.name,
+          year: (g.released || '').slice(0,4),
+          poster: g.background_image || '',
+          desc: '', extRating: g.metacritic || (g.rating ? Math.round(g.rating*20) : ''),
+          genres: (g.genres || []).map(x => x.name), url: `https://rawg.io/games/${g.slug}`
+        }));
+      }
+    } catch(e) {}
+  }
+  // Local fallback
+  if (!results.length) {
+    const q = query.toLowerCase();
+    LOCAL_DB.filter(x => x.type === type && x.title.toLowerCase().includes(q)).slice(0, 6).forEach(x => results.push({...x}));
+  }
+  return results;
+}
+
+function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
+  const inp = document.getElementById(inputId);
+  const box = document.getElementById(listId);
+  let timer = null;
+  inp.addEventListener('input', () => {
+    selectedAcItem[slotKey] = null;
+    clearTimeout(timer);
+    const val = inp.value.trim();
+    if (val.length < 2) { box.classList.remove('open'); return; }
+    timer = setTimeout(async () => {
+      const type = document.getElementById(typeSelectId).value;
+      const items = await searchMedia(val, type);
+      if (!items.length) { box.classList.remove('open'); return; }
+      box.innerHTML = items.map((it, idx) => `
+        <div class="ac-item" data-idx="${idx}">
+          ${it.poster ? `<img src="${esc(it.poster)}">` : `<div class="poster-sm">${it.type==='movie'?'🎬':'🎮'}</div>`}
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:700;font-size:13px;">${esc(it.title)}</div>
+            <div class="muted" style="font-size:11px;">${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+          </div>
+        </div>
+      `).join('');
+      box.querySelectorAll('.ac-item').forEach(el => {
+        el.onclick = () => {
+          const picked = items[+el.dataset.idx];
+          selectedAcItem[slotKey] = picked;
+          inp.value = picked.title;
+          box.classList.remove('open');
+        };
+      });
+      box.classList.add('open');
+    }, 320);
+  });
+  document.addEventListener('click', e => { if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.remove('open'); });
+}
+
+async function fetchPoolFromFilters() {
+  const media = document.getElementById('fMediaType').value;
+  const slots = +document.getElementById('fSlots').value;
+  const yFrom = +document.getElementById('fYearFrom').value || 1980;
+  const yTo = +document.getElementById('fYearTo').value || 2026;
+  const antiRepeat = document.getElementById('fAntiRepeat').checked;
+
+  const bannedIds = new Set(state.banList.map(b => b.id));
+  const diaryTitles = new Set(state.diary.map(d => d.title.toLowerCase()));
+  const allow = it => {
+    if (bannedIds.has(it.id)) return false;
+    if (antiRepeat && diaryTitles.has(it.title.toLowerCase())) return false;
+    return true;
+  };
+
+  let pool = [];
+
+  async function pullMovies(need) {
+    if (apiKeys.tmdb) {
+      try {
+        const minR = document.getElementById('fMinRating').value || 5;
+        const minV = document.getElementById('fMinVotes').value || 300;
+        const exG = [...excludedMovieGenres].join(',');
+        const base = `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(apiKeys.tmdb)}&language=ru-RU&vote_average.gte=${minR}&vote_count.gte=${minV}&primary_release_date.gte=${yFrom}-01-01&primary_release_date.lte=${yTo}-12-31&without_genres=${exG}`;
+        const r1 = await fetch(base + '&page=1');
+        if (r1.ok) {
+          const d1 = await r1.json();
+          const maxP = Math.min(d1.total_pages || 1, 200);
+          const randP = Math.floor(Math.random() * maxP) + 1;
+          const r2 = await fetch(base + '&page=' + randP);
+          const d2 = r2.ok ? await r2.json() : d1;
+          const arr = (d2.results || []).map(m => ({
+            id: 'tmdb_' + m.id, type: 'movie', title: m.title || m.original_title,
+            year: (m.release_date || '').slice(0,4),
+            poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342' + m.poster_path : '',
+            desc: m.overview || '', extRating: m.vote_average ? +m.vote_average.toFixed(1) : '',
+            genres: [], url: `https://www.themoviedb.org/movie/${m.id}`
+          })).filter(allow);
+          return shuffle(arr).slice(0, need);
+        }
+      } catch(e) { toast('TMDB не ответил (возможно нужен VPN) — беру локальную базу'); }
+    }
+    const minR = +document.getElementById('fMinRating').value || 0;
+    return shuffle(LOCAL_DB.filter(x => x.type==='movie' && x.year>=yFrom && x.year<=yTo && x.extRating>=minR && !excludedCountries.has(x.country) && allow(x))).slice(0, need);
+  }
+
+  async function pullGames(need) {
+    if (apiKeys.rawg) {
+      try {
+        const minM = document.getElementById('fMinMeta').value || 55;
+        const plat = document.getElementById('fPlatform').value;
+        const randP = Math.floor(Math.random() * 25) + 1;
+        let url = `https://api.rawg.io/api/games?key=${encodeURIComponent(apiKeys.rawg)}&dates=${yFrom}-01-01,${yTo}-12-31&metacritic=${minM},100&page_size=20&page=${randP}`;
+        if (plat) url += `&platforms=${plat}`;
+        const r = await fetch(url);
+        if (r.ok) {
+          const d = await r.json();
+          const arr = (d.results || []).filter(g => !(g.genres||[]).some(gg => excludedGameGenres.has(gg.slug))).map(g => ({
+            id: 'rawg_' + g.id, type: 'game', title: g.name,
+            year: (g.released || '').slice(0,4),
+            poster: g.background_image || '', desc: '',
+            extRating: g.metacritic || '', genres: (g.genres||[]).map(x=>x.name),
+            url: `https://rawg.io/games/${g.slug}`
+          })).filter(allow);
+          if (arr.length) return shuffle(arr).slice(0, need);
+        }
+      } catch(e) {}
+    }
+    const minM = +document.getElementById('fMinMeta').value || 0;
+    return shuffle(LOCAL_DB.filter(x => x.type==='game' && x.year>=yFrom && x.year<=yTo && x.extRating>=minM && allow(x))).slice(0, need);
+  }
+
+  if (media === 'movie') pool = await pullMovies(slots);
+  else if (media === 'game') pool = await pullGames(slots);
+  else {
+    const half = Math.ceil(slots / 2);
+    pool = shuffle([...(await pullMovies(half)), ...(await pullGames(slots - half))]);
+  }
+  return pool;
+}
+
+function shuffle(a) {
+  const arr = [...a];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/* ===================== WHEEL ===================== */
+const SLICE_PALETTE = ['#a16207','#65a30d','#0f766e','#b45309','#4d7c0f','#0369a1','#9a3412','#3f6212','#7c2d12','#15803d','#0e7490','#854d0e'];
+
+function drawWheel() {
+  const cv = document.getElementById('wheelCanvas');
+  const ctx = cv.getContext('2d');
+  const cx = cv.width / 2, cy = cv.height / 2, r = cx - 8;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+
+  if (!state.wheel.length) {
+    ctx.fillStyle = '#281e18';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#b39c8d'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('💩 Колесо пустое!', cx, cy);
+    return;
+  }
+
+  const totalW = state.wheel.reduce((s, it) => s + (it.weight || 1), 0);
+  let cur = wheelAngle - Math.PI / 2;
+
+  state.wheel.forEach((it, idx) => {
+    const slice = ((it.weight || 1) / totalW) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, cur, cur + slice);
+    ctx.closePath();
+    ctx.fillStyle = it.addedBy === 'dimas' ? '#166534' : (it.addedBy === 'leha' ? '#075985' : SLICE_PALETTE[idx % SLICE_PALETTE.length]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(cur + slice / 2);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'right';
+    const label = (it.title.length > 22 ? it.title.slice(0,20) + '…' : it.title);
+    ctx.fillText(label, r - 14, 5);
+    ctx.restore();
+    cur += slice;
+  });
+
+  ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI*2);
+  ctx.fillStyle = '#140f0c'; ctx.fill();
+  ctx.strokeStyle = '#e5a93c'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('💩', cx, cy + 1);
+}
+
+function renderWheelList() {
+  document.getElementById('wheelCount').textContent = state.wheel.length;
+  const box = document.getElementById('wheelList');
+  if (!state.wheel.length) {
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Пусто. Нажми «Нарандомить из базы» или добавь вручную.</p>';
+    return;
+  }
+  const totalW = state.wheel.reduce((s, x) => s + (x.weight || 1), 0);
+  box.innerHTML = state.wheel.map((it, i) => {
+    const pct = Math.round(((it.weight || 1) / totalW) * 100);
+    const dotCls = it.addedBy === 'dimas' ? 'dot-dimas' : (it.addedBy === 'leha' ? 'dot-leha' : 'dot-auto');
+    return `
+      <div class="wheel-item">
+        <div class="left">
+          <span class="dot-user ${dotCls}"></span>
+          <span>${it.type==='movie'?'🎬':'🎮'}</span>
+          <span class="title" title="${esc(it.title)}">${esc(it.title)}</span>
+          <span class="tag">${pct}%</span>
+        </div>
+        <div class="row" style="gap:4px;flex-wrap:nowrap;">
+          <button class="small" onclick="openItemInfo(${i})" title="Описание и ссылки">ℹ️</button>
+          <button class="small" onclick="banFromWheel(${i})" title="В бан-лист навсегда">🚫</button>
+          <button class="small danger" onclick="removeFromWheel(${i})" title="Убрать">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getSliceAtPointer() {
+  const totalW = state.wheel.reduce((s, it) => s + (it.weight || 1), 0);
+  let norm = ((-wheelAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  let acc = 0;
+  for (let i = 0; i < state.wheel.length; i++) {
+    acc += ((state.wheel[i].weight || 1) / totalW) * Math.PI * 2;
+    if (norm <= acc) return i;
+  }
+  return state.wheel.length - 1;
+}
+
+function spinWheel() {
+  if (isSpinning || state.wheel.length < 2) {
+    if (state.wheel.length < 2) toast('Добавь минимум 2 варианта на колесо!');
+    return;
+  }
+  isSpinning = true;
+  const dur = (+document.getElementById('spinSec').value || 6) * 1000;
+  const startA = wheelAngle;
+  const extraSpins = (5 + Math.random() * 5) * Math.PI * 2;
+  const targetA = startA + extraSpins + Math.random() * Math.PI * 2;
+  const startT = performance.now();
+  let lastIdx = -1;
+
+  function frame(now) {
+    const p = Math.min(1, (now - startT) / dur);
+    const ease = 1 - Math.pow(1 - p, 4);
+    wheelAngle = startA + (targetA - startA) * ease;
+    drawWheel();
+    const curIdx = getSliceAtPointer();
+    if (curIdx !== lastIdx) { playSound('tick'); lastIdx = curIdx; }
+    if (p < 1) requestAnimationFrame(frame);
+    else {
+      isSpinning = false;
+      const winIdx = getSliceAtPointer();
+      const mode = document.getElementById('wheelMode').value;
+      if (mode === 'elim' && state.wheel.length > 2) {
+        const dropped = state.wheel.splice(winIdx, 1)[0];
+        playSound('fart');
+        toast(`🚽 Выбывает: ${dropped.title}! Осталось: ${state.wheel.length}`);
+        saveState(); drawWheel(); renderWheelList();
+      } else {
+        const winner = mode === 'elim' ? state.wheel[1 - winIdx] : state.wheel[winIdx];
+        playSound('win');
+        logEvent('🎡', `выкрутил на колесе «${winner.title}»`);
+        saveState();
+        showWinnerModal(winner);
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function chaosWheel() {
+  if (!state.wheel.length) return;
+  playSound('fart');
+  state.wheel.forEach(it => it.weight = +(0.4 + Math.random() * 4.5).toFixed(1));
+  const surprise = LOCAL_DB[Math.floor(Math.random() * LOCAL_DB.length)];
+  if (!state.wheel.some(x => x.title === surprise.title)) {
+    state.wheel.push({ ...surprise, weight: +(1 + Math.random()*3).toFixed(1), addedBy: 'auto' });
+  }
+  state.wheel = shuffle(state.wheel);
+  saveState(); drawWheel(); renderWheelList();
+  toast('🌪️💩 Хаос колеса! Веса переколбашены, закинут сюрприз!');
+}
+
+async function loadPoolFromFilters() {
+  toast('🎲 Собираем свежий пул...');
+  const pool = await fetchPoolFromFilters();
+  if (!pool.length) { toast('Ничего не найдено под такие строгие фильтры!'); return; }
+  state.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
+  saveState(); drawWheel(); renderWheelList();
+  toast(`Готово! На колесе ${pool.length} вариантов`);
+}
+
+function loadWheelFromRecommendations() {
+  const recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
+  if (!recs.length) { toast('От друга пока нет вбросов!'); return; }
+  state.wheel = recs.map(x => ({ ...x, weight: 1, addedBy: x.recommendedBy }));
+  saveState(); drawWheel(); renderWheelList();
+  toast(`Загружено ${recs.length} вбросов от друга!`);
+}
+
+function loadWheelFromBacklog() {
+  const mine = state.backlog.filter(b => b.owner === activeUser);
+  if (!mine.length) { toast('Твой бэклог пуст!'); return; }
+  state.wheel = mine.map(x => ({ ...x, weight: 1, addedBy: activeUser }));
+  saveState(); drawWheel(); renderWheelList();
+  toast(`Загружен бэклог (${mine.length})!`);
+}
+
+function clearWheel() {
+  state.wheel = [];
+  playSound('fart');
+  saveState(); drawWheel(); renderWheelList();
+}
+
+function addManualToWheel() {
+  const inp = document.getElementById('wheelAddInput');
+  const title = inp.value.trim();
+  if (!title) return;
+  const type = document.getElementById('wheelAddType').value;
+  const item = selectedAcItem.wheel ? { ...selectedAcItem.wheel, weight: 1, addedBy: activeUser } : {
+    id: 'cust_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: '', weight: 1, addedBy: activeUser
+  };
+  state.wheel.push(item);
+  inp.value = ''; selectedAcItem.wheel = null;
+  saveState(); drawWheel(); renderWheelList();
+}
+
+function removeFromWheel(i) { state.wheel.splice(i, 1); saveState(); drawWheel(); renderWheelList(); }
+function banFromWheel(i) {
+  const it = state.wheel.splice(i, 1)[0];
+  state.banList.push({ id: it.id, title: it.title, type: it.type, by: activeUser });
+  playSound('fart');
+  logEvent('🚫', `смыл «${it.title}» в вечный бан-лист`);
+  saveState(); drawWheel(); renderWheelList(); renderBanList();
+  toast(`🚫 «${it.title}» в бане навсегда`);
+}
+
+function openItemInfo(i) {
+  const it = state.wheel[i];
+  if (!it) return;
+  showMediaModal(it, false);
+}
+
+function showWinnerModal(it) { showMediaModal(it, true); }
+
+function showMediaModal(it, isWin) {
+  const mod = (isWin && document.getElementById('useMods').checked)
+    ? `<div style="background:rgba(229,169,60,.15);border:1px dashed var(--accent);padding:9px;border-radius:10px;margin:10px 0;"><b>🎲 Модификатор:</b> ${MODIFIERS[Math.floor(Math.random()*MODIFIERS.length)]}</div>` : '';
+  const gLink = `https://www.google.com/search?q=${encodeURIComponent(it.title + (it.type==='movie'?' фильм':' игра'))}`;
+  window._modalItem = it;
+  document.getElementById('infoModalContent').innerHTML = `
+    <h3>${isWin ? '🏆💩 Выпал шедевр!' : 'ℹ️ Карточка тайтла'}</h3>
+    <div class="row" style="align-items:flex-start;flex-wrap:nowrap;">
+      ${it.poster ? `<img src="${esc(it.poster)}" style="width:110px;border-radius:10px;flex-shrink:0;">` : `<div style="width:90px;height:130px;background:var(--bg2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0;">${it.type==='movie'?'🎬':'🎮'}</div>`}
+      <div class="col" style="gap:6px;">
+        <div style="font-size:18px;font-weight:800;">${esc(it.title)}</div>
+        <div class="muted">${it.type==='movie'?'🎬 Кино':'🎮 Игра'} ${it.year ? '• ' + it.year : ''} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+        <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось — можно глянуть в Гугле.')}</p>
+        <div class="row">
+          ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 TMDB / RAWG</a>` : ''}
+          <a href="${gLink}" target="_blank" class="tag">🔍 Найти в Google</a>
+        </div>
+      </div>
+    </div>
+    ${mod}
+    <div class="row" style="justify-content:flex-end;margin-top:14px;">
+      <button onclick="takeModalItemToDiary()">📖 В дневник (${USERS[activeUser].name})</button>
+      <button onclick="dumpModalItemToFriend()">📨 Вбросить другу</button>
+      <button class="primary" onclick="closeModal('infoModal')">Закрыть</button>
+    </div>
+  `;
+  openModal('infoModal');
+}
+
+function takeModalItemToDiary() {
+  const it = window._modalItem; if (!it) return;
+  upsertDiaryUser(it, activeUser, { status: 'playing', rating: '', review: '' });
+  logEvent('📖', `взял в прохождение «${it.title}»`);
+  saveState(); closeModal('infoModal');
+  toast(`Добавлено в Дневник за ${USERS[activeUser].name}!`);
+}
+
+function dumpModalItemToFriend() {
+  const it = window._modalItem; if (!it) return;
+  const note = prompt('Комментарий к вбросу для друга:', 'Глянь обязательно!') || '';
+  const target = activeUser === 'dimas' ? 'leha' : 'dimas';
+  state.backlog.unshift({ ...it, owner: target, recommendedBy: activeUser, recommendNote: note, addedAt: Date.now() });
+  logEvent('📨', `вбросил ${USERS[target].name==='Лёха'?'Лёхе':'Димасу'} «${it.title}»${note ? ` («${note}»)`:''}`);
+  saveState(); closeModal('infoModal');
+  toast(`💩 Вброс улетел к ${USERS[target].name}!`);
+}
+
+/* ===================== FILTERS & PRESETS ===================== */
+function renderFilterChips() {
+  const draw = (id, list, set) => {
+    document.getElementById(id).innerHTML = list.map(x =>
+      `<span class="chip ${set.has(x.id)?'on':''}" onclick="toggleChip('${id}','${x.id}')">${x.name}</span>`
+    ).join('');
+  };
+  draw('movieExclGenres', MOVIE_GENRES, excludedMovieGenres);
+  draw('movieExclCountries', COUNTRIES, excludedCountries);
+  draw('gameExclGenres', GAME_GENRES, excludedGameGenres);
+}
+
+function toggleChip(boxId, val) {
+  const set = boxId==='movieExclGenres' ? excludedMovieGenres : (boxId==='movieExclCountries' ? excludedCountries : excludedGameGenres);
+  const key = boxId==='movieExclGenres' ? +val : val;
+  if (set.has(key)) set.delete(key); else set.add(key);
+  renderFilterChips();
+}
+
+function toggleFilterBoxes() {
+  const m = document.getElementById('fMediaType').value;
+  document.getElementById('movieFilterBox').style.display = (m==='movie' || m==='mix') ? 'flex' : 'none';
+  document.getElementById('gameFilterBox').style.display = (m==='game' || m==='mix') ? 'flex' : 'none';
+}
+
+function renderPresets() {
+  document.getElementById('presetsList').innerHTML = state.presets.map((p, i) => `
+    <div class="wheel-item">
+      <b>${esc(p.name)}</b>
+      <div class="row">
+        <button class="small primary" onclick="applyPreset(${i})">Применить</button>
+        <button class="small danger" onclick="state.presets.splice(${i},1);saveState();renderPresets();">✕</button>
+      </div>
+    </div>
+  `).join('') || '<p class="muted">Нет пресетов</p>';
+}
+
+function applyPreset(i) {
+  const p = state.presets[i]; if (!p) return;
+  document.getElementById('fMediaType').value = p.media || 'movie';
+  document.getElementById('fSlots').value = p.slots || 8;
+  document.getElementById('fSlotsVal').textContent = p.slots || 8;
+  document.getElementById('fYearFrom').value = p.yFrom || 1990;
+  document.getElementById('fYearTo').value = p.yTo || 2026;
+  if (p.minR !== undefined) document.getElementById('fMinRating').value = p.minR;
+  if (p.minV !== undefined) document.getElementById('fMinVotes').value = p.minV;
+  if (p.minMeta !== undefined) document.getElementById('fMinMeta').value = p.minMeta;
+  if (p.platform !== undefined) document.getElementById('fPlatform').value = p.platform;
+  excludedMovieGenres = new Set(p.exG || []);
+  excludedCountries = new Set(p.exC || []);
+  excludedGameGenres = new Set(p.exGG || []);
+  toggleFilterBoxes(); renderFilterChips();
+  toast(`Пресет «${p.name}» применён!`);
+}
+
+function saveCurrentPreset() {
+  const name = prompt('Название пресета:');
+  if (!name) return;
+  state.presets.push({
+    name, media: document.getElementById('fMediaType').value,
+    slots: +document.getElementById('fSlots').value,
+    yFrom: +document.getElementById('fYearFrom').value,
+    yTo: +document.getElementById('fYearTo').value,
+    minR: +document.getElementById('fMinRating').value,
+    minV: +document.getElementById('fMinVotes').value,
+    minMeta: +document.getElementById('fMinMeta').value,
+    platform: document.getElementById('fPlatform').value,
+    exG: [...excludedMovieGenres], exC: [...excludedCountries], exGG: [...excludedGameGenres]
+  });
+  saveState(); renderPresets();
+}
+
+function renderBanList() {
+  document.getElementById('banListBox').innerHTML = state.banList.map((b, i) => `
+    <div class="wheel-item">
+      <span>${b.type==='movie'?'🎬':'🎮'} ${esc(b.title)} <span class="muted">(${USERS[b.by]?.name||''})</span></span>
+      <button class="small" onclick="state.banList.splice(${i},1);saveState();renderBanList();">Вернуть</button>
+    </div>
+  `).join('') || '<p class="muted">Бан-лист чист, как свежий рулон 🧻</p>';
+}
+
+/* ===================== PLAYOFF ===================== */
+async function startPlayoff(src) {
+  const size = +document.getElementById('poSize').value;
+  let items = [];
+  if (src === 'wheel') items = [...state.wheel];
+  else if (src === 'backlog') items = state.backlog.filter(b => b.owner === activeUser);
+  else items = await fetchPoolFromFilters();
+
+  if (items.length < 4) {
+    items = [...items, ...shuffle(LOCAL_DB).filter(x => !items.some(y => y.title === x.title))];
+  }
+  const picked = shuffle(items).slice(0, size);
+  const rounds = [];
+  let count = size;
+  let first = [];
+  for (let i = 0; i < count; i += 2) first.push({ a: picked[i] || null, b: picked[i+1] || null, win: null });
+  rounds.push(first);
+  while (count > 2) {
+    count /= 2;
+    const next = [];
+    for (let i = 0; i < count; i += 2) next.push({ a: null, b: null, win: null });
+    rounds.push(next);
+  }
+  playoffState = { rounds, champ: null };
+  renderPlayoff();
+}
+
+function renderPlayoff() {
+  const area = document.getElementById('playoffArea');
+  if (!playoffState) return;
+  let html = '<div class="bracket-rounds">';
+  playoffState.rounds.forEach((rnd, rIdx) => {
+    html += `<div class="round-col"><div class="muted" style="text-align:center;font-weight:700;">Раунд ${rIdx+1}</div>`;
+    rnd.forEach((m, mIdx) => {
+      const canFlip = m.a && m.b && !m.win;
+      html += `
+        <div class="match-card">
+          <div class="match-slot ${m.win==='a'?'winner':''}" onclick="pickPlayoff(${rIdx},${mIdx},'a')">
+            <span>${m.a ? esc(m.a.title) : '—'}</span>
+          </div>
+          <div class="match-vs">
+            <span>VS</span>
+            ${canFlip ? `<button class="small" style="padding:2px 7px;font-size:11px;" onclick="flipPlayoff(${rIdx},${mIdx},this)">🪙 Монетка</button>` : ''}
+          </div>
+          <div class="match-slot ${m.win==='b'?'winner':''}" onclick="pickPlayoff(${rIdx},${mIdx},'b')">
+            <span>${m.b ? esc(m.b.title) : '—'}</span>
+          </div>
+        </div>
+      `;
+    });
+    html += '</div>';
+  });
+  if (playoffState.champ) {
+    html += `
+      <div class="round-col" style="justify-content:center;align-items:center;">
+        <div class="card" style="border-color:var(--gold);text-align:center;">
+          <div style="font-size:32px;">🏆💩</div>
+          <div class="muted">Чемпион сетки</div>
+          <h3 style="margin:6px 0;color:var(--gold);">${esc(playoffState.champ.title)}</h3>
+          <button class="small primary" onclick="showMediaModal(playoffState.champ, true)">Открыть карточку</button>
+        </div>
+      </div>`;
+  }
+  html += '</div>';
+  area.innerHTML = html;
+}
+
+function pickPlayoff(rIdx, mIdx, side) {
+  const m = playoffState.rounds[rIdx][mIdx];
+  const chosen = m[side];
+  if (!chosen) return;
+  m.win = side;
+  playSound('tick');
+  if (rIdx + 1 < playoffState.rounds.length) {
+    const nextM = playoffState.rounds[rIdx + 1][Math.floor(mIdx / 2)];
+    if (mIdx % 2 === 0) nextM.a = chosen; else nextM.b = chosen;
+    nextM.win = null;
+  } else {
+    playoffState.champ = chosen;
+    playSound('win');
+    logEvent('🏆', `вывел «${chosen.title}» в чемпионы Плей-офф`);
+    saveState();
+  }
+  renderPlayoff();
+}
+
+function flipPlayoff(rIdx, mIdx, btn) {
+  btn.classList.add('coin-anim');
+  setTimeout(() => pickPlayoff(rIdx, mIdx, Math.random() < 0.5 ? 'a' : 'b'), 400);
+}
+
+function autoRoundPlayoff() {
+  if (!playoffState) return;
+  for (let r = 0; r < playoffState.rounds.length; r++) {
+    const open = playoffState.rounds[r].filter(m => m.a && m.b && !m.win);
+    if (open.length) {
+      playoffState.rounds[r].forEach((m, idx) => {
+        if (m.a && m.b && !m.win) pickPlayoff(r, idx, Math.random() < 0.5 ? 'a' : 'b');
+      });
+      return;
+    }
+  }
+}
+
+/* ===================== BINGO RACE ===================== */
+function buildBingoData(size) {
+  const all = shuffle([...(state.bingo?.customTasks || []), ...BINGO_POOL]);
+  state.bingo = {
+    size,
+    customTasks: state.bingo?.customTasks || [],
+    cells: all.slice(0, size * size).map(text => ({ text, dimas: false, leha: false }))
+  };
+}
+
+function generateBingo() {
+  const sz = +document.getElementById('bingoSize').value;
+  buildBingoData(sz);
+  logEvent('🎯', `сгенерировал новую доску Бинго ${sz}×${sz}`);
+  saveState(); renderBingo();
+}
+
+function addCustomBingoTask() {
+  const t = prompt('Своё условие для Бинго:');
+  if (!t) return;
+  state.bingo.customTasks.unshift(t.trim());
+  const idx = Math.floor(Math.random() * state.bingo.cells.length);
+  state.bingo.cells[idx] = { text: t.trim(), dimas: false, leha: false };
+  saveState(); renderBingo();
+}
+
+function countBingoLines(u) {
+  const sz = state.bingo.size, c = state.bingo.cells;
+  let lines = 0;
+  for (let r = 0; r < sz; r++) {
+    if ([...Array(sz)].every((_, k) => c[r*sz + k]?.[u])) lines++;
+    if ([...Array(sz)].every((_, k) => c[k*sz + r]?.[u])) lines++;
+  }
+  if ([...Array(sz)].every((_, k) => c[k*sz + k]?.[u])) lines++;
+  if ([...Array(sz)].every((_, k) => c[k*sz + (sz-1-k)]?.[u])) lines++;
+  return lines;
+}
+
+function renderBingo() {
+  const sz = state.bingo.size || 4;
+  document.getElementById('bingoSize').value = sz;
+  const grid = document.getElementById('bingoGrid');
+  grid.style.gridTemplateColumns = `repeat(${sz}, 1fr)`;
+
+  const dCnt = state.bingo.cells.filter(c => c.dimas).length;
+  const lCnt = state.bingo.cells.filter(c => c.leha).length;
+  document.getElementById('bingoScoreDimas').textContent = `${dCnt} кл. / ${countBingoLines('dimas')} лин.`;
+  document.getElementById('bingoScoreLeha').textContent = `${lCnt} кл. / ${countBingoLines('leha')} лин.`;
+
+  grid.innerHTML = state.bingo.cells.map((c, i) => {
+    const cls = (c.dimas && c.leha) ? 'has-both' : (c.dimas ? 'has-dimas' : (c.leha ? 'has-leha' : ''));
+    return `
+      <div class="bingo-cell ${cls}" onclick="toggleBingoCell(${i})">
+        <div>${esc(c.text)}</div>
+        <div class="bingo-marks">
+          ${c.dimas ? '<span style="color:var(--dimas)">👑 Димас</span>' : ''}
+          ${c.leha ? '<span style="color:var(--leha)">🧻 Лёха</span>' : ''}
+          ${!c.dimas && !c.leha ? '<span class="muted">○</span>' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleBingoCell(i) {
+  const cell = state.bingo.cells[i];
+  const beforeLines = countBingoLines(activeUser);
+  cell[activeUser] = !cell[activeUser];
+  playSound(cell[activeUser] ? 'tick' : 'fart');
+  if (cell[activeUser]) {
+    const afterLines = countBingoLines(activeUser);
+    if (afterLines > beforeLines) {
+      playSound('win');
+      logEvent('🎯', `собрал ЛИНИЮ в Бинго! («${cell.text}»)`);
+      toast('🏆 БИНГО! Новая линия закрыта!');
+    } else {
+      logEvent('🎯', `закрыл клетку Бинго: «${cell.text}»`);
+    }
+  }
+  saveState(); renderBingo();
+}
+
+/* ===================== BACKLOG & RECOMMENDATIONS ===================== */
+function setBacklogFilter(f, btn) {
+  backlogFilter = f;
+  document.querySelectorAll('[data-bl]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderBacklog();
+}
+
+function submitRecommendation(toFriend) {
+  const inp = document.getElementById('recInput');
+  const title = inp.value.trim();
+  if (!title) return;
+  const type = document.getElementById('recType').value;
+  const note = document.getElementById('recNote').value.trim();
+  const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
+  const base = selectedAcItem.rec ? { ...selectedAcItem.rec } : {
+    id: 'bl_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: ''
+  };
+  state.backlog.unshift({
+    ...base,
+    owner: toFriend ? friend : activeUser,
+    recommendedBy: toFriend ? activeUser : null,
+    recommendNote: note,
+    addedAt: Date.now()
+  });
+  if (toFriend) {
+    playSound('fart');
+    logEvent('📨', `вбросил ${friend==='leha'?'Лёхе':'Димасу'} «${base.title}»${note ? ` — «${note}»`:''}`);
+    toast(`💩 Вброс отправлен ${friend==='leha'?'Лёхе':'Димасу'}!`);
+  } else {
+    toast('Добавлено в твой бэклог!');
+  }
+  inp.value = ''; document.getElementById('recNote').value = ''; selectedAcItem.rec = null;
+  saveState(); renderBacklog();
+}
+
+function renderBacklog() {
+  const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
+  let list = state.backlog.map((item, idx) => ({ ...item, _idx: idx }));
+  if (backlogFilter === 'incoming') list = list.filter(x => x.owner === activeUser && x.recommendedBy);
+  else if (backlogFilter === 'mine') list = list.filter(x => x.owner === activeUser);
+  else list = list.filter(x => x.owner === friend);
+
+  const box = document.getElementById('backlogList');
+  if (!list.length) {
+    box.innerHTML = `<p class="muted" style="padding:18px;text-align:center;">Пока пусто 🧻</p>`;
+    return;
+  }
+  box.innerHTML = list.map(it => {
+    const recBadge = it.recommendedBy
+      ? `<span class="u-pill ${it.recommendedBy}">📨 От ${USERS[it.recommendedBy].name}</span>` : '';
+    return `
+      <div class="wheel-item" style="flex-direction:column;align-items:stretch;gap:6px;">
+        <div class="row" style="justify-content:space-between;">
+          <div class="row" style="flex:1;min-width:0;">
+            ${it.poster ? `<img src="${esc(it.poster)}" class="poster-sm">` : `<div class="poster-sm">${it.type==='movie'?'🎬':'🎮'}</div>`}
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:700;">${esc(it.title)} <span class="muted">${it.year||''}</span></div>
+              <div class="row" style="margin-top:3px;">${recBadge}</div>
+            </div>
+          </div>
+          <div class="row">
+            <button class="small" onclick="moveBacklogToWheel(${it._idx})" title="На колесо">🎡</button>
+            <button class="small primary" onclick="moveBacklogToDiary(${it._idx})" title="Взять в дневник">📖</button>
+            <button class="small danger" onclick="removeBacklog(${it._idx})" title="Смыть">🚽</button>
+          </div>
+        </div>
+        ${it.recommendNote ? `<div style="font-size:12.5px;background:var(--card);padding:6px 10px;border-radius:8px;border-left:3px solid var(--accent);">💬 «${esc(it.recommendNote)}»</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function moveBacklogToWheel(idx) {
+  const it = state.backlog[idx];
+  state.wheel.push({ ...it, weight: 1, addedBy: it.recommendedBy || activeUser });
+  saveState(); drawWheel(); renderWheelList();
+  toast(`«${it.title}» закинут на колесо!`);
+}
+function moveBacklogToDiary(idx) {
+  const it = state.backlog.splice(idx, 1)[0];
+  upsertDiaryUser(it, activeUser, { status: 'playing', rating: '', review: '' });
+  logEvent('📖', `взял «${it.title}» из бэклога в дневник`);
+  saveState(); renderBacklog(); renderDiary();
+  toast(`«${it.title}» перенесён в Дневник!`);
+}
+function removeBacklog(idx) {
+  state.backlog.splice(idx, 1);
+  playSound('fart');
+  saveState(); renderBacklog();
+}
+
+/* ===================== DIARY (DUAL CARDS) ===================== */
+function upsertDiaryUser(media, userKey, entryData) {
+  let existing = state.diary.find(d => d.id === media.id || (d.title.toLowerCase() === media.title.toLowerCase() && d.type === media.type));
+  if (!existing) {
+    existing = {
+      id: media.id || ('d_' + Date.now()),
+      type: media.type || 'movie',
+      title: media.title,
+      year: media.year || '',
+      poster: media.poster || '',
+      desc: media.desc || '',
+      genres: media.genres || [],
+      extRating: media.extRating || '',
+      url: media.url || '',
+      users: {}
+    };
+    state.diary.unshift(existing);
+  }
+  existing.users[userKey] = {
+    ...(existing.users[userKey] || {}),
+    ...entryData,
+    updatedAt: Date.now()
+  };
+  return existing;
+}
+
+function addDiaryEntry() {
+  const inp = document.getElementById('diaryAddInput');
+  const title = inp.value.trim();
+  if (!title) return;
+  const type = document.getElementById('diaryAddType').value;
+  const status = document.getElementById('diaryAddStatus').value;
+  const rating = document.getElementById('diaryAddRating').value;
+  const media = selectedAcItem.diary ? { ...selectedAcItem.diary } : {
+    id: 'd_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: ''
+  };
+  upsertDiaryUser(media, activeUser, { status, rating: rating ? +rating : '', review: '' });
+  if (status === 'dropped') {
+    playSound('fart');
+    logEvent('🚽', `слил в унитаз «${media.title}»`);
+  } else {
+    logEvent('⭐', `добавил «${media.title}»${rating ? ` (${rating}/10)` : ''}`);
+  }
+  inp.value = ''; document.getElementById('diaryAddRating').value = ''; selectedAcItem.diary = null;
+  saveState(); renderDiary();
+  toast('Записано в Дневник!');
+}
+
+function setDiaryFilter(f, btn) {
+  diaryFilter = f;
+  document.querySelectorAll('#tab-diary .pill-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDiary();
+}
+
+function statusEmoji(st) { return st === 'done' ? '✅' : (st === 'dropped' ? '🚽' : '⏳'); }
+
+function renderDiary() {
+  const q = (document.getElementById('diarySearch').value || '').toLowerCase();
+  const sort = document.getElementById('diarySort').value;
+  let items = state.diary.map((d, idx) => ({ ...d, _idx: idx }));
+
+  if (q) items = items.filter(d => d.title.toLowerCase().includes(q));
+  if (diaryFilter === 'dimas') items = items.filter(d => d.users.dimas);
+  else if (diaryFilter === 'leha') items = items.filter(d => d.users.leha);
+  else if (diaryFilter === 'shared') items = items.filter(d => d.users.dimas && d.users.leha);
+  else if (diaryFilter === 'dropped') items = items.filter(d => d.users.dimas?.status==='dropped' || d.users.leha?.status==='dropped');
+
+  items.sort((a, b) => {
+    if (sort === 'rating') {
+      const avg = x => {
+        const rs = [x.users.dimas?.rating, x.users.leha?.rating].filter(v => v !== '' && v !== undefined && !isNaN(v)).map(Number);
+        return rs.length ? rs.reduce((s,v)=>s+v,0)/rs.length : -1;
+      };
+      return avg(b) - avg(a);
+    }
+    if (sort === 'dispute') {
+      const diff = x => (x.users.dimas?.rating && x.users.leha?.rating) ? Math.abs(x.users.dimas.rating - x.users.leha.rating) : -1;
+      return diff(b) - diff(a);
+    }
+    const last = x => Math.max(x.users.dimas?.updatedAt || 0, x.users.leha?.updatedAt || 0);
+    return last(b) - last(a);
+  });
+
+  const box = document.getElementById('diaryList');
+  if (!items.length) {
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:24px;">В дневнике пока пусто. Добавь первый фильм или игру сверху!</p>';
+    return;
+  }
+
+  box.innerHTML = items.map(d => {
+    const ud = d.users.dimas, ul = d.users.leha;
+    const pill = (uKey, data) => {
+      if (!data) return `<span class="u-pill empty">${USERS[uKey].short}: —</span>`;
+      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].emoji} ${USERS[uKey].short}: ${statusEmoji(data.status)} ${data.rating ? data.rating+'/10' : ''}</span>`;
+    };
+    const bothRated = ud?.rating && ul?.rating;
+    const diffBadge = bothRated && Math.abs(ud.rating - ul.rating) >= 3 ? `<span class="tag" style="color:#ff8a80;border-color:var(--danger);">🔥 Срач Δ${Math.abs(ud.rating-ul.rating)}</span>` : '';
+    const gLink = `https://www.google.com/search?q=${encodeURIComponent(d.title + (d.type==='movie'?' фильм':' игра'))}`;
+
+    const renderRevBox = (uKey, data) => {
+      const isMe = uKey === activeUser;
+      if (!isMe) {
+        return `
+          <div class="rev-box ${uKey}">
+            <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;">${USERS[uKey].emoji} ${USERS[uKey].name}</div>
+            ${data ? `
+              <div class="muted" style="margin-bottom:6px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b>${data.rating || '—'}/10</b></div>
+              <div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Отзыв пока не оставил.')}</div>
+            ` : `<div class="muted">Ещё не смотрел / не проходил.</div>`}
+          </div>`;
+      }
+      const st = data?.status || 'done';
+      const rt = data?.rating || '';
+      const rv = data?.review || '';
+      return `
+        <div class="rev-box ${uKey}">
+          <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;">${USERS[uKey].emoji} ${USERS[uKey].name} (твоя оценка)</div>
+          <div class="row" style="margin-bottom:6px;">
+            <select id="st_${d._idx}" style="padding:5px 8px;font-size:12px;">
+              <option value="done" ${st==='done'?'selected':''}>✅ Пройдено</option>
+              <option value="playing" ${st==='playing'?'selected':''}>⏳ В процессе</option>
+              <option value="dropped" ${st==='dropped'?'selected':''}>🚽 Слито (Дроп)</option>
+            </select>
+            <input id="rt_${d._idx}" type="number" min="1" max="10" value="${rt}" placeholder="1-10" style="width:68px;padding:5px 8px;">
+            <button class="small primary" onclick="saveDiaryUserEdit(${d._idx})">💾 Сохранить</button>
+          </div>
+          <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли, эмоции, почему топ или почему кал...">${esc(rv)}</textarea>
+        </div>`;
+    };
+
+    return `
+      <div class="diary-item" id="di_${d._idx}">
+        <div class="diary-head" onclick="document.getElementById('di_${d._idx}').classList.toggle('open')">
+          ${d.poster ? `<img src="${esc(d.poster)}" class="poster-sm">` : `<div class="poster-sm">${d.type==='movie'?'🎬':'🎮'}</div>`}
+          <div class="diary-meta">
+            <div class="diary-title">
+              <span>${esc(d.title)}</span>
+              ${d.year ? `<span class="muted" style="font-weight:400;">(${d.year})</span>` : ''}
+              ${diffBadge}
+            </div>
+            <div class="muted" style="font-size:11.5px;">${d.type==='movie'?'🎬 Кино':'🎮 Игра'} ${d.extRating ? '• База: ★ '+d.extRating : ''}</div>
+          </div>
+          <div class="dual-pills">
+            ${pill('dimas', ud)}
+            ${pill('leha', ul)}
+          </div>
+        </div>
+        <div class="diary-body">
+          <div class="row" style="justify-content:space-between;">
+            <div class="row">
+              ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка в базе</a>` : ''}
+              <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
+              <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
+            </div>
+            <button class="small danger" onclick="deleteDiaryItem(${d._idx})">🗑️ Удалить карточку</button>
+          </div>
+          ${d.desc ? `<p class="muted" style="margin-top:8px;font-size:12.5px;">${esc(d.desc)}</p>` : ''}
+          <div class="dual-reviews">
+            ${renderRevBox('dimas', ud)}
+            ${renderRevBox('leha', ul)}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function saveDiaryUserEdit(idx) {
+  const d = state.diary[idx]; if (!d) return;
+  const st = document.getElementById('st_' + idx).value;
+  const rtVal = document.getElementById('rt_' + idx).value;
+  const rv = document.getElementById('rv_' + idx).value.trim();
+  const prevSt = d.users[activeUser]?.status;
+  d.users[activeUser] = { status: st, rating: rtVal ? +rtVal : '', review: rv, updatedAt: Date.now() };
+  if (st === 'dropped' && prevSt !== 'dropped') {
+    playSound('fart');
+    logEvent('🚽', `слил в унитаз «${d.title}»${rv ? ` («${rv.slice(0,50)}»)`:''}`);
+  } else {
+    logEvent('✍️', `обновил отзыв на «${d.title}»${rtVal ? ` — ${rtVal}/10`:''}`);
+  }
+  saveState(); renderDiary();
+  toast('Отзыв сохранён!');
+}
+
+function dumpDiaryToFriend(idx) {
+  const d = state.diary[idx]; if (!d) return;
+  const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
+  const note = prompt(`Что написать ${friend==='leha'?'Лёхе':'Димасу'}?`, d.users[activeUser]?.review?.slice(0,80) || 'Зацени!') || '';
+  state.backlog.unshift({ ...d, owner: friend, recommendedBy: activeUser, recommendNote: note, addedAt: Date.now() });
+  logEvent('📨', `вбросил «${d.title}» из дневника`);
+  saveState(); toast('💩 Вброс отправлен!');
+}
+
+function deleteDiaryItem(idx) {
+  if (!confirm('Удалить всю карточку из общего дневника?')) return;
+  state.diary.splice(idx, 1);
+  saveState(); renderDiary();
+}
+
+/* ===================== STATS (COMPATIBILITY + DUO) ===================== */
+function renderStats() {
+  const box = document.getElementById('statsContent');
+  const dList = state.diary.filter(d => d.users.dimas);
+  const lList = state.diary.filter(d => d.users.leha);
+  const shared = state.diary.filter(d => d.users.dimas && d.users.leha);
+  const sharedRated = shared.filter(d => d.users.dimas.rating && d.users.leha.rating);
+
+  const avg = (arr, u) => {
+    const rs = arr.map(x => Number(x.users[u]?.rating)).filter(Boolean);
+    return rs.length ? (rs.reduce((s,v)=>s+v,0)/rs.length).toFixed(2) : '—';
+  };
+  const drops = (arr, u) => arr.filter(x => x.users[u]?.status === 'dropped').length;
+  const done = (arr, u) => arr.filter(x => x.users[u]?.status === 'done').length;
+
+  // Compatibility calculation
+  let compatHtml = '<p class="muted">Оцените хотя бы один общий фильм или игру, чтобы посчитать вашу совместимость!</p>';
+  let disputeHtml = '—', goldenHtml = '—';
+  if (sharedRated.length) {
+    const diffs = sharedRated.map(x => ({
+      item: x,
+      diff: Math.abs(x.users.dimas.rating - x.users.leha.rating),
+      sum: Number(x.users.dimas.rating) + Number(x.users.leha.rating)
+    }));
+    const avgDiff = diffs.reduce((s,x)=>s+x.diff,0) / diffs.length;
+    const pct = Math.max(0, Math.min(100, Math.round(100 - avgDiff * 11.5)));
+    const verdict = pct >= 85 ? '🚽 Братья по горшку (идеальный коннект!)'
+      : pct >= 65 ? '🤝 Крепкий бро-союз'
+      : pct >= 45 ? '⚖️ Споры на кухне гарантированы'
+      : '🔥 Заклятые критики';
+    compatHtml = `<div style="font-size:38px;font-weight:900;color:var(--gold);">${pct}%</div><div style="font-weight:700;margin-top:4px;">${verdict}</div><div class="muted">На основе ${sharedRated.length} общих оценок (сред. разница ${avgDiff.toFixed(1)})</div>`;
+
+    const topDispute = [...diffs].sort((a,b) => b.diff - a.diff)[0];
+    disputeHtml = `<b>${esc(topDispute.item.title)}</b><br><span style="color:var(--dimas)">Д: ${topDispute.item.users.dimas.rating}</span> vs <span style="color:var(--leha)">Л: ${topDispute.item.users.leha.rating}</span> (Δ${topDispute.diff})`;
+
+    const topGold = [...diffs].sort((a,b) => b.sum - a.sum)[0];
+    goldenHtml = `<b>${esc(topGold.item.title)}</b><br><span style="color:var(--dimas)">Д: ${topGold.item.users.dimas.rating}</span> • <span style="color:var(--leha)">Л: ${topGold.item.users.leha.rating}</span>`;
+  }
+
+  const dDrops = drops(dList, 'dimas'), lDrops = drops(lList, 'leha');
+  const flushKing = dDrops === lDrops ? 'Ничья 🧻' : (dDrops > lDrops ? `👑 Димас (${dDrops})` : `🧻 Лёха (${lDrops})`);
+
+  // Histogram 1..10
+  let histHtml = '';
+  for (let r = 10; r >= 1; r--) {
+    const cd = dList.filter(x => Number(x.users.dimas?.rating) === r).length;
+    const cl = lList.filter(x => Number(x.users.leha?.rating) === r).length;
+    const maxC = Math.max(1, dList.length, lList.length);
+    histHtml += `
+      <div class="bar-row">
+        <span style="width:26px;font-weight:700;">${r}★</span>
+        <div class="bar-track">
+          <div class="bar-fill-d" style="width:${(cd/maxC)*100}%" title="Димас: ${cd}"></div>
+          <div class="bar-fill-l" style="width:${(cl/maxC)*100}%" title="Лёха: ${cl}"></div>
+        </div>
+        <span style="width:65px;text-align:right;font-size:11px;">
+          <span style="color:var(--dimas)">Д:${cd}</span> / <span style="color:var(--leha)">Л:${cl}</span>
+        </span>
+      </div>`;
+  }
+
+  const moviesCnt = state.diary.filter(x => x.type === 'movie').length;
+  const gamesCnt = state.diary.filter(x => x.type === 'game').length;
+
+  box.innerHTML = `
+    <div class="card" style="text-align:center;margin-bottom:16px;border-color:var(--gold);">
+      <h2 style="justify-content:center;">🤝 Совместимость вкусов: Димас × Лёха</h2>
+      ${compatHtml}
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="lbl">Всего в базе клуба</div><div class="val">${state.diary.length}</div><div class="lbl">🎬 ${moviesCnt} кино • 🎮 ${gamesCnt} игр</div></div>
+      <div class="kpi"><div class="lbl">👑 Димас (закрыто / ср. балл)</div><div class="val" style="color:var(--dimas)">${done(dList,'dimas')} / ${avg(dList,'dimas')}</div><div class="lbl">Всего записей: ${dList.length}</div></div>
+      <div class="kpi"><div class="lbl">🧻 Лёха (закрыто / ср. балл)</div><div class="val" style="color:var(--leha)">${done(lList,'leha')} / ${avg(lList,'leha')}</div><div class="lbl">Всего записей: ${lList.length}</div></div>
+      <div class="kpi"><div class="lbl">🚽 Король сливов (дропы)</div><div class="val" style="font-size:20px;">${flushKing}</div><div class="lbl">Д:${dDrops} vs Л:${lDrops}</div></div>
+    </div>
+
+    <div class="grid-even">
+      <div class="card">
+        <h2>📊 Распределение оценок (1–10)</h2>
+        ${histHtml}
+      </div>
+      <div class="col">
+        <div class="card">
+          <h2>🔥 Главный срач клуба</h2>
+          <div style="font-size:15px;">${disputeHtml}</div>
+        </div>
+        <div class="card">
+          <h2>🏆 Золотой стандарт (лучший общий)</h2>
+          <div style="font-size:15px;">${goldenHtml}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ===================== FEED ===================== */
+function setFeedFilter(f, btn) {
+  feedFilter = f;
+  document.querySelectorAll('#tab-feed .pill-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFeed();
+}
+
+function renderFeed() {
+  const list = feedFilter === 'all' ? state.feed : state.feed.filter(f => f.user === feedFilter);
+  const box = document.getElementById('feedList');
+  if (!list.length) {
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:24px;">Событий пока нет 🧻</p>';
+    return;
+  }
+  box.innerHTML = list.map(f => {
+    const u = USERS[f.user] || USERS.dimas;
+    return `
+      <div class="feed-item">
+        <div class="feed-icon">${f.icon}</div>
+        <div>
+          <div><b style="color:${u.color}">${u.emoji} ${u.name}</b> ${esc(f.text)}</div>
+          <div class="feed-time">${relTime(f.ts)}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function clearFeed() {
+  if (!confirm('Смыть всю ленту событий?')) return;
+  state.feed = []; playSound('fart'); saveState(); renderFeed();
+}
+
+/* ===================== EXPORT / IMPORT ===================== */
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kakaha-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importJSON(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      state = { ...state, ...data };
+      saveState(); renderAll();
+      toast('Данные успешно импортированы!');
+    } catch(err) { toast('Ошибка чтения JSON файла'); }
+  };
+  r.readAsText(file);
+}
+
+/* ===================== HOTKEYS & INIT ===================== */
+document.addEventListener('keydown', e => {
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) {
+    e.preventDefault(); spinWheel();
+  }
+});
+
+function renderAll() {
+  drawWheel(); renderWheelList(); renderFilterChips(); renderPresets();
+  renderBanList(); renderBingo(); renderBacklog(); renderDiary();
+  renderStats(); renderFeed(); updateBadges(); updateTicker();
+}
+
+loadLocalState();
+document.getElementById('themeSelect').value = currentTheme;
+document.getElementById('soundSelect').value = currentSound;
+document.body.setAttribute('data-theme', currentTheme);
+setUser(activeUser);
+setupAutocomplete('wheelAddInput', 'wheelAcList', 'wheelAddType', 'wheel');
+setupAutocomplete('diaryAddInput', 'diaryAcList', 'diaryAddType', 'diary');
+setupAutocomplete('recInput', 'recAcList', 'recType', 'rec');
+renderAll();
+if (apiKeys.cloud) syncCloud(false);
+</script>
+</body>
+</html>
