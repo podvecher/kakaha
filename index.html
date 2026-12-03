@@ -186,8 +186,13 @@
 
   .header-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
-  .sync-dot.ok { background: var(--dimas); box-shadow: 0 0 8px var(--dimas); }
+  .sync-dot.ok { background: var(--dimas); box-shadow: 0 0 8px var(--dimas); animation: pulseLive 2.2s infinite; }
+  .sync-dot.wait { background: var(--gold); }
   .sync-dot.err { background: var(--danger); }
+  @keyframes pulseLive {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .45; }
+  }
 
   /* Navigation */
   nav {
@@ -292,7 +297,7 @@
   .ac-item:hover { background: var(--card-hover); }
   .ac-item img { width: 32px; height: 44px; object-fit: cover; border-radius: 5px; background: var(--bg); flex-shrink: 0; }
 
-  /* Compact Diary Table (v2 style + dual pills) */
+  /* Compact Diary Table */
   .diary-table {
     background: var(--bg2);
     border: 1px solid var(--border);
@@ -523,7 +528,7 @@
         <option value="8bit">👾 8-бит</option>
         <option value="off">🔇 Без звука</option>
       </select>
-      <button class="small" onclick="syncCloud(true)" title="Синхронизировать с облаком">
+      <button id="syncBtn" class="small" onclick="syncCloud(true)" title="Живая синхронизация (нажми для ручной проверки)">
         <span id="syncDot" class="sync-dot"></span> 🔄
       </button>
       <button class="small" onclick="openModal('settingsModal')">🔌 API & Облако</button>
@@ -805,7 +810,7 @@
     </div>
   </section>
 
-  <!-- 5. DIARY (SIMPLIFIED v2 STYLE + DUAL CARDS + STEAM HOURS) -->
+  <!-- 5. DIARY -->
   <section id="tab-diary" class="panel">
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
@@ -884,7 +889,7 @@
   <div id="feedList" class="feed-pop-body"></div>
 </div>
 
-<!-- DIARY ADD MODAL (v2 style) -->
+<!-- DIARY ADD MODAL -->
 <div id="diaryAddModal" class="modal-bg" onclick="if(event.target===this)closeModal('diaryAddModal')">
   <form class="modal" onsubmit="submitDiaryAddModal(event)">
     <h3>
@@ -958,6 +963,10 @@
       <div style="border-top:1px solid var(--border);padding-top:10px;" class="col">
         <b style="color:#7dd3fc;">🎮 Библиотеки Steam</b>
         <div>
+          <label class="muted">Steam Proxy URL (твой Cloudflare Worker):</label>
+          <input id="setSteamProxy" style="width:100%;margin-top:4px;" placeholder="https://kakaha-steam.твой-ник.workers.dev">
+        </div>
+        <div>
           <label class="muted">Steam Web API Key (нужен только одному из вас):</label>
           <input id="setSteamKey" style="width:100%;margin-top:4px;" placeholder="Ключ со steamcommunity.com/dev/apikey">
         </div>
@@ -976,7 +985,7 @@
           <button type="button" id="btnSyncSteam" class="small primary" onclick="syncSteamLibraries()">🔄 Загрузить Steam</button>
         </div>
         <p class="muted" style="font-size:11px;">
-          Профиль и «Информация об играх» в Steam должны быть открыты для всех. После загрузки библиотеки сохраняются в облаке Firebase и сразу доступны обоим.
+          Профиль и «Информация об играх» в Steam должны быть открыты для всех. После загрузки библиотеки сохраняются в облаке и сразу доступны обоим.
         </p>
       </div>
 
@@ -992,6 +1001,8 @@
 
 <script>
 /* ===================== DATA & DEFAULTS ===================== */
+const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
+
 const USERS = {
   dimas: { name: 'Димас', short: 'Д', emoji: '👑', color: '#4ade80' },
   leha:  { name: 'Лёха',  short: 'Л', emoji: '🧻', color: '#38bdf8' }
@@ -1084,7 +1095,8 @@ let apiKeys = {
   tmdb: localStorage.getItem('kakaha_tmdb') || localStorage.getItem('mr_tmdb_key') || localStorage.getItem('monkeyroll_tmdb_key') || '',
   rawg: localStorage.getItem('kakaha_rawg') || localStorage.getItem('mr_rawg_key') || localStorage.getItem('monkeyroll_rawg_key') || '',
   cloud: localStorage.getItem('kakaha_cloud') || '',
-  steamKey: localStorage.getItem('kakaha_steam_key') || ''
+  steamKey: localStorage.getItem('kakaha_steam_key') || '',
+  steamProxy: localStorage.getItem('kakaha_steam_proxy') || ''
 };
 
 let state = {
@@ -1094,6 +1106,7 @@ let state = {
   backlog: [],
   bingo: { size: 4, weekId: '', cells: [], customTasks: [] },
   banList: [],
+  steamProxy: '',
   steamIds: { dimas: '', leha: '' },
   steam: { dimas: [], leha: [] },
   presets: [
@@ -1114,6 +1127,9 @@ let feedFilter = 'all';
 let selectedAcItem = { wheel: null, diaryModal: null, rec: null };
 let wheelAngle = 0;
 let isSpinning = false;
+let cloudStream = null;
+let pendingDiaryRender = false;
+let lastSeenFeedId = '';
 
 function getCurrentWeekId() {
   const now = new Date();
@@ -1142,16 +1158,30 @@ function checkWeeklyBingo(shouldSave = true) {
     buildBingoData(state.bingo?.size || 4);
     if (isAutoRoll) {
       logEvent('🎯', `новая неделя (${curWeek}) — Бинго обновилось автоматически!`);
-      if (shouldSave) saveState();
+      if (shouldSave) saveState(['bingo', 'feed']);
     }
   }
 }
 
-function ensureSteamShape() {
-  if (!state.steamIds) state.steamIds = { dimas: '', leha: '' };
-  if (!state.steam) state.steam = { dimas: [], leha: [] };
+function ensureStateShape() {
+  if (!Array.isArray(state.wheel)) state.wheel = [];
+  if (!Array.isArray(state.diary)) state.diary = [];
+  state.diary.forEach(d => { if (!d.users || typeof d.users !== 'object') d.users = {}; });
+  if (!Array.isArray(state.backlog)) state.backlog = [];
+  if (!Array.isArray(state.banList)) state.banList = [];
+  if (!Array.isArray(state.presets)) state.presets = [];
+  if (!Array.isArray(state.feed)) state.feed = [];
+  if (!state.bingo || typeof state.bingo !== 'object') state.bingo = { size: 4, weekId: '', cells: [], customTasks: [] };
+  if (!Array.isArray(state.bingo.cells)) state.bingo.cells = [];
+  if (!Array.isArray(state.bingo.customTasks)) state.bingo.customTasks = [];
+  if (!state.steamIds || typeof state.steamIds !== 'object') state.steamIds = { dimas: '', leha: '' };
+  if (!state.steam || typeof state.steam !== 'object') state.steam = { dimas: [], leha: [] };
   if (!Array.isArray(state.steam.dimas)) state.steam.dimas = [];
   if (!Array.isArray(state.steam.leha)) state.steam.leha = [];
+  if (state.steamProxy && !apiKeys.steamProxy) {
+    apiKeys.steamProxy = state.steamProxy;
+    localStorage.setItem('kakaha_steam_proxy', apiKeys.steamProxy);
+  }
 }
 
 function loadLocalState() {
@@ -1161,17 +1191,254 @@ function loadLocalState() {
   } else if (state.wheel.length === 0) {
     state.wheel = LOCAL_DB.slice(0, 6).map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
   }
-  ensureSteamShape();
+  ensureStateShape();
   checkWeeklyBingo(false);
+  lastSeenFeedId = state.feed[0]?.id || '';
 }
 
-function saveState(skipCloud = false) {
+function saveState(sections = null) {
   state.updatedAt = Date.now();
   localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+  lastSeenFeedId = state.feed[0]?.id || lastSeenFeedId;
   updateBadges();
   renderFeed();
-  if (!skipCloud && apiKeys.cloud) pushCloud();
+  if (!apiKeys.cloud) return;
+  if (Array.isArray(sections) && sections.length) patchCloud(sections);
+  else if (sections !== false) pushCloud();
 }
+
+/* ===================== LIVE CLOUD SYNC (FIREBASE SSE + PATCH) ===================== */
+function getCloudEndpoint() {
+  if (!apiKeys.cloud) return '';
+  let u = apiKeys.cloud.trim().replace(/\/+$/, '');
+  if (!u.endsWith('.json')) u += '/kakaha_club.json';
+  return u;
+}
+
+function setSyncDot(cls, title) {
+  const dot = document.getElementById('syncDot');
+  const btn = document.getElementById('syncBtn');
+  if (dot) dot.className = 'sync-dot ' + cls;
+  if (btn && title) btn.title = title;
+}
+
+async function pushCloud() {
+  const url = getCloudEndpoint();
+  if (!url) return;
+  try {
+    const payload = { ...state, _client: CLIENT_ID };
+    const r = await fetch(url, { method: 'PUT', body: JSON.stringify(payload) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+  } catch(e) { setSyncDot('err', 'Ошибка отправки в облако'); }
+}
+
+async function patchCloud(sections) {
+  const url = getCloudEndpoint();
+  if (!url) return;
+  try {
+    const payload = { updatedAt: state.updatedAt, _client: CLIENT_ID };
+    sections.forEach(k => { payload[k] = state[k]; });
+    const r = await fetch(url, { method: 'PATCH', body: JSON.stringify(payload) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+  } catch(e) { setSyncDot('err', 'Ошибка отправки в облако'); }
+}
+
+function notifyIfNewFriendEvent() {
+  const top = state.feed[0];
+  if (!top || top.id === lastSeenFeedId) return;
+  lastSeenFeedId = top.id;
+  if (top.user && top.user !== activeUser) {
+    const u = USERS[top.user] || USERS.dimas;
+    toast(`${top.icon} ${u.name} ${top.text}`);
+    playSound('tick');
+  }
+}
+
+function renderChangedSections(keys) {
+  const set = new Set(keys);
+  if (set.has('wheel') && !isSpinning) { drawWheel(); renderWheelList(); }
+  if (set.has('diary')) {
+    const ae = document.activeElement;
+    const editingDiary = ae && ae.closest && ae.closest('#diaryList');
+    if (editingDiary) pendingDiaryRender = true;
+    else renderDiary();
+    renderStats();
+  }
+  if (set.has('bingo')) renderBingo();
+  if (set.has('backlog')) renderBacklog();
+  if (set.has('banList')) renderBanList();
+  if (set.has('presets')) renderPresets();
+  if (set.has('steam') || set.has('steamIds') || set.has('steamProxy')) {
+    updateSteamUI();
+    renderDiary();
+    renderBacklog();
+  }
+  if (set.has('feed')) {
+    renderFeed();
+    notifyIfNewFriendEvent();
+  }
+  updateBadges();
+}
+
+function applyRemotePatch(path, data, isFullPut) {
+  if (path === '/') {
+    if (!data) {
+      pushCloud();
+      return;
+    }
+    if (data._client === CLIENT_ID) return;
+    if (isFullPut) {
+      if ((data.updatedAt || 0) < (state.updatedAt || 0)) {
+        pushCloud();
+        return;
+      }
+      const prevFeedId = lastSeenFeedId;
+      state = {
+        ...state,
+        ...data,
+        wheel: data.wheel || [],
+        diary: data.diary || [],
+        backlog: data.backlog || [],
+        banList: data.banList || [],
+        presets: data.presets || state.presets,
+        feed: data.feed || []
+      };
+      delete state._client;
+      ensureStateShape();
+      checkWeeklyBingo(false);
+      localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+      renderAll();
+      if (prevFeedId) notifyIfNewFriendEvent();
+      else lastSeenFeedId = state.feed[0]?.id || '';
+      return;
+    }
+    // Partial PATCH at root
+    const changed = [];
+    Object.keys(data).forEach(k => {
+      if (k === '_client') return;
+      state[k] = data[k];
+      changed.push(k);
+    });
+    ensureStateShape();
+    localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+    renderChangedSections(changed);
+    return;
+  }
+
+  // Sub-path update (e.g. "/bingo" or "/diary")
+  const parts = path.split('/').filter(Boolean);
+  if (!parts.length) return;
+  let ref = state;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!ref[parts[i]] || typeof ref[parts[i]] !== 'object') ref[parts[i]] = {};
+    ref = ref[parts[i]];
+  }
+  ref[parts[parts.length - 1]] = data;
+  ensureStateShape();
+  localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+  renderChangedSections([parts[0]]);
+}
+
+function stopLiveSync() {
+  if (cloudStream) {
+    try { cloudStream.close(); } catch(e) {}
+    cloudStream = null;
+  }
+}
+
+function startLiveSync() {
+  stopLiveSync();
+  const url = getCloudEndpoint();
+  if (!url) {
+    setSyncDot('', 'Облако не подключено');
+    return;
+  }
+  if (typeof EventSource === 'undefined') {
+    syncCloud(false);
+    return;
+  }
+  setSyncDot('wait', 'Подключение к облаку...');
+  try {
+    cloudStream = new EventSource(url);
+    cloudStream.onopen = () => {
+      setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+    };
+    cloudStream.addEventListener('put', e => {
+      try {
+        const msg = JSON.parse(e.data);
+        setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+        applyRemotePatch(msg.path, msg.data, true);
+      } catch(err) {}
+    });
+    cloudStream.addEventListener('patch', e => {
+      try {
+        const msg = JSON.parse(e.data);
+        setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+        applyRemotePatch(msg.path, msg.data, false);
+      } catch(err) {}
+    });
+    cloudStream.onerror = () => {
+      setSyncDot('err', 'Связь с облаком прервалась — переподключаюсь...');
+    };
+  } catch(e) {
+    setSyncDot('err', 'Не удалось запустить живую синхронизацию');
+  }
+}
+
+async function syncCloud(manual = false) {
+  const url = getCloudEndpoint();
+  if (!url) {
+    setSyncDot('', 'Облако не подключено');
+    if (manual) toast('Облако не подключено — зайди в «🔌 API & Облако»');
+    return;
+  }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const remote = await res.json();
+    if (!remote) {
+      await pushCloud();
+      if (manual) toast('☁️ Локальные данные загружены в облако!');
+    } else if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
+      state = { ...state, ...remote };
+      delete state._client;
+      ensureStateShape();
+      checkWeeklyBingo(false);
+      localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+      renderAll();
+      if (manual) toast('☁️ Подтянули свежие данные из облака!');
+    } else {
+      checkWeeklyBingo(false);
+      await pushCloud();
+      if (manual) toast('☁️ Всё синхронизировано!');
+    }
+    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+    if (!cloudStream || cloudStream.readyState === EventSource.CLOSED) startLiveSync();
+  } catch(e) {
+    setSyncDot('err', 'Ошибка подключения к облаку');
+    if (manual) toast('Ошибка облака: проверь ссылку Firebase и правила доступа');
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && apiKeys.cloud) {
+    if (!cloudStream || cloudStream.readyState === EventSource.CLOSED) startLiveSync();
+  }
+});
+
+document.addEventListener('focusout', () => {
+  if (pendingDiaryRender) {
+    setTimeout(() => {
+      const ae = document.activeElement;
+      if (!ae || !ae.closest || !ae.closest('#diaryList')) {
+        pendingDiaryRender = false;
+        renderDiary();
+      }
+    }, 120);
+  }
+});
 
 /* ===================== STEAM INTEGRATION ===================== */
 function normTitle(s) {
@@ -1189,7 +1456,7 @@ function fmtHours(mins) {
 }
 
 function findSteamGame(userKey, itemOrTitle) {
-  ensureSteamShape();
+  ensureStateShape();
   const lib = state.steam[userKey] || [];
   if (!lib.length) return null;
   if (typeof itemOrTitle === 'object' && itemOrTitle) {
@@ -1208,13 +1475,11 @@ function findSteamGame(userKey, itemOrTitle) {
 }
 
 function searchSteamGames(userKey, query, limit = 5) {
-  ensureSteamShape();
+  ensureStateShape();
   const lib = state.steam[userKey] || [];
   const nq = normTitle(query);
   if (nq.length < 2 || !lib.length) return [];
-  const exact = [];
-  const starts = [];
-  const includes = [];
+  const exact = [], starts = [], includes = [];
   for (const g of lib) {
     const ng = normTitle(g.title);
     if (ng === nq) exact.push(g);
@@ -1241,9 +1506,16 @@ function steamGameToMedia(g) {
 }
 
 async function fetchViaCorsProxy(targetUrl) {
-  const proxies = [
-  u => `https://kakaha-steam.dimasnazarenko2026.workers.dev/?url=${encodeURIComponent(u)}`
-];
+  const custom = (apiKeys.steamProxy || state.steamProxy || '').trim().replace(/\/+$/, '');
+  const proxies = [];
+  if (custom) {
+    proxies.push(u => `${custom}/?url=${encodeURIComponent(u)}`);
+  }
+  proxies.push(
+    u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+    u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+  );
   let lastErr = null;
   for (const make of proxies) {
     try {
@@ -1282,7 +1554,7 @@ async function resolveSteamId64(raw, key) {
 async function fetchUserSteamLibrary(rawInput, key) {
   const id64 = await resolveSteamId64(rawInput, key);
   if (!id64) return [];
-  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${encodeURIComponent(key)}&steamid=${encodeURIComponent(id64)}&include_appinfo=1&format=json`;
+  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${encodeURIComponent(key)}&steamid=${encodeURIComponent(id64)}&include_appinfo=1&include_played_free_games=1&format=json`;
   const data = await fetchViaCorsProxy(url);
   const games = data?.response?.games;
   if (!Array.isArray(games)) {
@@ -1295,14 +1567,18 @@ async function fetchUserSteamLibrary(rawInput, key) {
 }
 
 async function syncSteamLibraries() {
+  const proxy = document.getElementById('setSteamProxy').value.trim().replace(/\/+$/, '');
   const key = document.getElementById('setSteamKey').value.trim();
   const dIn = document.getElementById('setSteamDimas').value.trim();
   const lIn = document.getElementById('setSteamLeha').value.trim();
   if (!key) { toast('Вставь Steam Web API Key!'); return; }
   if (!dIn && !lIn) { toast('Укажи хотя бы один Steam ID или ссылку!'); return; }
 
+  apiKeys.steamProxy = proxy;
   apiKeys.steamKey = key;
+  localStorage.setItem('kakaha_steam_proxy', proxy);
   localStorage.setItem('kakaha_steam_key', key);
+  state.steamProxy = proxy;
   state.steamIds = { dimas: dIn, leha: lIn };
 
   const btn = document.getElementById('btnSyncSteam');
@@ -1327,7 +1603,7 @@ async function syncSteamLibraries() {
     }
     if (loaded.length) {
       logEvent('🎮', `обновил библиотеки Steam (${loaded.join(', ')})`);
-      saveState();
+      saveState(['steam', 'steamIds', 'steamProxy', 'feed']);
       renderAll();
       toast('✅ Steam загружен: ' + loaded.join(' • '));
     }
@@ -1356,7 +1632,7 @@ function syncSteamOnlyCheckbox(checked, fromWheel) {
 }
 
 function updateSteamUI() {
-  ensureSteamShape();
+  ensureStateShape();
   const myCnt = (state.steam[activeUser] || []).length;
   const dCnt = state.steam.dimas.length;
   const lCnt = state.steam.leha.length;
@@ -1404,60 +1680,6 @@ function updateFriendSteamHint() {
     box.className = 'steam-hint show miss';
     box.textContent = `❌ Похоже, в библиотеке Steam у ${fName} такой игры нет`;
   }
-}
-
-/* ===================== CLOUD SYNC (FIREBASE REST) ===================== */
-function getCloudEndpoint() {
-  if (!apiKeys.cloud) return '';
-  let u = apiKeys.cloud.trim().replace(/\/+$/, '');
-  if (!u.endsWith('.json')) u += '/kakaha_club.json';
-  return u;
-}
-
-async function pushCloud() {
-  const url = getCloudEndpoint();
-  if (!url) return;
-  try {
-    await fetch(url, { method: 'PUT', body: JSON.stringify(state) });
-    setSyncDot('ok');
-  } catch(e) { setSyncDot('err'); }
-}
-
-async function syncCloud(manual = false) {
-  const url = getCloudEndpoint();
-  if (!url) {
-    setSyncDot('');
-    if (manual) toast('Облако не подключено — зайди в «🔌 API & Облако»');
-    return;
-  }
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const remote = await res.json();
-    if (!remote) {
-      await pushCloud();
-      if (manual) toast('☁️ Локальные данные загружены в облако!');
-    } else if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
-      state = { ...state, ...remote };
-      ensureSteamShape();
-      checkWeeklyBingo(false);
-      localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
-      renderAll();
-      if (manual) toast('☁️ Подтянули свежие данные из облака!');
-    } else {
-      checkWeeklyBingo(false);
-      await pushCloud();
-      if (manual) toast('☁️ Всё синхронизировано!');
-    }
-    setSyncDot('ok');
-  } catch(e) {
-    setSyncDot('err');
-    if (manual) toast('Ошибка облака: проверь ссылку Firebase и правила доступа');
-  }
-}
-
-function setSyncDot(cls) {
-  document.getElementById('syncDot').className = 'sync-dot ' + cls;
 }
 
 /* ===================== AUDIO ENGINE ===================== */
@@ -1526,7 +1748,7 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(window._toastT);
-  window._toastT = setTimeout(() => el.classList.remove('show'), 2800);
+  window._toastT = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
 function logEvent(icon, text) {
@@ -1580,6 +1802,7 @@ function openModal(id) {
     document.getElementById('setTmdb').value = apiKeys.tmdb;
     document.getElementById('setRawg').value = apiKeys.rawg;
     document.getElementById('setCloud').value = apiKeys.cloud;
+    document.getElementById('setSteamProxy').value = apiKeys.steamProxy || state.steamProxy || '';
     document.getElementById('setSteamKey').value = apiKeys.steamKey;
     document.getElementById('setSteamDimas').value = state.steamIds?.dimas || '';
     document.getElementById('setSteamLeha').value = state.steamIds?.leha || '';
@@ -1590,10 +1813,13 @@ function openModal(id) {
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
 function saveSettings() {
+  const prevCloud = apiKeys.cloud;
   apiKeys.tmdb = document.getElementById('setTmdb').value.trim();
   apiKeys.rawg = document.getElementById('setRawg').value.trim();
   apiKeys.cloud = document.getElementById('setCloud').value.trim();
+  apiKeys.steamProxy = document.getElementById('setSteamProxy').value.trim().replace(/\/+$/, '');
   apiKeys.steamKey = document.getElementById('setSteamKey').value.trim();
+  state.steamProxy = apiKeys.steamProxy;
   state.steamIds = {
     dimas: document.getElementById('setSteamDimas').value.trim(),
     leha: document.getElementById('setSteamLeha').value.trim()
@@ -1601,11 +1827,17 @@ function saveSettings() {
   localStorage.setItem('kakaha_tmdb', apiKeys.tmdb);
   localStorage.setItem('kakaha_rawg', apiKeys.rawg);
   localStorage.setItem('kakaha_cloud', apiKeys.cloud);
+  localStorage.setItem('kakaha_steam_proxy', apiKeys.steamProxy);
   localStorage.setItem('kakaha_steam_key', apiKeys.steamKey);
-  saveState(true);
   closeModal('settingsModal');
   toast('Настройки сохранены!');
-  if (apiKeys.cloud) syncCloud(true);
+  if (apiKeys.cloud) {
+    if (apiKeys.cloud !== prevCloud) startLiveSync();
+    else saveState(['steamIds', 'steamProxy']);
+  } else {
+    stopLiveSync();
+    setSyncDot('', 'Облако не подключено');
+  }
 }
 
 function updateBadges() {
@@ -1946,12 +2178,12 @@ function spinWheel() {
         const dropped = state.wheel.splice(winIdx, 1)[0];
         playSound('fart');
         toast(`🚽 Выбывает: ${dropped.title}! Осталось: ${state.wheel.length}`);
-        saveState(); drawWheel(); renderWheelList();
+        saveState(['wheel']); drawWheel(); renderWheelList();
       } else {
         const winner = mode === 'elim' ? state.wheel[1 - winIdx] : state.wheel[winIdx];
         playSound('win');
         logEvent('🎡', `выкрутил на колесе «${winner.title}»`);
-        saveState();
+        saveState(['feed']);
         showMediaModal(winner, true);
       }
     }
@@ -1968,7 +2200,7 @@ function chaosWheel() {
     state.wheel.push({ ...surprise, weight: +(1 + Math.random()*3).toFixed(1), addedBy: 'auto' });
   }
   state.wheel = shuffle(state.wheel);
-  saveState(); drawWheel(); renderWheelList();
+  saveState(['wheel']); drawWheel(); renderWheelList();
   toast('🌪️💩 Хаос колеса! Веса переколбашены, закинут сюрприз!');
 }
 
@@ -1977,7 +2209,7 @@ async function loadPoolFromFilters() {
   const pool = await fetchPoolFromFilters();
   if (!pool.length) { toast('Ничего не найдено под такие фильтры!'); return; }
   state.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
-  saveState(); drawWheel(); renderWheelList();
+  saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`Готово! На колесе ${pool.length} вариантов`);
 }
 
@@ -1985,7 +2217,7 @@ function loadWheelFromRecommendations() {
   const recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
   if (!recs.length) { toast('От друга пока нет вбросов!'); return; }
   state.wheel = recs.map(x => ({ ...x, weight: 1, addedBy: x.recommendedBy }));
-  saveState(); drawWheel(); renderWheelList();
+  saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`Загружено ${recs.length} вбросов от друга!`);
 }
 
@@ -1993,14 +2225,14 @@ function loadWheelFromBacklog() {
   const mine = state.backlog.filter(b => b.owner === activeUser);
   if (!mine.length) { toast('Твой бэклог пуст!'); return; }
   state.wheel = mine.map(x => ({ ...x, weight: 1, addedBy: activeUser }));
-  saveState(); drawWheel(); renderWheelList();
+  saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`Загружен бэклог (${mine.length})!`);
 }
 
 function clearWheel() {
   state.wheel = [];
   playSound('fart');
-  saveState(); drawWheel(); renderWheelList();
+  saveState(['wheel']); drawWheel(); renderWheelList();
 }
 
 function addManualToWheel() {
@@ -2013,16 +2245,16 @@ function addManualToWheel() {
   };
   state.wheel.push(item);
   inp.value = ''; selectedAcItem.wheel = null;
-  saveState(); drawWheel(); renderWheelList();
+  saveState(['wheel']); drawWheel(); renderWheelList();
 }
 
-function removeFromWheel(i) { state.wheel.splice(i, 1); saveState(); drawWheel(); renderWheelList(); }
+function removeFromWheel(i) { state.wheel.splice(i, 1); saveState(['wheel']); drawWheel(); renderWheelList(); }
 function banFromWheel(i) {
   const it = state.wheel.splice(i, 1)[0];
   state.banList.push({ id: it.id, title: it.title, type: it.type, by: activeUser });
   playSound('fart');
   logEvent('🚫', `смыл «${it.title}» в вечный бан-лист`);
-  saveState(); drawWheel(); renderWheelList(); renderBanList();
+  saveState(['wheel', 'banList', 'feed']); drawWheel(); renderWheelList(); renderBanList();
   toast(`🚫 «${it.title}» в бане навсегда`);
 }
 
@@ -2070,7 +2302,7 @@ function takeModalItemToDiary() {
   const it = window._modalItem; if (!it) return;
   upsertDiaryUser(it, activeUser, { status: 'playing', rating: '', review: '' });
   logEvent('📖', `взял в прохождение «${it.title}»`);
-  saveState(); closeModal('infoModal');
+  saveState(['diary', 'feed']); closeModal('infoModal');
   toast(`Добавлено в Дневник за ${USERS[activeUser].name}!`);
 }
 
@@ -2082,7 +2314,7 @@ function dumpModalItemToFriend() {
   const note = prompt(`Комментарий к вбросу для ${USERS[target].name}${extraHint}:`, 'Глянь обязательно!') || '';
   state.backlog.unshift({ ...it, owner: target, recommendedBy: activeUser, recommendNote: note, addedAt: Date.now() });
   logEvent('📨', `вбросил ${USERS[target].name==='Лёха'?'Лёхе':'Димасу'} «${it.title}»${note ? ` («${note}»)`:''}`);
-  saveState(); closeModal('infoModal');
+  saveState(['backlog', 'feed']); closeModal('infoModal');
   toast(`💩 Вброс улетел к ${USERS[target].name}!`);
 }
 
@@ -2117,7 +2349,7 @@ function renderPresets() {
       <b>${esc(p.name)}</b>
       <div class="row">
         <button class="small primary" onclick="applyPreset(${i})">Применить</button>
-        <button class="small danger" onclick="state.presets.splice(${i},1);saveState();renderPresets();">✕</button>
+        <button class="small danger" onclick="state.presets.splice(${i},1);saveState(['presets']);renderPresets();">✕</button>
       </div>
     </div>
   `).join('') || '<p class="muted">Нет пресетов</p>';
@@ -2163,14 +2395,14 @@ function saveCurrentPreset() {
     steamOnly: document.getElementById('fSteamOnly').checked,
     exG: [...excludedMovieGenres], exC: [...excludedCountries], exGG: [...excludedGameGenres]
   });
-  saveState(); renderPresets();
+  saveState(['presets']); renderPresets();
 }
 
 function renderBanList() {
   document.getElementById('banListBox').innerHTML = state.banList.map((b, i) => `
     <div class="wheel-item">
       <span>${b.type==='movie'?'🎬':'🎮'} ${esc(b.title)} <span class="muted">(${USERS[b.by]?.name||''})</span></span>
-      <button class="small" onclick="state.banList.splice(${i},1);saveState();renderBanList();">Вернуть</button>
+      <button class="small" onclick="state.banList.splice(${i},1);saveState(['banList']);renderBanList();">Вернуть</button>
     </div>
   `).join('') || '<p class="muted">Бан-лист чист, как свежий рулон 🧻</p>';
 }
@@ -2190,7 +2422,7 @@ function generateBingo(manual = false) {
   const sz = +document.getElementById('bingoSize').value;
   buildBingoData(sz);
   if (manual) logEvent('🎯', `поменял размер доски Бинго на ${sz}×${sz}`);
-  saveState(); renderBingo();
+  saveState(['bingo', 'feed']); renderBingo();
 }
 
 function addCustomBingoTask() {
@@ -2199,7 +2431,7 @@ function addCustomBingoTask() {
   state.bingo.customTasks.unshift(t.trim());
   const idx = Math.floor(Math.random() * state.bingo.cells.length);
   state.bingo.cells[idx] = { text: t.trim(), dimas: false, leha: false };
-  saveState(); renderBingo();
+  saveState(['bingo']); renderBingo();
 }
 
 function countBingoLines(u) {
@@ -2256,7 +2488,7 @@ function toggleBingoCell(i) {
       logEvent('🎯', `закрыл клетку Бинго: «${cell.text}»`);
     }
   }
-  saveState(); renderBingo();
+  saveState(['bingo', 'feed']); renderBingo();
 }
 
 /* ===================== BACKLOG & RECOMMENDATIONS ===================== */
@@ -2293,7 +2525,7 @@ function submitRecommendation(toFriend) {
   }
   inp.value = ''; document.getElementById('recNote').value = ''; selectedAcItem.rec = null;
   updateFriendSteamHint();
-  saveState(); renderBacklog();
+  saveState(toFriend ? ['backlog', 'feed'] : ['backlog']); renderBacklog();
 }
 
 function renderBacklog() {
@@ -2338,23 +2570,23 @@ function renderBacklog() {
 function moveBacklogToWheel(idx) {
   const it = state.backlog[idx];
   state.wheel.push({ ...it, weight: 1, addedBy: it.recommendedBy || activeUser });
-  saveState(); drawWheel(); renderWheelList();
+  saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`«${it.title}» закинут на колесо!`);
 }
 function moveBacklogToDiary(idx) {
   const it = state.backlog.splice(idx, 1)[0];
   upsertDiaryUser(it, activeUser, { status: 'playing', rating: '', review: '' });
   logEvent('📖', `взял «${it.title}» из бэклога в дневник`);
-  saveState(); renderBacklog(); renderDiary();
+  saveState(['backlog', 'diary', 'feed']); renderBacklog(); renderDiary();
   toast(`«${it.title}» перенесён в Дневник!`);
 }
 function removeBacklog(idx) {
   state.backlog.splice(idx, 1);
   playSound('fart');
-  saveState(); renderBacklog();
+  saveState(['backlog']); renderBacklog();
 }
 
-/* ===================== DIARY (v2 COMPACT + MODAL + STEAM HOURS) ===================== */
+/* ===================== DIARY ===================== */
 function openDiaryAddModal() {
   document.getElementById('daUserLabel').textContent = USERS[activeUser].name;
   document.getElementById('daTitle').value = '';
@@ -2385,7 +2617,7 @@ function submitDiaryAddModal(e) {
     logEvent('⭐', `добавил «${media.title}»${rating ? ` (${rating}/10)` : ''}`);
   }
   closeModal('diaryAddModal');
-  saveState(); renderDiary();
+  saveState(['diary', 'feed']); renderDiary();
   toast(`📖 «${media.title}» добавлен в дневник!`);
 }
 
@@ -2586,7 +2818,7 @@ function saveDiaryUserEdit(idx) {
   } else {
     logEvent('✍️', `обновил отзыв на «${d.title}»${rtVal ? ` — ${rtVal}/10`:''}`);
   }
-  saveState(); renderDiary();
+  saveState(['diary', 'feed']); renderDiary();
   toast('Отзыв сохранён!');
 }
 
@@ -2598,14 +2830,14 @@ function dumpDiaryToFriend(idx) {
   const note = prompt(`Что написать ${friend==='leha'?'Лёхе':'Димасу'}${extraHint}?`, d.users[activeUser]?.review?.slice(0,80) || 'Зацени!') || '';
   state.backlog.unshift({ ...d, owner: friend, recommendedBy: activeUser, recommendNote: note, addedAt: Date.now() });
   logEvent('📨', `вбросил «${d.title}» из дневника`);
-  saveState(); toast('💩 Вброс отправлен!');
+  saveState(['backlog', 'feed']); toast('💩 Вброс отправлен!');
 }
 
 function deleteDiaryItem(idx) {
   if (!confirm('Удалить всю карточку из общего дневника?')) return;
   state.diary.splice(idx, 1);
   expandedDiaryId = null;
-  saveState(); renderDiary();
+  saveState(['diary']); renderDiary();
 }
 
 /* ===================== STATS ===================== */
@@ -2739,7 +2971,7 @@ function renderFeed() {
 
 function clearFeed() {
   if (!confirm('Смыть всю ленту событий?')) return;
-  state.feed = []; playSound('fart'); saveState(); renderFeed();
+  state.feed = []; playSound('fart'); saveState(['feed']); renderFeed();
 }
 
 /* ===================== EXPORT / IMPORT ===================== */
@@ -2758,7 +2990,7 @@ function importJSON(e) {
     try {
       const data = JSON.parse(r.result);
       state = { ...state, ...data };
-      ensureSteamShape();
+      ensureStateShape();
       saveState(); renderAll();
       toast('Данные успешно импортированы!');
     } catch(err) { toast('Ошибка чтения JSON файла'); }
@@ -2796,7 +3028,7 @@ setupAutocomplete('wheelAddInput', 'wheelAcList', 'wheelAddType', 'wheel');
 setupAutocomplete('daTitle', 'daAcList', 'daType', 'diaryModal');
 setupAutocomplete('recInput', 'recAcList', 'recType', 'rec');
 renderAll();
-if (apiKeys.cloud) syncCloud(false);
+if (apiKeys.cloud) startLiveSync();
 </script>
 </body>
 </html>
