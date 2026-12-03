@@ -73,6 +73,85 @@
   button.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
+  /* Sliders (v2 style) */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    height: 22px;
+    cursor: pointer;
+    accent-color: var(--accent);
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    margin-top: -5px;
+    box-shadow: 0 0 0 2px rgba(229,169,60,0.25);
+    transition: transform .12s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type="range"]::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+  }
+
+  .slider-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 14px;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    margin-bottom: 6px;
+  }
+  .slider-val {
+    font-weight: 800;
+    color: var(--accent);
+    font-size: 13.5px;
+  }
+  .slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--muted);
+    opacity: .65;
+    margin-top: 2px;
+  }
+  .slider-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+
   /* Header */
   header {
     position: sticky; top: 0; z-index: 40;
@@ -128,7 +207,7 @@
   }
 
   /* Main layout */
-  main { max-width: 1260px; margin: 14px auto 40px; padding: 0 16px; }
+  main { max-width: 1260px; margin: 14px auto 80px; padding: 0 16px; }
   .panel { display: none; animation: fadeIn .2s ease; }
   .panel.active { display: block; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -141,19 +220,32 @@
     background: var(--card); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
   }
-  .card h2 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card h2 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .muted { color: var(--muted); font-size: 13px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .col { display: flex; flex-direction: column; gap: 10px; }
 
-  /* Ticker */
-  .ticker {
-    max-width: 1260px; margin: 10px auto 0; padding: 0 16px;
+  /* Steam hints & badges */
+  .steam-toggle-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.35);
+    padding: 5px 10px; border-radius: 9px; font-size: 12px; color: #bae6fd; cursor: pointer;
+    user-select: none;
   }
-  .ticker-box {
-    background: var(--bg2); border: 1px dashed var(--border); border-radius: 10px;
-    padding: 7px 12px; font-size: 12.5px; color: var(--muted);
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  .steam-toggle-pill input { width: auto; accent-color: #38bdf8; }
+  .steam-hint {
+    font-size: 12px; padding: 7px 10px; border-radius: 9px;
+    background: var(--bg2); border: 1px solid var(--border);
+    display: none;
+  }
+  .steam-hint.show { display: block; }
+  .steam-hint.has { border-color: rgba(74,222,128,.45); background: rgba(74,222,128,.08); color: #bbf7d0; }
+  .steam-hint.miss { border-color: var(--border); color: var(--muted); }
+  .steam-hrs-tag {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; padding: 1px 6px; border-radius: 6px;
+    background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.3); color: #7dd3fc;
+    font-weight: 600; white-space: nowrap;
   }
 
   /* Wheel */
@@ -184,12 +276,12 @@
   .dot-auto { background: var(--accent); }
 
   /* Autocomplete */
-  .ac-wrap { position: relative; flex: 1; min-width: 200px; }
+  .ac-wrap { position: relative; flex: 1; min-width: 180px; }
   .ac-wrap input { width: 100%; }
   .ac-list {
-    position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 120;
     background: var(--bg2); border: 1px solid var(--accent); border-radius: 10px;
-    margin-top: 4px; max-height: 280px; overflow-y: auto; box-shadow: var(--shadow);
+    margin-top: 4px; max-height: 240px; overflow-y: auto; box-shadow: var(--shadow);
     display: none;
   }
   .ac-list.open { display: block; }
@@ -198,37 +290,78 @@
     border-bottom: 1px solid var(--border);
   }
   .ac-item:hover { background: var(--card-hover); }
-  .ac-item img { width: 34px; height: 48px; object-fit: cover; border-radius: 5px; background: var(--bg); flex-shrink: 0; }
+  .ac-item img { width: 32px; height: 44px; object-fit: cover; border-radius: 5px; background: var(--bg); flex-shrink: 0; }
 
-  /* Diary dual cards */
-  .diary-item {
-    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
-    margin-bottom: 8px; overflow: hidden; transition: border-color .15s;
+  /* Compact Diary Table (v2 style + dual pills) */
+  .diary-table {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
   }
-  .diary-item:hover { border-color: var(--accent); }
-  .diary-head {
-    display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer;
+  .diary-thead {
+    display: grid;
+    grid-template-columns: 3.4fr 2.6fr 1.2fr 2.8fr;
+    gap: 10px;
+    padding: 9px 14px;
+    background: rgba(0,0,0,0.28);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--muted);
   }
+  .diary-row-wrap {
+    border-bottom: 1px solid var(--border);
+    transition: background .12s;
+  }
+  .diary-row-wrap:last-child { border-bottom: none; }
+  .diary-row-wrap.open { background: rgba(0,0,0,0.22); }
+  .diary-row {
+    display: grid;
+    grid-template-columns: 3.4fr 2.6fr 1.2fr 2.8fr;
+    gap: 10px;
+    padding: 10px 14px;
+    align-items: center;
+    cursor: pointer;
+    font-size: 13.5px;
+  }
+  .diary-row:hover { background: var(--card-hover); }
+  .d-title-cell {
+    display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700;
+  }
+  .d-title-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-date-cell { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .d-note-cell {
+    font-size: 12.5px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  @media (max-width: 780px) {
+    .diary-thead { display: none; }
+    .diary-row { grid-template-columns: 1fr auto; gap: 6px; }
+    .d-date-cell, .d-note-cell { display: none; }
+  }
+
   .poster-sm {
-    width: 38px; height: 54px; object-fit: cover; border-radius: 6px;
-    background: var(--card); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px;
+    width: 34px; height: 48px; object-fit: cover; border-radius: 6px;
+    background: var(--card); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 16px;
   }
-  .diary-meta { flex: 1; min-width: 0; }
-  .diary-title { font-weight: 700; font-size: 14.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .dual-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .dual-pills { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   .u-pill {
-    font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 8px;
+    font-size: 11.5px; font-weight: 700; padding: 3px 7px; border-radius: 7px;
     display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
   }
   .u-pill.dimas { background: rgba(74,222,128,.14); color: var(--dimas); border: 1px solid rgba(74,222,128,.35); }
   .u-pill.leha { background: rgba(56,189,248,.14); color: var(--leha); border: 1px solid rgba(56,189,248,.35); }
   .u-pill.empty { background: transparent; color: var(--muted); border: 1px dashed var(--border); font-weight: 500; }
-  .u-pill.dropped { opacity: .85; text-decoration: line-through; }
+  .u-pill.dropped { opacity: .8; text-decoration: line-through; }
 
   .diary-body {
-    display: none; padding: 12px; border-top: 1px solid var(--border); background: rgba(0,0,0,.18);
+    display: none; padding: 12px 14px 14px; border-top: 1px solid var(--border); background: rgba(0,0,0,.22);
+    animation: fadeIn .18s ease;
   }
-  .diary-item.open .diary-body { display: block; }
+  .diary-row-wrap.open .diary-body { display: block; }
   .dual-reviews { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
   @media (max-width: 720px) { .dual-reviews { grid-template-columns: 1fr; } }
   .rev-box {
@@ -262,20 +395,6 @@
   }
   .bingo-marks { display: flex; justify-content: center; gap: 6px; margin-top: 8px; font-size: 11px; font-weight: 700; }
 
-  /* Playoff */
-  .bracket-rounds { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 10px; }
-  .round-col { min-width: 230px; display: flex; flex-direction: column; justify-content: space-around; gap: 12px; }
-  .match-card {
-    background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 8px;
-  }
-  .match-slot {
-    padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 13px;
-    display: flex; justify-content: space-between; align-items: center; gap: 6px;
-  }
-  .match-slot:hover { background: var(--card-hover); }
-  .match-slot.winner { background: rgba(229,169,60,.22); color: var(--accent); font-weight: 700; }
-  .match-vs { text-align: center; font-size: 11px; color: var(--muted); margin: 3px 0; display: flex; justify-content: space-between; align-items: center; }
-
   /* Stats */
   .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .kpi {
@@ -288,13 +407,61 @@
   .bar-fill-d { background: var(--dimas); height: 100%; }
   .bar-fill-l { background: var(--leha); height: 100%; }
 
-  /* Feed */
-  .feed-item {
-    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
-    background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; margin-bottom: 8px;
+  /* Floating Feed Popover */
+  .feed-fab {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    z-index: 80;
+    background: var(--card);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 999px;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.6);
+    font-size: 13px;
+    font-weight: 700;
   }
-  .feed-icon { font-size: 20px; width: 32px; text-align: center; flex-shrink: 0; }
-  .feed-time { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .feed-fab:hover { transform: translateY(-2px); background: var(--card-hover); }
+  .feed-popover {
+    position: fixed;
+    bottom: 66px;
+    right: 18px;
+    width: 340px;
+    max-width: calc(100vw - 36px);
+    max-height: 430px;
+    z-index: 85;
+    background: var(--card);
+    border: 1px solid var(--accent);
+    border-radius: 16px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.75);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    animation: fadeIn .18s ease;
+  }
+  .feed-popover.open { display: flex; }
+  .feed-pop-head {
+    padding: 10px 12px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .feed-pop-body {
+    padding: 10px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .feed-item {
+    display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px;
+    font-size: 12.5px;
+  }
+  .feed-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
+  .feed-time { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
   /* Modals */
   .modal-bg {
@@ -304,20 +471,18 @@
   .modal-bg.open { display: flex; }
   .modal {
     background: var(--card); border: 1px solid var(--accent); border-radius: 16px;
-    max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px;
+    max-width: 540px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px;
     box-shadow: 0 20px 60px rgba(0,0,0,.7);
   }
-  .modal h3 { margin-bottom: 12px; color: var(--accent); }
+  .modal h3 { margin-bottom: 12px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
   .toast {
-    position: fixed; bottom: 20px; right: 20px; z-index: 200;
+    position: fixed; bottom: 18px; left: 18px; z-index: 200;
     background: var(--card); border: 1px solid var(--accent); color: var(--text);
     padding: 11px 16px; border-radius: 12px; box-shadow: var(--shadow);
     font-size: 13.5px; font-weight: 600; opacity: 0; transform: translateY(14px);
-    transition: all .22s; pointer-events: none;
+    transition: all .22s; pointer-events: none; max-width: calc(100vw - 140px);
   }
   .toast.show { opacity: 1; transform: none; }
-  .coin-anim { display: inline-block; animation: spinCoin .55s ease; }
-  @keyframes spinCoin { 0% { transform: rotateY(0); } 100% { transform: rotateY(720deg); } }
 
   /* Filter chips */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -325,8 +490,7 @@
     padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer;
     background: var(--bg2); border: 1px solid var(--border); color: var(--muted); user-select: none;
   }
-  .chip.on { background: rgba(239,83,80,.2); border-color: var(--danger); color: #ffab91; }
-  .chip.good { background: rgba(74,222,128,.2); border-color: var(--dimas); color: var(--dimas); }
+  .chip.on { background: rgba(239,83,80,.2); border-color: var(--danger); color: #ffab91; text-decoration: line-through; }
 </style>
 </head>
 <body data-theme="kakaha">
@@ -367,22 +531,13 @@
   </div>
 </header>
 
-<div class="ticker">
-  <div class="ticker-box">
-    <span id="tickerText">🧻 Лента пока пуста — закрутите колесо или вбросьте друг другу шедевр!</span>
-    <button class="small" onclick="switchTab('feed')">Вся лента →</button>
-  </div>
-</div>
-
 <nav id="mainNav">
   <button class="tab-btn active" data-tab="wheel">🎡 Колесо</button>
   <button class="tab-btn" data-tab="filters">⚙️ Фильтры</button>
-  <button class="tab-btn" data-tab="playoff">🏆 Плей-офф</button>
-  <button class="tab-btn" data-tab="bingo">🎯 Гонка Бинго</button>
+  <button class="tab-btn" data-tab="bingo">🎯 Бинго недели</button>
   <button class="tab-btn" data-tab="backlog">📋 Бэклог & Вбросы <span id="badgeDrops" class="badge-cnt">0</span></button>
   <button class="tab-btn" data-tab="diary">📖 Дневник <span id="badgeDiary" class="badge-cnt">0</span></button>
   <button class="tab-btn" data-tab="stats">📊 Стата</button>
-  <button class="tab-btn" data-tab="feed">📰 Лента</button>
 </nav>
 
 <main>
@@ -393,11 +548,11 @@
         <h2>
           <span>🎡 Колесо Судьбы</span>
           <div class="row">
-            <select id="wheelMode" style="padding:4px 8px;font-size:12px;">
+            <select id="wheelMode" style="padding:5px 9px;font-size:12.5px;">
               <option value="normal">Обычное</option>
               <option value="elim">На выбывание</option>
             </select>
-            <label class="muted" style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+            <label class="muted" style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;">
               <input type="checkbox" id="useMods" style="width:auto;"> Модификаторы
             </label>
           </div>
@@ -408,21 +563,26 @@
           <canvas id="wheelCanvas" width="430" height="430"></canvas>
         </div>
 
-        <div class="row" style="justify-content:center;margin-top:10px;">
+        <div class="row" style="justify-content:center;margin-top:12px;">
           <button id="spinBtn" class="primary" style="padding:11px 24px;font-size:15px;" onclick="spinWheel()">
             💩 Крутить (Пробел)
           </button>
           <button onclick="chaosWheel()" title="Перемешать веса и подкинуть сюрприз">🌪️ Хаос колеса</button>
-          <label class="muted" style="font-size:12px;">
-            Сек: <b id="spinSecVal">6</b>
-            <input type="range" id="spinSec" min="3" max="15" value="6" oninput="document.getElementById('spinSecVal').textContent=this.value" style="width:70px;vertical-align:middle;">
-          </label>
+          <div class="slider-inline">
+            <span class="muted" style="font-size:12px;">Время:</span>
+            <input type="range" id="spinSec" min="3" max="15" step="1" value="6" oninput="document.getElementById('spinSecVal').textContent=this.value+'с'" style="width:95px;">
+            <span id="spinSecVal" class="slider-val" style="min-width:26px;text-align:right;">6с</span>
+          </div>
         </div>
 
-        <div class="row" style="justify-content:center;margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
-          <button class="small" onclick="loadPoolFromFilters()">🎲 Нарандомить из базы</button>
-          <button class="small" onclick="loadWheelFromRecommendations()">📨 Из вбросов друга</button>
-          <button class="small" onclick="loadWheelFromBacklog()">📋 Из моего бэклога</button>
+        <div class="row" style="justify-content:center;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+          <label class="steam-toggle-pill" title="Брать игры только из твоей привязанной библиотеки Steam">
+            <input type="checkbox" id="wheelSteamOnly" onchange="syncSteamOnlyCheckbox(this.checked, true)">
+            🎮 Из моего Steam <span id="wheelSteamCnt" style="opacity:.75;"></span>
+          </label>
+          <button class="small" onclick="loadPoolFromFilters()">🎲 Нарандомить</button>
+          <button class="small" onclick="loadWheelFromRecommendations()">📨 Из вбросов</button>
+          <button class="small" onclick="loadWheelFromBacklog()">📋 Из бэклога</button>
           <button class="small" onclick="clearWheel()">🚽 Смыть всё</button>
         </div>
       </div>
@@ -457,37 +617,65 @@
         <h2>⚙️ Настройки рандома</h2>
         <div class="col">
           <div class="row">
-            <label>Что ищем:</label>
-            <select id="fMediaType" onchange="toggleFilterBoxes()">
+            <label class="muted">Что ищем:</label>
+            <select id="fMediaType" onchange="toggleFilterBoxes()" style="flex:1;">
               <option value="movie">🎬 Фильмы (TMDB / Локалка)</option>
-              <option value="game">🎮 Игры (RAWG / Локалка)</option>
+              <option value="game">🎮 Игры (RAWG / Steam / Локалка)</option>
               <option value="mix">🎲 Микс (Кино + Игры)</option>
             </select>
           </div>
-          <div class="row">
-            <label>Слотов на колесе: <b id="fSlotsVal">8</b></label>
-            <input type="range" id="fSlots" min="4" max="16" value="8" oninput="document.getElementById('fSlotsVal').textContent=this.value">
+
+          <div class="slider-box">
+            <div class="slider-head">
+              <span>Сколько слотов добавить на колесо</span>
+              <span id="fSlotsVal" class="slider-val">8 шт.</span>
+            </div>
+            <input type="range" id="fSlots" min="6" max="16" step="1" value="8" style="width:100%;" oninput="document.getElementById('fSlotsVal').textContent=this.value+' шт.'">
+            <div class="slider-ticks"><span>6</span><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span></div>
           </div>
-          <div class="row">
-            <label>Годы:</label>
-            <input type="number" id="fYearFrom" value="1985" style="width:85px;"> —
-            <input type="number" id="fYearTo" value="2026" style="width:85px;">
+
+          <div class="slider-box">
+            <div class="slider-head">
+              <span>Годы выхода</span>
+              <span class="muted" style="font-size:11px;">от — до</span>
+            </div>
+            <div class="row">
+              <input type="number" id="fYearFrom" value="1985" style="flex:1;">
+              <span class="muted">—</span>
+              <input type="number" id="fYearTo" value="2026" style="flex:1;">
+            </div>
           </div>
-          <div class="row">
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="fAntiRepeat" checked style="width:auto;">
-              Умный анти-повтор (скрывать всё из Дневника и Бан-листа)
-            </label>
-          </div>
+
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
+            <input type="checkbox" id="fAntiRepeat" checked style="width:auto;">
+            Личный анти-повтор (скрывать мои записи из Дневника и общий Бан-лист)
+          </label>
 
           <div id="movieFilterBox" class="col" style="border-top:1px solid var(--border);padding-top:10px;">
             <b>🎬 Фильтры для кино</b>
-            <div class="row">
-              <label>Мин. рейтинг:</label>
-              <input type="number" id="fMinRating" value="5.5" step="0.1" min="0" max="10" style="width:75px;">
-              <label>Мин. оценок:</label>
-              <input type="number" id="fMinVotes" value="500" step="100" min="0" style="width:95px;">
+
+            <div class="slider-box">
+              <div class="slider-head">
+                <span>Минимальный рейтинг</span>
+                <span id="fMinRatingVal" class="slider-val">5.5+</span>
+              </div>
+              <input type="range" id="fMinRating" min="0" max="9" step="0.5" value="5.5" style="width:100%;" oninput="document.getElementById('fMinRatingVal').textContent=Number(this.value).toFixed(1)+'+'">
+              <div class="slider-ticks"><span>0</span><span>3.0</span><span>5.0</span><span>7.0</span><span>9.0</span></div>
             </div>
+
+            <div class="slider-box">
+              <div class="slider-head">
+                <span>Минимум оценок (популярность)</span>
+                <input type="number" id="fMinVotes" value="500" step="100" min="0" style="width:95px;padding:4px 8px;text-align:right;font-weight:700;color:var(--accent);">
+              </div>
+              <div class="row" style="gap:5px;">
+                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=500">500</button>
+                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=2000">2 000</button>
+                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=10000">10 000</button>
+                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=20000">20 000</button>
+              </div>
+            </div>
+
             <div>
               <div class="muted">Исключить жанры (нажми, чтобы вычеркнуть):</div>
               <div id="movieExclGenres" class="chips"></div>
@@ -500,27 +688,41 @@
 
           <div id="gameFilterBox" class="col" style="border-top:1px solid var(--border);padding-top:10px;display:none;">
             <b>🎮 Фильтры для игр</b>
-            <div class="row">
-              <label>Мин. Metacritic:</label>
-              <input type="number" id="fMinMeta" value="60" min="0" max="100" style="width:80px;">
-              <label>Платформа:</label>
-              <select id="fPlatform">
-                <option value="4">PC</option>
-                <option value="">Любая</option>
-                <option value="187,18">PlayStation</option>
-                <option value="186,1">Xbox</option>
-                <option value="7">Switch</option>
-              </select>
-            </div>
-            <div>
-              <div class="muted">Исключить жанры игр:</div>
-              <div id="gameExclGenres" class="chips"></div>
+
+            <label class="steam-toggle-pill" style="padding:8px 12px;font-size:13px;">
+              <input type="checkbox" id="fSteamOnly" onchange="syncSteamOnlyCheckbox(this.checked, false)">
+              <span>Только игры из моей библиотеки Steam <b id="filterSteamCnt"></b></span>
+            </label>
+
+            <div id="rawgGameSubFilters" class="col">
+              <div class="slider-box">
+                <div class="slider-head">
+                  <span>Минимальный Metacritic</span>
+                  <span id="fMinMetaVal" class="slider-val">60+</span>
+                </div>
+                <input type="range" id="fMinMeta" min="0" max="95" step="5" value="60" style="width:100%;" oninput="document.getElementById('fMinMetaVal').textContent=this.value+'+'">
+                <div class="slider-ticks"><span>0</span><span>50</span><span>70</span><span>85</span><span>95</span></div>
+              </div>
+              <div class="row">
+                <label class="muted">Платформа:</label>
+                <select id="fPlatform" style="flex:1;">
+                  <option value="4">PC</option>
+                  <option value="">Любая</option>
+                  <option value="187,18">PlayStation</option>
+                  <option value="186,1">Xbox</option>
+                  <option value="7">Switch</option>
+                </select>
+              </div>
+              <div>
+                <div class="muted">Исключить жанры игр:</div>
+                <div id="gameExclGenres" class="chips"></div>
+              </div>
             </div>
           </div>
 
-          <div class="row" style="margin-top:8px;">
-            <button class="primary" onclick="loadPoolFromFilters(); switchTab('wheel');">🎲 Собрать в колесо</button>
-            <button onclick="saveCurrentPreset()">💾 Сохранить пресет</button>
+          <div class="row" style="margin-top:6px;">
+            <button class="primary" style="flex:1;" onclick="loadPoolFromFilters(); switchTab('wheel');">🎲 Собрать в колесо</button>
+            <button onclick="saveCurrentPreset()">💾 Пресет</button>
           </div>
         </div>
       </div>
@@ -532,53 +734,30 @@
         </div>
         <div class="card">
           <h2>🚫 Бан-лист (Смыто навсегда)</h2>
-          <div id="banListBox" class="col" style="max-height:240px;overflow-y:auto;"></div>
+          <div id="banListBox" class="col" style="max-height:260px;overflow-y:auto;"></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 3. PLAYOFF -->
-  <section id="tab-playoff" class="panel">
-    <div class="card">
-      <h2>
-        <span>🏆 Плей-офф сетка (1 на 1)</span>
-        <div class="row">
-          <select id="poSize" style="padding:4px 8px;">
-            <option value="4">4 участника</option>
-            <option value="8" selected>8 участников</option>
-            <option value="16">16 участников</option>
-          </select>
-          <button class="small primary" onclick="startPlayoff('wheel')">Из колеса</button>
-          <button class="small" onclick="startPlayoff('filters')">🎲 По фильтрам</button>
-          <button class="small" onclick="startPlayoff('backlog')">📋 Из бэклога</button>
-          <button class="small" onclick="autoRoundPlayoff()">🪙 Авто-раунд</button>
-        </div>
-      </h2>
-      <div id="playoffArea" style="margin-top:12px;">
-        <p class="muted">Выбери источник сверху — сетка столкнёт тайтлы лбами. В спорных парах жми «🪙 Монетка»!</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4. BINGO RACE -->
+  <!-- 3. BINGO RACE (AUTO WEEKLY) -->
   <section id="tab-bingo" class="panel">
     <div class="card">
       <h2>
-        <span>🎯 Гонка Бинго: Димас vs Лёха</span>
+        <span>🎯 Бинго недели: Димас vs Лёха</span>
         <div class="row">
-          <select id="bingoSize" style="padding:4px 8px;">
+          <span id="bingoWeekTimer" class="tag" style="color:var(--accent);border-color:var(--accent);">🗓️ Автообновление</span>
+          <select id="bingoSize" style="padding:4px 8px;" onchange="generateBingo(true)">
             <option value="3">3×3</option>
             <option value="4" selected>4×4</option>
           </select>
-          <button class="small primary" onclick="generateBingo()">🎲 Новая доска</button>
           <button class="small" onclick="addCustomBingoTask()">+ Своё условие</button>
         </div>
       </h2>
 
       <div class="row" style="justify-content:space-between;background:var(--bg2);padding:10px 14px;border-radius:11px;border:1px solid var(--border);">
         <div style="color:var(--dimas);font-weight:700;">👑 Димас: <span id="bingoScoreDimas">0 кл. / 0 лин.</span></div>
-        <div class="muted" style="font-size:12px;">Клик по клетке отмечает её за активного игрока (<b id="bingoActiveLabel">Димас</b>)</div>
+        <div class="muted" style="font-size:12px;">Клик отмечает клетку за <b id="bingoActiveLabel">Димас</b> • Новая доска каждый понедельник</div>
         <div style="color:var(--leha);font-weight:700;">🧻 Лёха: <span id="bingoScoreLeha">0 кл. / 0 лин.</span></div>
       </div>
 
@@ -586,7 +765,7 @@
     </div>
   </section>
 
-  <!-- 5. BACKLOG & RECOMMENDATIONS -->
+  <!-- 4. BACKLOG & RECOMMENDATIONS -->
   <section id="tab-backlog" class="panel">
     <div class="grid-2">
       <div class="card">
@@ -603,18 +782,19 @@
 
       <div class="card">
         <h2>📨 Сделать вброс другу (<span id="friendNameTarget">Лёхе</span>)</h2>
-        <p class="muted" style="margin-bottom:10px;">Подкинь корешу фильм или игру — залетит прямо к нему во вкладку «Вбросы мне» и в Ленту событий.</p>
+        <p class="muted" style="margin-bottom:10px;">Подкинь корешу фильм или игру — залетит прямо к нему во вкладку «Вбросы мне» и в Ленту.</p>
         <div class="col">
           <div class="row">
             <div class="ac-wrap">
-              <input id="recInput" placeholder="Название фильма или игры..." autocomplete="off">
+              <input id="recInput" placeholder="Название фильма или игры..." autocomplete="off" oninput="updateFriendSteamHint()">
               <div id="recAcList" class="ac-list"></div>
             </div>
-            <select id="recType" style="width:95px;">
+            <select id="recType" style="width:95px;" onchange="updateFriendSteamHint()">
               <option value="movie">🎬 Кино</option>
               <option value="game">🎮 Игра</option>
             </select>
           </div>
+          <div id="recSteamHint" class="steam-hint"></div>
           <textarea id="recNote" rows="3" placeholder="Комментарий для друга (например: Посмотри обязательно, концовка отвал башки!)"></textarea>
           <div class="row">
             <button class="primary" onclick="submitRecommendation(true)">💩 Вбросить другу</button>
@@ -625,81 +805,129 @@
     </div>
   </section>
 
-  <!-- 6. DIARY (DUAL CARDS) -->
+  <!-- 5. DIARY (SIMPLIFIED v2 STYLE + DUAL CARDS + STEAM HOURS) -->
   <section id="tab-diary" class="panel">
     <div class="card">
-      <h2>
-        <span>📖 Общий Дневник (Двойные карточки)</span>
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <div style="flex:1;min-width:200px;">
+          <input id="diarySearch" placeholder="🔍 Поиск по названию или заметке..." oninput="renderDiary()" style="width:100%;">
+        </div>
         <div class="row">
-          <button class="small" onclick="exportJSON()">⬇️ Экспорт JSON</button>
-          <button class="small" onclick="document.getElementById('importFile').click()">⬆️ Импорт JSON</button>
+          <button class="primary" onclick="openDiaryAddModal()">+ Добавить запись</button>
+          <button class="small" onclick="exportJSON()">⬇️ JSON</button>
+          <button class="small" onclick="document.getElementById('importFile').click()">⬆️ JSON</button>
           <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
         </div>
-      </h2>
-
-      <!-- Quick Add -->
-      <div class="row" style="background:var(--bg2);padding:10px;border-radius:11px;border:1px solid var(--border);margin-bottom:12px;">
-        <div class="ac-wrap">
-          <input id="diaryAddInput" placeholder="Добавить запись в дневник (подсказки с постерами)..." autocomplete="off">
-          <div id="diaryAcList" class="ac-list"></div>
-        </div>
-        <select id="diaryAddType" style="width:92px;">
-          <option value="movie">🎬 Кино</option>
-          <option value="game">🎮 Игра</option>
-        </select>
-        <select id="diaryAddStatus" style="width:130px;">
-          <option value="done">✅ Пройдено</option>
-          <option value="playing">⏳ В процессе</option>
-          <option value="dropped">🚽 Слито (Дроп)</option>
-        </select>
-        <input type="number" id="diaryAddRating" min="1" max="10" placeholder="1-10" style="width:72px;">
-        <button class="primary" onclick="addDiaryEntry()">+ Записать</button>
       </div>
 
       <!-- Filters -->
-      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;padding-top:10px;border-top:1px solid var(--border);">
         <div class="row">
           <button class="pill-filter active" onclick="setDiaryFilter('all',this)">Все</button>
           <button class="pill-filter" onclick="setDiaryFilter('dimas',this)">👑 Димас</button>
           <button class="pill-filter" onclick="setDiaryFilter('leha',this)">🧻 Лёха</button>
           <button class="pill-filter" onclick="setDiaryFilter('shared',this)">🤝 Общие</button>
-          <button class="pill-filter" onclick="setDiaryFilter('dropped',this)">🚽 Слитые</button>
+          <button class="pill-filter" onclick="setDiaryFilter('playing',this)">⏳ В процессе</button>
+          <button class="pill-filter" onclick="setDiaryFilter('done',this)">✅ Пройдено</button>
+          <button class="pill-filter" onclick="setDiaryFilter('dropped',this)">🚽 Слито</button>
         </div>
         <div class="row">
-          <input id="diarySearch" placeholder="Поиск по дневнику..." oninput="renderDiary()" style="width:170px;">
-          <select id="diarySort" onchange="renderDiary()">
-            <option value="new">Сначала новые</option>
-            <option value="rating">По средней оценке</option>
-            <option value="dispute">По главному срачу 🔥</option>
+          <select id="diaryTypeFilter" onchange="renderDiary()" style="padding:6px 10px;font-size:12.5px;">
+            <option value="all">Все типы</option>
+            <option value="movie">🎬 Кино</option>
+            <option value="game">🎮 Игры</option>
+          </select>
+          <select id="diarySort" onchange="renderDiary()" style="padding:6px 10px;font-size:12.5px;">
+            <option value="new">По дате</option>
+            <option value="rating">По оценке</option>
+            <option value="dispute">По срачу 🔥</option>
           </select>
         </div>
       </div>
 
-      <div id="diaryList"></div>
+      <div class="diary-table">
+        <div class="diary-thead">
+          <div>Название</div>
+          <div>Димас / Лёха</div>
+          <div>Дата</div>
+          <div>Заметка</div>
+        </div>
+        <div id="diaryList"></div>
+      </div>
     </div>
   </section>
 
-  <!-- 7. STATS -->
+  <!-- 6. STATS -->
   <section id="tab-stats" class="panel">
     <div id="statsContent"></div>
   </section>
-
-  <!-- 8. FEED -->
-  <section id="tab-feed" class="panel">
-    <div class="card">
-      <h2>
-        <span>📰 Лента последних событий</span>
-        <div class="row">
-          <button class="pill-filter active" onclick="setFeedFilter('all',this)">Все</button>
-          <button class="pill-filter" onclick="setFeedFilter('dimas',this)">👑 Димас</button>
-          <button class="pill-filter" onclick="setFeedFilter('leha',this)">🧻 Лёха</button>
-          <button class="small danger" onclick="clearFeed()">Очистить</button>
-        </div>
-      </h2>
-      <div id="feedList" style="margin-top:10px;"></div>
-    </div>
-  </section>
 </main>
+
+<!-- FLOATING FEED WIDGET -->
+<button id="feedFab" class="feed-fab" onclick="toggleFeedPopover()">
+  📰 Лента <span id="feedBadge" class="badge-cnt">0</span>
+</button>
+
+<div id="feedPopover" class="feed-popover">
+  <div class="feed-pop-head">
+    <div class="row" style="gap:4px;">
+      <b style="font-size:13px;color:var(--accent);margin-right:4px;">📰 События</b>
+      <button class="small pill-filter active" data-ff="all" onclick="setFeedFilter('all',this)" style="padding:3px 7px;font-size:11px;">Все</button>
+      <button class="small pill-filter" data-ff="dimas" onclick="setFeedFilter('dimas',this)" style="padding:3px 7px;font-size:11px;">👑</button>
+      <button class="small pill-filter" data-ff="leha" onclick="setFeedFilter('leha',this)" style="padding:3px 7px;font-size:11px;">🧻</button>
+    </div>
+    <div class="row" style="gap:4px;">
+      <button class="small danger" onclick="clearFeed()" title="Очистить ленту" style="padding:3px 7px;">🗑️</button>
+      <button class="small" onclick="toggleFeedPopover(false)" title="Закрыть" style="padding:3px 8px;">✕</button>
+    </div>
+  </div>
+  <div id="feedList" class="feed-pop-body"></div>
+</div>
+
+<!-- DIARY ADD MODAL (v2 style) -->
+<div id="diaryAddModal" class="modal-bg" onclick="if(event.target===this)closeModal('diaryAddModal')">
+  <form class="modal" onsubmit="submitDiaryAddModal(event)">
+    <h3>
+      <span>📖 Добавить в дневник (<span id="daUserLabel">Димас</span>)</span>
+      <button type="button" class="small" onclick="closeModal('diaryAddModal')">✕</button>
+    </h3>
+    <div class="col">
+      <div class="ac-wrap">
+        <input id="daTitle" required placeholder="Название фильма или игры (с автопоиском)..." autocomplete="off">
+        <div id="daAcList" class="ac-list"></div>
+      </div>
+      <div class="grid-even" style="gap:8px;">
+        <select id="daType">
+          <option value="movie">🎬 Фильм</option>
+          <option value="game">🎮 Игра</option>
+        </select>
+        <select id="daStatus">
+          <option value="done">✅ Пройдено</option>
+          <option value="playing">⏳ В процессе</option>
+          <option value="dropped">🚽 Слито (Дроп)</option>
+        </select>
+      </div>
+      <select id="daRating">
+        <option value="">Без оценки</option>
+        <option value="10">★ 10 / 10</option>
+        <option value="9">★ 9 / 10</option>
+        <option value="8">★ 8 / 10</option>
+        <option value="7">★ 7 / 10</option>
+        <option value="6">★ 6 / 10</option>
+        <option value="5">★ 5 / 10</option>
+        <option value="4">★ 4 / 10</option>
+        <option value="3">★ 3 / 10</option>
+        <option value="2">★ 2 / 10</option>
+        <option value="1">★ 1 / 10</option>
+      </select>
+      <textarea id="daReview" rows="3" placeholder="Мысли, впечатления, почему топ или почему кал (необязательно)..."></textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:4px;">
+        <button type="button" onclick="closeModal('diaryAddModal')">Отмена</button>
+        <button type="submit" class="primary">💾 Сохранить</button>
+      </div>
+    </div>
+  </form>
+</div>
 
 <!-- WINNER / INFO MODAL -->
 <div id="infoModal" class="modal-bg" onclick="if(event.target===this)closeModal('infoModal')">
@@ -709,7 +937,10 @@
 <!-- SETTINGS MODAL -->
 <div id="settingsModal" class="modal-bg" onclick="if(event.target===this)closeModal('settingsModal')">
   <div class="modal">
-    <h3>🔌 API Ключи и Общее Облако</h3>
+    <h3>
+      <span>🔌 API, Steam и Облако</span>
+      <button class="small" onclick="closeModal('settingsModal')">✕</button>
+    </h3>
     <div class="col">
       <div>
         <label class="muted">TMDB API Key (v3 auth) — для фильмов:</label>
@@ -720,12 +951,35 @@
         <input id="setRawg" style="width:100%;margin-top:4px;" placeholder="Ключ с rawg.io/apidocs">
       </div>
       <div style="border-top:1px solid var(--border);padding-top:10px;">
-        <label class="muted">☁️ Firebase Realtime Database URL (чтобы синхронизироваться с Лёхой):</label>
+        <label class="muted">☁️ Firebase Realtime Database URL:</label>
         <input id="setCloud" style="width:100%;margin-top:4px;" placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app">
-        <p class="muted" style="font-size:11.5px;margin-top:5px;">
-          Пока поле пустое — всё сохраняется локально в браузере. Когда подключите бесплатную базу Firebase, просто вставьте сюда одну и ту же ссылку у себя и у Лёхи — Дневник, Вбросы, Бинго и Лента начнут синхронизироваться автоматически!
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:10px;" class="col">
+        <b style="color:#7dd3fc;">🎮 Библиотеки Steam</b>
+        <div>
+          <label class="muted">Steam Web API Key (нужен только одному из вас):</label>
+          <input id="setSteamKey" style="width:100%;margin-top:4px;" placeholder="Ключ со steamcommunity.com/dev/apikey">
+        </div>
+        <div class="grid-even" style="gap:8px;">
+          <div>
+            <label class="muted" style="color:var(--dimas);">👑 Steam Димаса (ID или ссылка):</label>
+            <input id="setSteamDimas" style="width:100%;margin-top:4px;" placeholder="7656119... или /id/ник">
+          </div>
+          <div>
+            <label class="muted" style="color:var(--leha);">🧻 Steam Лёхи (ID или ссылка):</label>
+            <input id="setSteamLeha" style="width:100%;margin-top:4px;" placeholder="7656119... или /id/ник">
+          </div>
+        </div>
+        <div class="row" style="justify-content:space-between;background:var(--bg2);padding:8px 10px;border-radius:10px;border:1px solid var(--border);">
+          <div id="steamStatusText" class="muted" style="font-size:12px;">Библиотеки не загружены</div>
+          <button type="button" id="btnSyncSteam" class="small primary" onclick="syncSteamLibraries()">🔄 Загрузить Steam</button>
+        </div>
+        <p class="muted" style="font-size:11px;">
+          Профиль и «Информация об играх» в Steam должны быть открыты для всех. После загрузки библиотеки сохраняются в облаке Firebase и сразу доступны обоим.
         </p>
       </div>
+
       <div class="row" style="justify-content:flex-end;margin-top:8px;">
         <button onclick="closeModal('settingsModal')">Отмена</button>
         <button class="primary" onclick="saveSettings()">💾 Сохранить</button>
@@ -773,7 +1027,7 @@ const BINGO_POOL = [
   'Оценить вброс от друга', 'Посмотреть фильм с рейтингом ниже 6.0 и выжить', 'Пройти игру до титров',
   'Разойтись с другом в оценке на 3+ балла 🔥', 'Сойтись с другом в оценке 1-в-1 🤝',
   'Выкрутить победу в режиме «На выбывание»', 'Посмотреть кино длиннее 2.5 часов',
-  'Написать рецензию длиннее 3 предложений', 'Заценить инди-игру', 'Победить в Плей-офф через Монетку 🪙',
+  'Написать рецензию длиннее 3 предложений', 'Заценить инди-игру', 'Посмотреть фильм с крутым сюжетным твистом',
   'Посмотреть триллер или детектив', 'Сыграть в старую классику (до 2010)', 'Посмотреть ужастик ночью',
   'Поставить чему-то 4 или ниже 💩', 'Посмотреть комедию и реально посмеяться',
   'Добавить другу 2 вброса за неделю', 'Закрыть тайтл из своего Бэклога',
@@ -829,7 +1083,8 @@ let currentSound = localStorage.getItem('kakaha_sound') || 'poop';
 let apiKeys = {
   tmdb: localStorage.getItem('kakaha_tmdb') || localStorage.getItem('mr_tmdb_key') || localStorage.getItem('monkeyroll_tmdb_key') || '',
   rawg: localStorage.getItem('kakaha_rawg') || localStorage.getItem('mr_rawg_key') || localStorage.getItem('monkeyroll_rawg_key') || '',
-  cloud: localStorage.getItem('kakaha_cloud') || ''
+  cloud: localStorage.getItem('kakaha_cloud') || '',
+  steamKey: localStorage.getItem('kakaha_steam_key') || ''
 };
 
 let state = {
@@ -837,8 +1092,10 @@ let state = {
   wheel: [],
   diary: [],
   backlog: [],
-  bingo: { size: 4, cells: [], customTasks: [] },
+  bingo: { size: 4, weekId: '', cells: [], customTasks: [] },
   banList: [],
+  steamIds: { dimas: '', leha: '' },
+  steam: { dimas: [], leha: [] },
   presets: [
     { name: '🎬 Кино на вечер (6.5+)', media:'movie', slots:8, yFrom:1995, yTo:2026, minR:6.5, minV:1000, exG:[99,10402,10751], exC:['IN','TR'] },
     { name: '💩 Трэш-рулетка (5.0+)', media:'movie', slots:10, yFrom:1985, yTo:2026, minR:5.0, minV:200, exG:[99,10402], exC:['IN'] },
@@ -851,63 +1108,304 @@ let excludedMovieGenres = new Set([99, 10402]);
 let excludedCountries = new Set(['IN']);
 let excludedGameGenres = new Set(['sports']);
 let diaryFilter = 'all';
+let expandedDiaryId = null;
 let backlogFilter = 'incoming';
 let feedFilter = 'all';
-let selectedAcItem = { wheel: null, diary: null, rec: null };
+let selectedAcItem = { wheel: null, diaryModal: null, rec: null };
 let wheelAngle = 0;
 let isSpinning = false;
-let playoffState = null;
 
-function migrateOldData() {
-  try {
-    const oldDiary = JSON.parse(localStorage.getItem('monkeyroll_diary') || localStorage.getItem('mr_diary') || '[]');
-    if (Array.isArray(oldDiary) && oldDiary.length && state.diary.length === 0) {
-      oldDiary.forEach(item => {
-        state.diary.push({
-          id: item.id || ('mig_' + Math.random().toString(36).slice(2,8)),
-          type: item.type || 'movie',
-          title: item.title || 'Без названия',
-          year: item.year || '',
-          poster: item.poster || '',
-          desc: item.desc || item.overview || '',
-          genres: item.genres || [],
-          extRating: item.extRating || item.rating || '',
-          url: item.url || '',
-          users: {
-            dimas: {
-              status: item.status === 'dropped' ? 'dropped' : (item.status === 'watching' || item.status === 'playing' ? 'playing' : 'done'),
-              rating: Number(item.myRating || item.userRating || 0) || '',
-              review: item.review || item.notes || '',
-              updatedAt: item.date ? new Date(item.date).getTime() : Date.now()
-            }
-          }
-        });
-      });
+function getCurrentWeekId() {
+  const now = new Date();
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function getNextWeekCountdown() {
+  const now = new Date();
+  const day = now.getUTCDay() || 7;
+  const nextMon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + (8 - day), 0, 0, 0));
+  const diffMs = Math.max(0, nextMon - now);
+  const days = Math.floor(diffMs / 86400000);
+  const hrs = Math.floor((diffMs % 86400000) / 3600000);
+  return days > 0 ? `${days}д ${hrs}ч` : `${hrs}ч`;
+}
+
+function checkWeeklyBingo(shouldSave = true) {
+  const curWeek = getCurrentWeekId();
+  if (!state.bingo || !state.bingo.cells || !state.bingo.cells.length || state.bingo.weekId !== curWeek) {
+    const isAutoRoll = Boolean(state.bingo && state.bingo.weekId && state.bingo.weekId !== curWeek);
+    buildBingoData(state.bingo?.size || 4);
+    if (isAutoRoll) {
+      logEvent('🎯', `новая неделя (${curWeek}) — Бинго обновилось автоматически!`);
+      if (shouldSave) saveState();
     }
-  } catch(e) {}
+  }
+}
+
+function ensureSteamShape() {
+  if (!state.steamIds) state.steamIds = { dimas: '', leha: '' };
+  if (!state.steam) state.steam = { dimas: [], leha: [] };
+  if (!Array.isArray(state.steam.dimas)) state.steam.dimas = [];
+  if (!Array.isArray(state.steam.leha)) state.steam.leha = [];
 }
 
 function loadLocalState() {
   const saved = localStorage.getItem('kakaha_state_v5');
   if (saved) {
     try { state = { ...state, ...JSON.parse(saved) }; } catch(e) {}
-  } else {
-    migrateOldData();
-    if (state.wheel.length === 0) {
-      state.wheel = LOCAL_DB.slice(0, 6).map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
-    }
+  } else if (state.wheel.length === 0) {
+    state.wheel = LOCAL_DB.slice(0, 6).map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
   }
-  if (!state.bingo || !state.bingo.cells || !state.bingo.cells.length) {
-    buildBingoData(4);
-  }
+  ensureSteamShape();
+  checkWeeklyBingo(false);
 }
 
 function saveState(skipCloud = false) {
   state.updatedAt = Date.now();
   localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
   updateBadges();
-  updateTicker();
+  renderFeed();
   if (!skipCloud && apiKeys.cloud) pushCloud();
+}
+
+/* ===================== STEAM INTEGRATION ===================== */
+function normTitle(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[™®©:–—\-_'’".,!?()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function fmtHours(mins) {
+  const h = (Number(mins) || 0) / 60;
+  if (h === 0) return '0 ч.';
+  return (h < 10 ? h.toFixed(1) : Math.round(h)) + ' ч.';
+}
+
+function findSteamGame(userKey, itemOrTitle) {
+  ensureSteamShape();
+  const lib = state.steam[userKey] || [];
+  if (!lib.length) return null;
+  if (typeof itemOrTitle === 'object' && itemOrTitle) {
+    const appid = itemOrTitle.appid || (String(itemOrTitle.id || '').startsWith('steam_') ? +String(itemOrTitle.id).slice(6) : 0);
+    if (appid) {
+      const byId = lib.find(g => g.id === appid);
+      if (byId) return byId;
+    }
+    const nt = normTitle(itemOrTitle.title);
+    if (nt) return lib.find(g => normTitle(g.title) === nt) || null;
+  } else if (typeof itemOrTitle === 'string') {
+    const nt = normTitle(itemOrTitle);
+    if (nt) return lib.find(g => normTitle(g.title) === nt) || null;
+  }
+  return null;
+}
+
+function searchSteamGames(userKey, query, limit = 5) {
+  ensureSteamShape();
+  const lib = state.steam[userKey] || [];
+  const nq = normTitle(query);
+  if (nq.length < 2 || !lib.length) return [];
+  const exact = [];
+  const starts = [];
+  const includes = [];
+  for (const g of lib) {
+    const ng = normTitle(g.title);
+    if (ng === nq) exact.push(g);
+    else if (ng.startsWith(nq)) starts.push(g);
+    else if (ng.includes(nq)) includes.push(g);
+  }
+  return [...exact, ...starts, ...includes].slice(0, limit);
+}
+
+function steamGameToMedia(g) {
+  return {
+    id: 'steam_' + g.id,
+    appid: g.id,
+    type: 'game',
+    title: g.title,
+    year: '',
+    poster: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.id}/header.jpg`,
+    desc: `Из библиотеки Steam (${fmtHours(g.mins)} наиграно).`,
+    genres: ['Steam'],
+    extRating: '',
+    url: `https://store.steampowered.com/app/${g.id}/`,
+    steamMins: g.mins || 0
+  };
+}
+
+async function fetchViaCorsProxy(targetUrl) {
+  const proxies = [
+    u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+    u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+  ];
+  let lastErr = null;
+  for (const make of proxies) {
+    try {
+      const r = await fetch(make(targetUrl));
+      if (r.ok) {
+        const text = await r.text();
+        return JSON.parse(text);
+      }
+      lastErr = new Error('HTTP ' + r.status);
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('Прокси не ответили');
+}
+
+function parseSteamInput(raw) {
+  const s = String(raw || '').trim().replace(/\/+$/, '');
+  if (!s) return null;
+  if (/^\d{17}$/.test(s)) return { kind: 'id64', val: s };
+  const mProf = s.match(/profiles\/(\d{17})/i);
+  if (mProf) return { kind: 'id64', val: mProf[1] };
+  const mId = s.match(/\/id\/([^/?#]+)/i);
+  if (mId) return { kind: 'vanity', val: mId[1] };
+  return { kind: 'vanity', val: s };
+}
+
+async function resolveSteamId64(raw, key) {
+  const parsed = parseSteamInput(raw);
+  if (!parsed) return '';
+  if (parsed.kind === 'id64') return parsed.val;
+  const url = `https://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/?key=${encodeURIComponent(key)}&vanityurl=${encodeURIComponent(parsed.val)}`;
+  const data = await fetchViaCorsProxy(url);
+  if (data?.response?.success === 1 && data.response.steamid) return data.response.steamid;
+  throw new Error(`Не удалось найти Steam профиль «${parsed.val}»`);
+}
+
+async function fetchUserSteamLibrary(rawInput, key) {
+  const id64 = await resolveSteamId64(rawInput, key);
+  if (!id64) return [];
+  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${encodeURIComponent(key)}&steamid=${encodeURIComponent(id64)}&include_appinfo=1&include_played_free_games=1&format=json`;
+  const data = await fetchViaCorsProxy(url);
+  const games = data?.response?.games;
+  if (!Array.isArray(games)) {
+    throw new Error('Список игр пуст или скрыт настройками приватности Steam');
+  }
+  return games
+    .filter(g => g.appid && g.name)
+    .map(g => ({ id: g.appid, title: g.name, mins: g.playtime_forever || 0 }))
+    .sort((a, b) => b.mins - a.mins);
+}
+
+async function syncSteamLibraries() {
+  const key = document.getElementById('setSteamKey').value.trim();
+  const dIn = document.getElementById('setSteamDimas').value.trim();
+  const lIn = document.getElementById('setSteamLeha').value.trim();
+  if (!key) { toast('Вставь Steam Web API Key!'); return; }
+  if (!dIn && !lIn) { toast('Укажи хотя бы один Steam ID или ссылку!'); return; }
+
+  apiKeys.steamKey = key;
+  localStorage.setItem('kakaha_steam_key', key);
+  state.steamIds = { dimas: dIn, leha: lIn };
+
+  const btn = document.getElementById('btnSyncSteam');
+  const prevTxt = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Загружаю...';
+
+  const loaded = [];
+  const errs = [];
+  try {
+    if (dIn) {
+      try {
+        state.steam.dimas = await fetchUserSteamLibrary(dIn, key);
+        loaded.push(`Димас: ${state.steam.dimas.length}`);
+      } catch (e) { errs.push('Димас: ' + e.message); }
+    }
+    if (lIn) {
+      try {
+        state.steam.leha = await fetchUserSteamLibrary(lIn, key);
+        loaded.push(`Лёха: ${state.steam.leha.length}`);
+      } catch (e) { errs.push('Лёха: ' + e.message); }
+    }
+    if (loaded.length) {
+      logEvent('🎮', `обновил библиотеки Steam (${loaded.join(', ')})`);
+      saveState();
+      renderAll();
+      toast('✅ Steam загружен: ' + loaded.join(' • '));
+    }
+    if (errs.length) {
+      toast('⚠️ ' + errs.join(' | '));
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prevTxt;
+    updateSteamUI();
+  }
+}
+
+function syncSteamOnlyCheckbox(checked, fromWheel) {
+  document.getElementById('wheelSteamOnly').checked = checked;
+  document.getElementById('fSteamOnly').checked = checked;
+  const sub = document.getElementById('rawgGameSubFilters');
+  if (sub) sub.style.opacity = checked ? '0.45' : '1';
+  if (fromWheel && checked) {
+    const fMedia = document.getElementById('fMediaType');
+    if (fMedia.value === 'movie') {
+      fMedia.value = 'game';
+      toggleFilterBoxes();
+    }
+  }
+}
+
+function updateSteamUI() {
+  ensureSteamShape();
+  const myCnt = (state.steam[activeUser] || []).length;
+  const dCnt = state.steam.dimas.length;
+  const lCnt = state.steam.leha.length;
+  const wEl = document.getElementById('wheelSteamCnt');
+  const fEl = document.getElementById('filterSteamCnt');
+  if (wEl) wEl.textContent = myCnt ? `(${myCnt})` : '(не привязан)';
+  if (fEl) fEl.textContent = myCnt ? `(${myCnt} игр)` : '(не загружена)';
+  const stEl = document.getElementById('steamStatusText');
+  if (stEl) {
+    if (dCnt || lCnt) stEl.innerHTML = `Загружено: <b style="color:var(--dimas)">👑 ${dCnt}</b> • <b style="color:var(--leha)">🧻 ${lCnt}</b>`;
+    else stEl.textContent = 'Библиотеки пока не загружены';
+  }
+  updateFriendSteamHint();
+}
+
+function updateFriendSteamHint() {
+  const box = document.getElementById('recSteamHint');
+  if (!box) return;
+  const type = document.getElementById('recType').value;
+  const val = document.getElementById('recInput').value.trim();
+  if (type !== 'game' || val.length < 2) {
+    box.className = 'steam-hint';
+    box.innerHTML = '';
+    return;
+  }
+  const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
+  const fName = friend === 'leha' ? 'Лёхи' : 'Димаса';
+  const fLib = state.steam[friend] || [];
+  if (!fLib.length) {
+    box.className = 'steam-hint show miss';
+    box.textContent = `ℹ️ Библиотека Steam у ${fName} не привязана`;
+    return;
+  }
+  const exact = selectedAcItem.rec ? findSteamGame(friend, selectedAcItem.rec) : findSteamGame(friend, val);
+  if (exact) {
+    box.className = 'steam-hint show has';
+    box.innerHTML = `✅ Уже есть в Steam у ${fName}: <b>${esc(exact.title)}</b> (${fmtHours(exact.mins)})`;
+    return;
+  }
+  const matches = searchSteamGames(friend, val, 3);
+  if (matches.length) {
+    box.className = 'steam-hint show has';
+    box.innerHTML = `✅ Найдено в Steam у ${fName}: ` + matches.map(g => `<b>${esc(g.title)}</b> (${fmtHours(g.mins)})`).join(', ');
+  } else {
+    box.className = 'steam-hint show miss';
+    box.textContent = `❌ Похоже, в библиотеке Steam у ${fName} такой игры нет`;
+  }
 }
 
 /* ===================== CLOUD SYNC (FIREBASE REST) ===================== */
@@ -943,10 +1441,13 @@ async function syncCloud(manual = false) {
       if (manual) toast('☁️ Локальные данные загружены в облако!');
     } else if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
       state = { ...state, ...remote };
+      ensureSteamShape();
+      checkWeeklyBingo(false);
       localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
       renderAll();
       if (manual) toast('☁️ Подтянули свежие данные из облака!');
     } else {
+      checkWeeklyBingo(false);
       await pushCloud();
       if (manual) toast('☁️ Всё синхронизировано!');
     }
@@ -958,11 +1459,10 @@ async function syncCloud(manual = false) {
 }
 
 function setSyncDot(cls) {
-  const d = document.getElementById('syncDot');
-  d.className = 'sync-dot ' + cls;
+  document.getElementById('syncDot').className = 'sync-dot ' + cls;
 }
 
-/* ===================== AUDIO ENGINE (WITH POOP FX!) ===================== */
+/* ===================== AUDIO ENGINE ===================== */
 let audioCtx = null;
 function getCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -976,48 +1476,30 @@ function playSound(kind) {
     const ctx = getCtx();
     const now = ctx.currentTime;
     if (kind === 'tick') {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
+      const o = ctx.createOscillator(), g = ctx.createGain();
       if (currentSound === 'poop') {
-        o.type = 'sine';
-        o.frequency.setValueAtTime(220, now);
-        o.frequency.exponentialRampToValueAtTime(420, now + 0.045);
-        g.gain.setValueAtTime(0.11, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        o.type = 'sine'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+        g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
       } else if (currentSound === '8bit') {
-        o.type = 'square';
-        o.frequency.setValueAtTime(660, now);
-        g.gain.setValueAtTime(0.05, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        o.type = 'square'; o.frequency.setValueAtTime(660, now);
+        g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
       } else {
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(520, now);
-        g.gain.setValueAtTime(0.07, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        o.type = 'triangle'; o.frequency.setValueAtTime(520, now);
+        g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
       }
-      o.connect(g); g.connect(ctx.destination);
-      o.start(now); o.stop(now + 0.06);
+      o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.06);
     } else if (kind === 'fart') {
-      const o = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      const g = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(115, now);
-      o.frequency.exponentialRampToValueAtTime(52, now + 0.38);
-      lfo.frequency.setValueAtTime(28, now);
-      lfoGain.gain.setValueAtTime(22, now);
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(115, now); o.frequency.exponentialRampToValueAtTime(52, now + 0.38);
+      lfo.frequency.setValueAtTime(28, now); lfoGain.gain.setValueAtTime(22, now);
       lfo.connect(lfoGain); lfoGain.connect(o.frequency);
-      g.gain.setValueAtTime(0.18, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(now); lfo.start(now);
+      g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      o.connect(g); g.connect(ctx.destination); o.start(now); lfo.start(now);
       o.stop(now + 0.43); lfo.stop(now + 0.43);
     } else if (kind === 'win') {
       const notes = currentSound === 'poop' ? [261, 329, 392, 523] : [440, 554, 659];
       notes.forEach((f, i) => {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
+        const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = currentSound === '8bit' ? 'square' : 'triangle';
         o.frequency.setValueAtTime(f, now + i * 0.09);
         g.gain.setValueAtTime(0.11, now + i * 0.09);
@@ -1051,7 +1533,7 @@ function toast(msg) {
 
 function logEvent(icon, text) {
   state.feed.unshift({ id: Date.now() + '_' + Math.random().toString(36).slice(2,6), user: activeUser, icon, text, ts: Date.now() });
-  if (state.feed.length > 80) state.feed.length = 80;
+  if (state.feed.length > 60) state.feed.length = 60;
 }
 
 function setUser(u) {
@@ -1059,9 +1541,10 @@ function setUser(u) {
   localStorage.setItem('kakaha_user', u);
   document.getElementById('btnUserDimas').className = 'user-btn' + (u === 'dimas' ? ' active-dimas' : '');
   document.getElementById('btnUserLeha').className = 'user-btn' + (u === 'leha' ? ' active-leha' : '');
-  const friend = u === 'dimas' ? 'Лёхе' : 'Димасу';
-  document.getElementById('friendNameTarget').textContent = friend;
+  document.getElementById('friendNameTarget').textContent = u === 'dimas' ? 'Лёхе' : 'Димасу';
   document.getElementById('bingoActiveLabel').textContent = USERS[u].name;
+  document.getElementById('daUserLabel').textContent = USERS[u].name;
+  updateSteamUI();
   renderBacklog();
   renderDiary();
   renderBingo();
@@ -1087,10 +1570,9 @@ function switchTab(id) {
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
   if (id === 'wheel') drawWheel();
   if (id === 'stats') renderStats();
-  if (id === 'feed') renderFeed();
   if (id === 'diary') renderDiary();
-  if (id === 'backlog') renderBacklog();
-  if (id === 'bingo') renderBingo();
+  if (id === 'backlog') { renderBacklog(); updateFriendSteamHint(); }
+  if (id === 'bingo') { checkWeeklyBingo(true); renderBingo(); }
 }
 
 document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -1100,6 +1582,10 @@ function openModal(id) {
     document.getElementById('setTmdb').value = apiKeys.tmdb;
     document.getElementById('setRawg').value = apiKeys.rawg;
     document.getElementById('setCloud').value = apiKeys.cloud;
+    document.getElementById('setSteamKey').value = apiKeys.steamKey;
+    document.getElementById('setSteamDimas').value = state.steamIds?.dimas || '';
+    document.getElementById('setSteamLeha').value = state.steamIds?.leha || '';
+    updateSteamUI();
   }
   document.getElementById(id).classList.add('open');
 }
@@ -1109,9 +1595,16 @@ function saveSettings() {
   apiKeys.tmdb = document.getElementById('setTmdb').value.trim();
   apiKeys.rawg = document.getElementById('setRawg').value.trim();
   apiKeys.cloud = document.getElementById('setCloud').value.trim();
+  apiKeys.steamKey = document.getElementById('setSteamKey').value.trim();
+  state.steamIds = {
+    dimas: document.getElementById('setSteamDimas').value.trim(),
+    leha: document.getElementById('setSteamLeha').value.trim()
+  };
   localStorage.setItem('kakaha_tmdb', apiKeys.tmdb);
   localStorage.setItem('kakaha_rawg', apiKeys.rawg);
   localStorage.setItem('kakaha_cloud', apiKeys.cloud);
+  localStorage.setItem('kakaha_steam_key', apiKeys.steamKey);
+  saveState(true);
   closeModal('settingsModal');
   toast('Настройки сохранены!');
   if (apiKeys.cloud) syncCloud(true);
@@ -1121,17 +1614,7 @@ function updateBadges() {
   const incoming = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy).length;
   document.getElementById('badgeDrops').textContent = incoming;
   document.getElementById('badgeDiary').textContent = state.diary.length;
-}
-
-function updateTicker() {
-  const el = document.getElementById('tickerText');
-  if (!state.feed.length) {
-    el.textContent = '🧻 Лента пока пуста — закрутите колесо или вбросьте друг другу шедевр!';
-    return;
-  }
-  const f = state.feed[0];
-  const u = USERS[f.user] || USERS.dimas;
-  el.innerHTML = `${f.icon} <b style="color:${u.color}">${u.name}</b>: ${esc(f.text)} <span class="muted">(${relTime(f.ts)})</span>`;
+  document.getElementById('feedBadge').textContent = state.feed.length;
 }
 
 function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
@@ -1142,13 +1625,28 @@ function relTime(ts) {
   if (diff < 86400) return Math.floor(diff/3600) + ' ч назад';
   return new Date(ts).toLocaleDateString('ru-RU');
 }
+function fmtDate(ts) {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleDateString('ru-RU');
+}
 
 /* ===================== LIVE API & AUTOCOMPLETE ===================== */
 async function searchMedia(query, type) {
   query = query.trim();
   if (query.length < 2) return [];
   const results = [];
-  // Try TMDB
+  const seen = new Set();
+
+  if (type === 'game') {
+    const mySteam = searchSteamGames(activeUser, query, 4);
+    mySteam.forEach(g => {
+      const m = steamGameToMedia(g);
+      m._fromSteam = true;
+      results.push(m);
+      seen.add(normTitle(m.title));
+    });
+  }
+
   if (type === 'movie' && apiKeys.tmdb) {
     try {
       const r = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(apiKeys.tmdb)}&language=ru-RU&query=${encodeURIComponent(query)}`);
@@ -1164,28 +1662,29 @@ async function searchMedia(query, type) {
       }
     } catch(e) {}
   }
-  // Try RAWG
   if (type === 'game' && apiKeys.rawg) {
     try {
       const r = await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(apiKeys.rawg)}&search=${encodeURIComponent(query)}&page_size=6`);
       if (r.ok) {
         const d = await r.json();
-        (d.results || []).forEach(g => results.push({
-          id: 'rawg_' + g.id, type: 'game', title: g.name,
-          year: (g.released || '').slice(0,4),
-          poster: g.background_image || '',
-          desc: '', extRating: g.metacritic || (g.rating ? Math.round(g.rating*20) : ''),
-          genres: (g.genres || []).map(x => x.name), url: `https://rawg.io/games/${g.slug}`
-        }));
+        (d.results || []).forEach(g => {
+          if (seen.has(normTitle(g.name))) return;
+          results.push({
+            id: 'rawg_' + g.id, type: 'game', title: g.name,
+            year: (g.released || '').slice(0,4),
+            poster: g.background_image || '',
+            desc: '', extRating: g.metacritic || (g.rating ? Math.round(g.rating*20) : ''),
+            genres: (g.genres || []).map(x => x.name), url: `https://rawg.io/games/${g.slug}`
+          });
+        });
       }
     } catch(e) {}
   }
-  // Local fallback
   if (!results.length) {
     const q = query.toLowerCase();
     LOCAL_DB.filter(x => x.type === type && x.title.toLowerCase().includes(q)).slice(0, 6).forEach(x => results.push({...x}));
   }
-  return results;
+  return results.slice(0, 8);
 }
 
 function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
@@ -1206,7 +1705,9 @@ function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
           ${it.poster ? `<img src="${esc(it.poster)}">` : `<div class="poster-sm">${it.type==='movie'?'🎬':'🎮'}</div>`}
           <div style="min-width:0;flex:1;">
             <div style="font-weight:700;font-size:13px;">${esc(it.title)}</div>
-            <div class="muted" style="font-size:11px;">${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+            <div class="muted" style="font-size:11px;">
+              ${it._fromSteam ? `<span style="color:#7dd3fc;">Steam • ${fmtHours(it.steamMins)}</span>` : `${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}`}
+            </div>
           </div>
         </div>
       `).join('');
@@ -1216,6 +1717,7 @@ function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
           selectedAcItem[slotKey] = picked;
           inp.value = picked.title;
           box.classList.remove('open');
+          if (slotKey === 'rec') updateFriendSteamHint();
         };
       });
       box.classList.add('open');
@@ -1230,12 +1732,13 @@ async function fetchPoolFromFilters() {
   const yFrom = +document.getElementById('fYearFrom').value || 1980;
   const yTo = +document.getElementById('fYearTo').value || 2026;
   const antiRepeat = document.getElementById('fAntiRepeat').checked;
+  const steamOnly = document.getElementById('fSteamOnly').checked || document.getElementById('wheelSteamOnly').checked;
 
   const bannedIds = new Set(state.banList.map(b => b.id));
-  const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => d.title.toLowerCase()));
+  const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => normTitle(d.title)));
   const allow = it => {
     if (bannedIds.has(it.id)) return false;
-    if (antiRepeat && diaryTitles.has(it.title.toLowerCase())) return false;
+    if (antiRepeat && diaryTitles.has(normTitle(it.title))) return false;
     return true;
   };
 
@@ -1271,6 +1774,15 @@ async function fetchPoolFromFilters() {
   }
 
   async function pullGames(need) {
+    if (steamOnly) {
+      const lib = state.steam[activeUser] || [];
+      if (!lib.length) {
+        toast(`Сначала загрузи библиотеку Steam для ${USERS[activeUser].name} в «🔌 API & Облако»!`);
+        return [];
+      }
+      const mapped = lib.map(steamGameToMedia).filter(allow);
+      return shuffle(mapped).slice(0, need);
+    }
     if (apiKeys.rawg) {
       try {
         const minM = document.getElementById('fMinMeta').value || 55;
@@ -1296,9 +1808,13 @@ async function fetchPoolFromFilters() {
     return shuffle(LOCAL_DB.filter(x => x.type==='game' && x.year>=yFrom && x.year<=yTo && x.extRating>=minM && allow(x))).slice(0, need);
   }
 
-  if (media === 'movie') pool = await pullMovies(slots);
-  else if (media === 'game') pool = await pullGames(slots);
-  else {
+  if (steamOnly && media === 'movie') {
+    pool = await pullGames(slots);
+  } else if (media === 'movie') {
+    pool = await pullMovies(slots);
+  } else if (media === 'game') {
+    pool = await pullGames(slots);
+  } else {
     const half = Math.ceil(slots / 2);
     pool = shuffle([...(await pullMovies(half)), ...(await pullGames(slots - half))]);
   }
@@ -1367,7 +1883,7 @@ function renderWheelList() {
   document.getElementById('wheelCount').textContent = state.wheel.length;
   const box = document.getElementById('wheelList');
   if (!state.wheel.length) {
-    box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Пусто. Нажми «Нарандомить из базы» или добавь вручную.</p>';
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Пусто. Нажми «Нарандомить» или добавь вручную.</p>';
     return;
   }
   const totalW = state.wheel.reduce((s, x) => s + (x.weight || 1), 0);
@@ -1438,7 +1954,7 @@ function spinWheel() {
         playSound('win');
         logEvent('🎡', `выкрутил на колесе «${winner.title}»`);
         saveState();
-        showWinnerModal(winner);
+        showMediaModal(winner, true);
       }
     }
   }
@@ -1461,7 +1977,7 @@ function chaosWheel() {
 async function loadPoolFromFilters() {
   toast('🎲 Собираем свежий пул...');
   const pool = await fetchPoolFromFilters();
-  if (!pool.length) { toast('Ничего не найдено под такие строгие фильтры!'); return; }
+  if (!pool.length) { toast('Ничего не найдено под такие фильтры!'); return; }
   state.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
   saveState(); drawWheel(); renderWheelList();
   toast(`Готово! На колесе ${pool.length} вариантов`);
@@ -1514,28 +2030,31 @@ function banFromWheel(i) {
 
 function openItemInfo(i) {
   const it = state.wheel[i];
-  if (!it) return;
-  showMediaModal(it, false);
+  if (it) showMediaModal(it, false);
 }
-
-function showWinnerModal(it) { showMediaModal(it, true); }
 
 function showMediaModal(it, isWin) {
   const mod = (isWin && document.getElementById('useMods').checked)
     ? `<div style="background:rgba(229,169,60,.15);border:1px dashed var(--accent);padding:9px;border-radius:10px;margin:10px 0;"><b>🎲 Модификатор:</b> ${MODIFIERS[Math.floor(Math.random()*MODIFIERS.length)]}</div>` : '';
   const gLink = `https://www.google.com/search?q=${encodeURIComponent(it.title + (it.type==='movie'?' фильм':' игра'))}`;
+  const stGame = it.type === 'game' ? findSteamGame(activeUser, it) : null;
+  const appid = it.appid || stGame?.id || 0;
   window._modalItem = it;
   document.getElementById('infoModalContent').innerHTML = `
-    <h3>${isWin ? '🏆💩 Выпал шедевр!' : 'ℹ️ Карточка тайтла'}</h3>
+    <h3>
+      <span>${isWin ? '🏆💩 Выпал шедевр!' : 'ℹ️ Карточка тайтла'}</span>
+      <button class="small" onclick="closeModal('infoModal')">✕</button>
+    </h3>
     <div class="row" style="align-items:flex-start;flex-wrap:nowrap;">
       ${it.poster ? `<img src="${esc(it.poster)}" style="width:110px;border-radius:10px;flex-shrink:0;">` : `<div style="width:90px;height:130px;background:var(--bg2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0;">${it.type==='movie'?'🎬':'🎮'}</div>`}
       <div class="col" style="gap:6px;">
         <div style="font-size:18px;font-weight:800;">${esc(it.title)}</div>
-        <div class="muted">${it.type==='movie'?'🎬 Кино':'🎮 Игра'} ${it.year ? '• ' + it.year : ''} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+        <div class="muted">${it.type==='movie'?'🎬 Кино':'🎮 Игра'} ${it.year ? '• ' + it.year : ''} ${it.extRating ? '• ★ ' + it.extRating : ''} ${stGame ? `• ⏱️ ${fmtHours(stGame.mins)} в Steam` : ''}</div>
         <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось — можно глянуть в Гугле.')}</p>
         <div class="row">
-          ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 TMDB / RAWG</a>` : ''}
-          <a href="${gLink}" target="_blank" class="tag">🔍 Найти в Google</a>
+          ${appid ? `<a href="steam://rungameid/${appid}" class="tag" style="color:#7dd3fc;border-color:rgba(56,189,248,.4);">🚀 Запустить в Steam</a>` : ''}
+          ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
+          <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
         </div>
       </div>
     </div>
@@ -1559,8 +2078,10 @@ function takeModalItemToDiary() {
 
 function dumpModalItemToFriend() {
   const it = window._modalItem; if (!it) return;
-  const note = prompt('Комментарий к вбросу для друга:', 'Глянь обязательно!') || '';
   const target = activeUser === 'dimas' ? 'leha' : 'dimas';
+  const fSteam = it.type === 'game' ? findSteamGame(target, it) : null;
+  const extraHint = fSteam ? ` (у ${USERS[target].name} есть в Steam: ${fmtHours(fSteam.mins)})` : '';
+  const note = prompt(`Комментарий к вбросу для ${USERS[target].name}${extraHint}:`, 'Глянь обязательно!') || '';
   state.backlog.unshift({ ...it, owner: target, recommendedBy: activeUser, recommendNote: note, addedAt: Date.now() });
   logEvent('📨', `вбросил ${USERS[target].name==='Лёха'?'Лёхе':'Димасу'} «${it.title}»${note ? ` («${note}»)`:''}`);
   saveState(); closeModal('infoModal');
@@ -1608,13 +2129,20 @@ function applyPreset(i) {
   const p = state.presets[i]; if (!p) return;
   document.getElementById('fMediaType').value = p.media || 'movie';
   document.getElementById('fSlots').value = p.slots || 8;
-  document.getElementById('fSlotsVal').textContent = p.slots || 8;
+  document.getElementById('fSlotsVal').textContent = (p.slots || 8) + ' шт.';
   document.getElementById('fYearFrom').value = p.yFrom || 1990;
   document.getElementById('fYearTo').value = p.yTo || 2026;
-  if (p.minR !== undefined) document.getElementById('fMinRating').value = p.minR;
+  if (p.minR !== undefined) {
+    document.getElementById('fMinRating').value = p.minR;
+    document.getElementById('fMinRatingVal').textContent = Number(p.minR).toFixed(1) + '+';
+  }
   if (p.minV !== undefined) document.getElementById('fMinVotes').value = p.minV;
-  if (p.minMeta !== undefined) document.getElementById('fMinMeta').value = p.minMeta;
+  if (p.minMeta !== undefined) {
+    document.getElementById('fMinMeta').value = p.minMeta;
+    document.getElementById('fMinMetaVal').textContent = p.minMeta + '+';
+  }
   if (p.platform !== undefined) document.getElementById('fPlatform').value = p.platform;
+  syncSteamOnlyCheckbox(Boolean(p.steamOnly), false);
   excludedMovieGenres = new Set(p.exG || []);
   excludedCountries = new Set(p.exC || []);
   excludedGameGenres = new Set(p.exGG || []);
@@ -1634,6 +2162,7 @@ function saveCurrentPreset() {
     minV: +document.getElementById('fMinVotes').value,
     minMeta: +document.getElementById('fMinMeta').value,
     platform: document.getElementById('fPlatform').value,
+    steamOnly: document.getElementById('fSteamOnly').checked,
     exG: [...excludedMovieGenres], exC: [...excludedCountries], exGG: [...excludedGameGenres]
   });
   saveState(); renderPresets();
@@ -1648,124 +2177,21 @@ function renderBanList() {
   `).join('') || '<p class="muted">Бан-лист чист, как свежий рулон 🧻</p>';
 }
 
-/* ===================== PLAYOFF ===================== */
-async function startPlayoff(src) {
-  const size = +document.getElementById('poSize').value;
-  let items = [];
-  if (src === 'wheel') items = [...state.wheel];
-  else if (src === 'backlog') items = state.backlog.filter(b => b.owner === activeUser);
-  else items = await fetchPoolFromFilters();
-
-  if (items.length < 4) {
-    items = [...items, ...shuffle(LOCAL_DB).filter(x => !items.some(y => y.title === x.title))];
-  }
-  const picked = shuffle(items).slice(0, size);
-  const rounds = [];
-  let count = size;
-  let first = [];
-  for (let i = 0; i < count; i += 2) first.push({ a: picked[i] || null, b: picked[i+1] || null, win: null });
-  rounds.push(first);
-  while (count > 2) {
-    count /= 2;
-    const next = [];
-    for (let i = 0; i < count; i += 2) next.push({ a: null, b: null, win: null });
-    rounds.push(next);
-  }
-  playoffState = { rounds, champ: null };
-  renderPlayoff();
-}
-
-function renderPlayoff() {
-  const area = document.getElementById('playoffArea');
-  if (!playoffState) return;
-  let html = '<div class="bracket-rounds">';
-  playoffState.rounds.forEach((rnd, rIdx) => {
-    html += `<div class="round-col"><div class="muted" style="text-align:center;font-weight:700;">Раунд ${rIdx+1}</div>`;
-    rnd.forEach((m, mIdx) => {
-      const canFlip = m.a && m.b && !m.win;
-      html += `
-        <div class="match-card">
-          <div class="match-slot ${m.win==='a'?'winner':''}" onclick="pickPlayoff(${rIdx},${mIdx},'a')">
-            <span>${m.a ? esc(m.a.title) : '—'}</span>
-          </div>
-          <div class="match-vs">
-            <span>VS</span>
-            ${canFlip ? `<button class="small" style="padding:2px 7px;font-size:11px;" onclick="flipPlayoff(${rIdx},${mIdx},this)">🪙 Монетка</button>` : ''}
-          </div>
-          <div class="match-slot ${m.win==='b'?'winner':''}" onclick="pickPlayoff(${rIdx},${mIdx},'b')">
-            <span>${m.b ? esc(m.b.title) : '—'}</span>
-          </div>
-        </div>
-      `;
-    });
-    html += '</div>';
-  });
-  if (playoffState.champ) {
-    html += `
-      <div class="round-col" style="justify-content:center;align-items:center;">
-        <div class="card" style="border-color:var(--gold);text-align:center;">
-          <div style="font-size:32px;">🏆💩</div>
-          <div class="muted">Чемпион сетки</div>
-          <h3 style="margin:6px 0;color:var(--gold);">${esc(playoffState.champ.title)}</h3>
-          <button class="small primary" onclick="showMediaModal(playoffState.champ, true)">Открыть карточку</button>
-        </div>
-      </div>`;
-  }
-  html += '</div>';
-  area.innerHTML = html;
-}
-
-function pickPlayoff(rIdx, mIdx, side) {
-  const m = playoffState.rounds[rIdx][mIdx];
-  const chosen = m[side];
-  if (!chosen) return;
-  m.win = side;
-  playSound('tick');
-  if (rIdx + 1 < playoffState.rounds.length) {
-    const nextM = playoffState.rounds[rIdx + 1][Math.floor(mIdx / 2)];
-    if (mIdx % 2 === 0) nextM.a = chosen; else nextM.b = chosen;
-    nextM.win = null;
-  } else {
-    playoffState.champ = chosen;
-    playSound('win');
-    logEvent('🏆', `вывел «${chosen.title}» в чемпионы Плей-офф`);
-    saveState();
-  }
-  renderPlayoff();
-}
-
-function flipPlayoff(rIdx, mIdx, btn) {
-  btn.classList.add('coin-anim');
-  setTimeout(() => pickPlayoff(rIdx, mIdx, Math.random() < 0.5 ? 'a' : 'b'), 400);
-}
-
-function autoRoundPlayoff() {
-  if (!playoffState) return;
-  for (let r = 0; r < playoffState.rounds.length; r++) {
-    const open = playoffState.rounds[r].filter(m => m.a && m.b && !m.win);
-    if (open.length) {
-      playoffState.rounds[r].forEach((m, idx) => {
-        if (m.a && m.b && !m.win) pickPlayoff(r, idx, Math.random() < 0.5 ? 'a' : 'b');
-      });
-      return;
-    }
-  }
-}
-
-/* ===================== BINGO RACE ===================== */
+/* ===================== BINGO (AUTO WEEKLY) ===================== */
 function buildBingoData(size) {
   const all = shuffle([...(state.bingo?.customTasks || []), ...BINGO_POOL]);
   state.bingo = {
     size,
+    weekId: getCurrentWeekId(),
     customTasks: state.bingo?.customTasks || [],
     cells: all.slice(0, size * size).map(text => ({ text, dimas: false, leha: false }))
   };
 }
 
-function generateBingo() {
+function generateBingo(manual = false) {
   const sz = +document.getElementById('bingoSize').value;
   buildBingoData(sz);
-  logEvent('🎯', `сгенерировал новую доску Бинго ${sz}×${sz}`);
+  if (manual) logEvent('🎯', `поменял размер доски Бинго на ${sz}×${sz}`);
   saveState(); renderBingo();
 }
 
@@ -1793,6 +2219,7 @@ function countBingoLines(u) {
 function renderBingo() {
   const sz = state.bingo.size || 4;
   document.getElementById('bingoSize').value = sz;
+  document.getElementById('bingoWeekTimer').textContent = `🗓️ Обновится через ${getNextWeekCountdown()}`;
   const grid = document.getElementById('bingoGrid');
   grid.style.gridTemplateColumns = `repeat(${sz}, 1fr)`;
 
@@ -1867,6 +2294,7 @@ function submitRecommendation(toFriend) {
     toast('Добавлено в твой бэклог!');
   }
   inp.value = ''; document.getElementById('recNote').value = ''; selectedAcItem.rec = null;
+  updateFriendSteamHint();
   saveState(); renderBacklog();
 }
 
@@ -1885,6 +2313,8 @@ function renderBacklog() {
   box.innerHTML = list.map(it => {
     const recBadge = it.recommendedBy
       ? `<span class="u-pill ${it.recommendedBy}">📨 От ${USERS[it.recommendedBy].name}</span>` : '';
+    const stOwner = it.type === 'game' ? findSteamGame(it.owner, it) : null;
+    const steamBadge = stOwner ? `<span class="steam-hrs-tag">🎮 В Steam (${fmtHours(stOwner.mins)})</span>` : '';
     return `
       <div class="wheel-item" style="flex-direction:column;align-items:stretch;gap:6px;">
         <div class="row" style="justify-content:space-between;">
@@ -1892,7 +2322,7 @@ function renderBacklog() {
             ${it.poster ? `<img src="${esc(it.poster)}" class="poster-sm">` : `<div class="poster-sm">${it.type==='movie'?'🎬':'🎮'}</div>`}
             <div style="min-width:0;flex:1;">
               <div style="font-weight:700;">${esc(it.title)} <span class="muted">${it.year||''}</span></div>
-              <div class="row" style="margin-top:3px;">${recBadge}</div>
+              <div class="row" style="margin-top:3px;">${recBadge}${steamBadge}</div>
             </div>
           </div>
           <div class="row">
@@ -1926,12 +2356,47 @@ function removeBacklog(idx) {
   saveState(); renderBacklog();
 }
 
-/* ===================== DIARY (DUAL CARDS) ===================== */
+/* ===================== DIARY (v2 COMPACT + MODAL + STEAM HOURS) ===================== */
+function openDiaryAddModal() {
+  document.getElementById('daUserLabel').textContent = USERS[activeUser].name;
+  document.getElementById('daTitle').value = '';
+  document.getElementById('daRating').value = '';
+  document.getElementById('daReview').value = '';
+  selectedAcItem.diaryModal = null;
+  openModal('diaryAddModal');
+  setTimeout(() => document.getElementById('daTitle').focus(), 50);
+}
+
+function submitDiaryAddModal(e) {
+  e.preventDefault();
+  const title = document.getElementById('daTitle').value.trim();
+  if (!title) return;
+  const type = document.getElementById('daType').value;
+  const status = document.getElementById('daStatus').value;
+  const rating = document.getElementById('daRating').value;
+  const review = document.getElementById('daReview').value.trim();
+
+  const media = selectedAcItem.diaryModal ? { ...selectedAcItem.diaryModal } : {
+    id: 'd_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: ''
+  };
+  upsertDiaryUser(media, activeUser, { status, rating: rating ? +rating : '', review });
+  if (status === 'dropped') {
+    playSound('fart');
+    logEvent('🚽', `слил в унитаз «${media.title}»`);
+  } else {
+    logEvent('⭐', `добавил «${media.title}»${rating ? ` (${rating}/10)` : ''}`);
+  }
+  closeModal('diaryAddModal');
+  saveState(); renderDiary();
+  toast(`📖 «${media.title}» добавлен в дневник!`);
+}
+
 function upsertDiaryUser(media, userKey, entryData) {
-  let existing = state.diary.find(d => d.id === media.id || (d.title.toLowerCase() === media.title.toLowerCase() && d.type === media.type));
+  let existing = state.diary.find(d => d.id === media.id || (normTitle(d.title) === normTitle(media.title) && d.type === media.type));
   if (!existing) {
     existing = {
       id: media.id || ('d_' + Date.now()),
+      appid: media.appid || 0,
       type: media.type || 'movie',
       title: media.title,
       year: media.year || '',
@@ -1943,6 +2408,8 @@ function upsertDiaryUser(media, userKey, entryData) {
       users: {}
     };
     state.diary.unshift(existing);
+  } else if (media.appid && !existing.appid) {
+    existing.appid = media.appid;
   }
   existing.users[userKey] = {
     ...(existing.users[userKey] || {}),
@@ -1950,28 +2417,6 @@ function upsertDiaryUser(media, userKey, entryData) {
     updatedAt: Date.now()
   };
   return existing;
-}
-
-function addDiaryEntry() {
-  const inp = document.getElementById('diaryAddInput');
-  const title = inp.value.trim();
-  if (!title) return;
-  const type = document.getElementById('diaryAddType').value;
-  const status = document.getElementById('diaryAddStatus').value;
-  const rating = document.getElementById('diaryAddRating').value;
-  const media = selectedAcItem.diary ? { ...selectedAcItem.diary } : {
-    id: 'd_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: ''
-  };
-  upsertDiaryUser(media, activeUser, { status, rating: rating ? +rating : '', review: '' });
-  if (status === 'dropped') {
-    playSound('fart');
-    logEvent('🚽', `слил в унитаз «${media.title}»`);
-  } else {
-    logEvent('⭐', `добавил «${media.title}»${rating ? ` (${rating}/10)` : ''}`);
-  }
-  inp.value = ''; document.getElementById('diaryAddRating').value = ''; selectedAcItem.diary = null;
-  saveState(); renderDiary();
-  toast('Записано в Дневник!');
 }
 
 function setDiaryFilter(f, btn) {
@@ -1983,15 +2428,30 @@ function setDiaryFilter(f, btn) {
 
 function statusEmoji(st) { return st === 'done' ? '✅' : (st === 'dropped' ? '🚽' : '⏳'); }
 
+function toggleDiaryExpand(id) {
+  expandedDiaryId = expandedDiaryId === id ? null : id;
+  renderDiary();
+}
+
 function renderDiary() {
   const q = (document.getElementById('diarySearch').value || '').toLowerCase();
+  const typeF = document.getElementById('diaryTypeFilter').value;
   const sort = document.getElementById('diarySort').value;
   let items = state.diary.map((d, idx) => ({ ...d, _idx: idx }));
 
-  if (q) items = items.filter(d => d.title.toLowerCase().includes(q));
+  if (typeF !== 'all') items = items.filter(d => d.type === typeF);
+  if (q) {
+    items = items.filter(d =>
+      d.title.toLowerCase().includes(q) ||
+      (d.users.dimas?.review || '').toLowerCase().includes(q) ||
+      (d.users.leha?.review || '').toLowerCase().includes(q)
+    );
+  }
   if (diaryFilter === 'dimas') items = items.filter(d => d.users.dimas);
   else if (diaryFilter === 'leha') items = items.filter(d => d.users.leha);
   else if (diaryFilter === 'shared') items = items.filter(d => d.users.dimas && d.users.leha);
+  else if (diaryFilter === 'playing') items = items.filter(d => d.users.dimas?.status==='playing' || d.users.leha?.status==='playing');
+  else if (diaryFilter === 'done') items = items.filter(d => d.users.dimas?.status==='done' || d.users.leha?.status==='done');
   else if (diaryFilter === 'dropped') items = items.filter(d => d.users.dimas?.status==='dropped' || d.users.leha?.status==='dropped');
 
   items.sort((a, b) => {
@@ -2012,29 +2472,43 @@ function renderDiary() {
 
   const box = document.getElementById('diaryList');
   if (!items.length) {
-    box.innerHTML = '<p class="muted" style="text-align:center;padding:24px;">В дневнике пока пусто. Добавь первый фильм или игру сверху!</p>';
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:28px;">Записей пока нет. Нажми «+ Добавить запись» сверху!</p>';
     return;
   }
 
   box.innerHTML = items.map(d => {
     const ud = d.users.dimas, ul = d.users.leha;
-    const pill = (uKey, data) => {
-      if (!data) return `<span class="u-pill empty">${USERS[uKey].short}: —</span>`;
-      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].emoji} ${USERS[uKey].short}: ${statusEmoji(data.status)} ${data.rating ? data.rating+'/10' : ''}</span>`;
-    };
+    const isOpen = expandedDiaryId === d.id;
+    const lastTs = Math.max(ud?.updatedAt || 0, ul?.updatedAt || 0);
+    const notePreview = d.users[activeUser]?.review || ud?.review || ul?.review || '';
     const bothRated = ud?.rating && ul?.rating;
-    const diffBadge = bothRated && Math.abs(ud.rating - ul.rating) >= 3 ? `<span class="tag" style="color:#ff8a80;border-color:var(--danger);">🔥 Срач Δ${Math.abs(ud.rating-ul.rating)}</span>` : '';
+    const diffBadge = bothRated && Math.abs(ud.rating - ul.rating) >= 3
+      ? `<span class="tag" style="color:#ff8a80;border-color:var(--danger);font-size:10px;">🔥Δ${Math.abs(ud.rating-ul.rating)}</span>` : '';
+
+    const stDimas = d.type === 'game' ? findSteamGame('dimas', d) : null;
+    const stLeha = d.type === 'game' ? findSteamGame('leha', d) : null;
+
+    const pill = (uKey, data, stObj) => {
+      if (!data) return `<span class="u-pill empty">${USERS[uKey].short}: —</span>`;
+      const hrs = stObj ? ` · ${fmtHours(stObj.mins)}` : '';
+      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].short}: ${statusEmoji(data.status)} ${data.rating ? '★'+data.rating : ''}${hrs}</span>`;
+    };
+
     const gLink = `https://www.google.com/search?q=${encodeURIComponent(d.title + (d.type==='movie'?' фильм':' игра'))}`;
 
-    const renderRevBox = (uKey, data) => {
+    const renderRevBox = (uKey, data, stObj) => {
       const isMe = uKey === activeUser;
+      const hrsTag = stObj ? `<span class="steam-hrs-tag">⏱️ ${fmtHours(stObj.mins)} в Steam</span>` : '';
       if (!isMe) {
         return `
           <div class="rev-box ${uKey}">
-            <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;">${USERS[uKey].emoji} ${USERS[uKey].name}</div>
+            <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>${USERS[uKey].emoji} ${USERS[uKey].name}</span>
+              <div class="row" style="gap:6px;">${hrsTag}<span class="muted" style="font-size:11px;">${data?.updatedAt ? fmtDate(data.updatedAt) : ''}</span></div>
+            </div>
             ${data ? `
-              <div class="muted" style="margin-bottom:6px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b>${data.rating || '—'}/10</b></div>
-              <div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Отзыв пока не оставил.')}</div>
+              <div class="muted" style="margin-bottom:6px;font-size:12.5px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b>${data.rating || '—'}/10</b></div>
+              <div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Заметку пока не оставил.')}</div>
             ` : `<div class="muted">Ещё не смотрел / не проходил.</div>`}
           </div>`;
       }
@@ -2043,52 +2517,59 @@ function renderDiary() {
       const rv = data?.review || '';
       return `
         <div class="rev-box ${uKey}">
-          <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;">${USERS[uKey].emoji} ${USERS[uKey].name} (твоя оценка)</div>
+          <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>${USERS[uKey].emoji} ${USERS[uKey].name} (твоя запись)</span>
+            <div class="row" style="gap:6px;">${hrsTag}<span class="muted" style="font-size:11px;">${data?.updatedAt ? fmtDate(data.updatedAt) : ''}</span></div>
+          </div>
           <div class="row" style="margin-bottom:6px;">
             <select id="st_${d._idx}" style="padding:5px 8px;font-size:12px;">
               <option value="done" ${st==='done'?'selected':''}>✅ Пройдено</option>
               <option value="playing" ${st==='playing'?'selected':''}>⏳ В процессе</option>
-              <option value="dropped" ${st==='dropped'?'selected':''}>🚽 Слито (Дроп)</option>
+              <option value="dropped" ${st==='dropped'?'selected':''}>🚽 Слито</option>
             </select>
-            <input id="rt_${d._idx}" type="number" min="1" max="10" value="${rt}" placeholder="1-10" style="width:68px;padding:5px 8px;">
-            <button class="small primary" onclick="saveDiaryUserEdit(${d._idx})">💾 Сохранить</button>
+            <select id="rt_${d._idx}" style="padding:5px 8px;font-size:12px;">
+              <option value="">Без оценки</option>
+              ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${Number(rt)===n?'selected':''}>★ ${n}/10</option>`).join('')}
+            </select>
+            <button class="small primary" onclick="saveDiaryUserEdit(${d._idx})">💾</button>
           </div>
-          <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли, эмоции, почему топ или почему кал...">${esc(rv)}</textarea>
+          <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли и впечатления...">${esc(rv)}</textarea>
         </div>`;
     };
 
     return `
-      <div class="diary-item" id="di_${d._idx}">
-        <div class="diary-head" onclick="document.getElementById('di_${d._idx}').classList.toggle('open')">
-          ${d.poster ? `<img src="${esc(d.poster)}" class="poster-sm">` : `<div class="poster-sm">${d.type==='movie'?'🎬':'🎮'}</div>`}
-          <div class="diary-meta">
-            <div class="diary-title">
-              <span>${esc(d.title)}</span>
-              ${d.year ? `<span class="muted" style="font-weight:400;">(${d.year})</span>` : ''}
-              ${diffBadge}
-            </div>
-            <div class="muted" style="font-size:11.5px;">${d.type==='movie'?'🎬 Кино':'🎮 Игра'} ${d.extRating ? '• База: ★ '+d.extRating : ''}</div>
+      <div class="diary-row-wrap ${isOpen ? 'open' : ''}">
+        <div class="diary-row" onclick="toggleDiaryExpand('${esc(d.id)}')">
+          <div class="d-title-cell">
+            <span>${d.type==='movie'?'🎬':'🎮'}</span>
+            <span class="d-title-text" title="${esc(d.title)}">${esc(d.title)}</span>
+            ${diffBadge}
           </div>
           <div class="dual-pills">
-            ${pill('dimas', ud)}
-            ${pill('leha', ul)}
+            ${pill('dimas', ud, stDimas)}
+            ${pill('leha', ul, stLeha)}
           </div>
+          <div class="d-date-cell">${fmtDate(lastTs)}</div>
+          <div class="d-note-cell">${notePreview ? esc(notePreview) : '<span style="opacity:.4">Нет заметки</span>'}</div>
         </div>
-        <div class="diary-body">
-          <div class="row" style="justify-content:space-between;">
-            <div class="row">
-              ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка в базе</a>` : ''}
-              <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
-              <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
+        ${isOpen ? `
+          <div class="diary-body">
+            <div class="row" style="justify-content:space-between;">
+              <div class="row">
+                ${d.year ? `<span class="tag">${d.year}</span>` : ''}
+                ${d.extRating ? `<span class="tag">База: ★ ${d.extRating}</span>` : ''}
+                ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
+                <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
+                <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
+              </div>
+              <button class="small danger" onclick="deleteDiaryItem(${d._idx})">🗑️ Удалить</button>
             </div>
-            <button class="small danger" onclick="deleteDiaryItem(${d._idx})">🗑️ Удалить карточку</button>
+            <div class="dual-reviews">
+              ${renderRevBox('dimas', ud, stDimas)}
+              ${renderRevBox('leha', ul, stLeha)}
+            </div>
           </div>
-          ${d.desc ? `<p class="muted" style="margin-top:8px;font-size:12.5px;">${esc(d.desc)}</p>` : ''}
-          <div class="dual-reviews">
-            ${renderRevBox('dimas', ud)}
-            ${renderRevBox('leha', ul)}
-          </div>
-        </div>
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -2103,7 +2584,7 @@ function saveDiaryUserEdit(idx) {
   d.users[activeUser] = { status: st, rating: rtVal ? +rtVal : '', review: rv, updatedAt: Date.now() };
   if (st === 'dropped' && prevSt !== 'dropped') {
     playSound('fart');
-    logEvent('🚽', `слил в унитаз «${d.title}»${rv ? ` («${rv.slice(0,50)}»)`:''}`);
+    logEvent('🚽', `слил в унитаз «${d.title}»`);
   } else {
     logEvent('✍️', `обновил отзыв на «${d.title}»${rtVal ? ` — ${rtVal}/10`:''}`);
   }
@@ -2114,7 +2595,9 @@ function saveDiaryUserEdit(idx) {
 function dumpDiaryToFriend(idx) {
   const d = state.diary[idx]; if (!d) return;
   const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
-  const note = prompt(`Что написать ${friend==='leha'?'Лёхе':'Димасу'}?`, d.users[activeUser]?.review?.slice(0,80) || 'Зацени!') || '';
+  const fSteam = d.type === 'game' ? findSteamGame(friend, d) : null;
+  const extraHint = fSteam ? ` (у ${USERS[friend].name} есть в Steam: ${fmtHours(fSteam.mins)})` : '';
+  const note = prompt(`Что написать ${friend==='leha'?'Лёхе':'Димасу'}${extraHint}?`, d.users[activeUser]?.review?.slice(0,80) || 'Зацени!') || '';
   state.backlog.unshift({ ...d, owner: friend, recommendedBy: activeUser, recommendNote: note, addedAt: Date.now() });
   logEvent('📨', `вбросил «${d.title}» из дневника`);
   saveState(); toast('💩 Вброс отправлен!');
@@ -2123,10 +2606,11 @@ function dumpDiaryToFriend(idx) {
 function deleteDiaryItem(idx) {
   if (!confirm('Удалить всю карточку из общего дневника?')) return;
   state.diary.splice(idx, 1);
+  expandedDiaryId = null;
   saveState(); renderDiary();
 }
 
-/* ===================== STATS (COMPATIBILITY + DUO) ===================== */
+/* ===================== STATS ===================== */
 function renderStats() {
   const box = document.getElementById('statsContent');
   const dList = state.diary.filter(d => d.users.dimas);
@@ -2141,7 +2625,6 @@ function renderStats() {
   const drops = (arr, u) => arr.filter(x => x.users[u]?.status === 'dropped').length;
   const done = (arr, u) => arr.filter(x => x.users[u]?.status === 'done').length;
 
-  // Compatibility calculation
   let compatHtml = '<p class="muted">Оцените хотя бы один общий фильм или игру, чтобы посчитать вашу совместимость!</p>';
   let disputeHtml = '—', goldenHtml = '—';
   if (sharedRated.length) {
@@ -2168,7 +2651,6 @@ function renderStats() {
   const dDrops = drops(dList, 'dimas'), lDrops = drops(lList, 'leha');
   const flushKing = dDrops === lDrops ? 'Ничья 🧻' : (dDrops > lDrops ? `👑 Димас (${dDrops})` : `🧻 Лёха (${lDrops})`);
 
-  // Histogram 1..10
   let histHtml = '';
   for (let r = 10; r >= 1; r--) {
     const cd = dList.filter(x => Number(x.users.dimas?.rating) === r).length;
@@ -2222,10 +2704,17 @@ function renderStats() {
   `;
 }
 
-/* ===================== FEED ===================== */
+/* ===================== FLOATING FEED POPOVER ===================== */
+function toggleFeedPopover(forceState) {
+  const pop = document.getElementById('feedPopover');
+  const open = typeof forceState === 'boolean' ? forceState : !pop.classList.contains('open');
+  pop.classList.toggle('open', open);
+  if (open) renderFeed();
+}
+
 function setFeedFilter(f, btn) {
   feedFilter = f;
-  document.querySelectorAll('#tab-feed .pill-filter').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('[data-ff]').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   renderFeed();
 }
@@ -2234,7 +2723,7 @@ function renderFeed() {
   const list = feedFilter === 'all' ? state.feed : state.feed.filter(f => f.user === feedFilter);
   const box = document.getElementById('feedList');
   if (!list.length) {
-    box.innerHTML = '<p class="muted" style="text-align:center;padding:24px;">Событий пока нет 🧻</p>';
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Событий пока нет 🧻</p>';
     return;
   }
   box.innerHTML = list.map(f => {
@@ -2242,7 +2731,7 @@ function renderFeed() {
     return `
       <div class="feed-item">
         <div class="feed-icon">${f.icon}</div>
-        <div>
+        <div style="min-width:0;flex:1;">
           <div><b style="color:${u.color}">${u.emoji} ${u.name}</b> ${esc(f.text)}</div>
           <div class="feed-time">${relTime(f.ts)}</div>
         </div>
@@ -2271,6 +2760,7 @@ function importJSON(e) {
     try {
       const data = JSON.parse(r.result);
       state = { ...state, ...data };
+      ensureSteamShape();
       saveState(); renderAll();
       toast('Данные успешно импортированы!');
     } catch(err) { toast('Ошибка чтения JSON файла'); }
@@ -2284,12 +2774,19 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) {
     e.preventDefault(); spinWheel();
   }
+  if (e.code === 'Escape') {
+    toggleFeedPopover(false);
+    closeModal('diaryAddModal');
+    closeModal('infoModal');
+    closeModal('settingsModal');
+  }
 });
 
 function renderAll() {
+  updateSteamUI();
   drawWheel(); renderWheelList(); renderFilterChips(); renderPresets();
   renderBanList(); renderBingo(); renderBacklog(); renderDiary();
-  renderStats(); renderFeed(); updateBadges(); updateTicker();
+  renderStats(); renderFeed(); updateBadges();
 }
 
 loadLocalState();
@@ -2298,7 +2795,7 @@ document.getElementById('soundSelect').value = currentSound;
 document.body.setAttribute('data-theme', currentTheme);
 setUser(activeUser);
 setupAutocomplete('wheelAddInput', 'wheelAcList', 'wheelAddType', 'wheel');
-setupAutocomplete('diaryAddInput', 'diaryAcList', 'diaryAddType', 'diary');
+setupAutocomplete('daTitle', 'daAcList', 'daType', 'diaryModal');
 setupAutocomplete('recInput', 'recAcList', 'recType', 'rec');
 renderAll();
 if (apiKeys.cloud) syncCloud(false);
