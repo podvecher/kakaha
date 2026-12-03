@@ -1232,7 +1232,7 @@ async function fetchPoolFromFilters() {
   const antiRepeat = document.getElementById('fAntiRepeat').checked;
 
   const bannedIds = new Set(state.banList.map(b => b.id));
-  const diaryTitles = new Set(state.diary.map(d => d.title.toLowerCase()));
+  const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => d.title.toLowerCase()));
   const allow = it => {
     if (bannedIds.has(it.id)) return false;
     if (antiRepeat && diaryTitles.has(it.title.toLowerCase())) return false;
