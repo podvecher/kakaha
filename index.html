@@ -1554,7 +1554,7 @@ async function resolveSteamId64(raw, key) {
 async function fetchUserSteamLibrary(rawInput, key) {
   const id64 = await resolveSteamId64(rawInput, key);
   if (!id64) return [];
-  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${encodeURIComponent(key)}&steamid=${encodeURIComponent(id64)}&include_appinfo=1&include_played_free_games=1&format=json`;
+  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${encodeURIComponent(key)}&steamid=${encodeURIComponent(id64)}&include_appinfo=1&format=json`;
   const data = await fetchViaCorsProxy(url);
   const games = data?.response?.games;
   if (!Array.isArray(games)) {
