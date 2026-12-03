@@ -1242,10 +1242,8 @@ function steamGameToMedia(g) {
 
 async function fetchViaCorsProxy(targetUrl) {
   const proxies = [
-    u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
-    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-    u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
-  ];
+  u => `https://kakaha-steam.dimasnazarenko2026.workers.dev/?url=${encodeURIComponent(u)}`
+];
   let lastErr = null;
   for (const make of proxies) {
     try {
