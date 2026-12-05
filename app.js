@@ -833,8 +833,7 @@ function importKpArchive(userKey, inputEl) {
         raw = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
       } else {
         // Basic CSV fallback: title,origTitle,year,rating
-        const lines = text.split(/?
-/).filter(Boolean);
+        const lines = text.split(/\r?\n/).filter(Boolean);
         lines.slice(1).forEach(line => {
           const cols = line.split(/[;,]/).map(s => s.replace(/^"|"$/g, '').trim());
           if (cols[0]) raw.push({ ru: cols[0], en: cols[1] || '', y: parseInt(cols[2], 10) || '', r: parseInt(cols[3], 10) || '' });
@@ -843,8 +842,8 @@ function importKpArchive(userKey, inputEl) {
       const seen = new Set();
       const clean = [];
       raw.forEach(x => {
-        const ru = String(x.ru || x.title || x.name || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
-        const en = String(x.en || x.origTitle || x.original_title || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+        const ru = String(x.ru || x.title || x.name || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+        const en = String(x.en || x.origTitle || x.original_title || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
         if (!ru && !en) return;
         const id = String(x.id || '').trim();
         const y = Number(x.y || x.year) || '';
