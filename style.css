@@ -463,3 +463,17 @@ canvas#wheelCanvas { max-width: 100%; height: auto; border-radius: 50%; box-shad
 .chip.on { background: rgba(239,83,80,.2); border-color: var(--danger); color: #ffab91; text-decoration: line-through; }
 .chk-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: var(--bg2); border: 1px solid var(--border); padding: 6px 10px; border-radius: 9px; cursor: pointer; user-select: none; }
 .chk-pill input { width: auto; accent-color: var(--gold); }
+
+/* Showcase Editor Slots (v3.2) */
+.pe-slot-row {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px;
+}
+.pe-slot-row.filled { border-color: var(--accent); }
+.pe-slot-thumb {
+  width: 32px; height: 42px; border-radius: 5px; object-fit: cover;
+  background: var(--bg); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.pe-slot-info { flex: 1; min-width: 0; }
+.pe-slot-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pe-slot-sub { font-size: 11px; color: var(--muted); }

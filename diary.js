@@ -1,0 +1,343 @@
+/* ===================== KAKAHA DIARY MODULE (v3.2) ===================== */
+
+/* ===================== DIARY & REWARD SETTLEMENT ===================== */
+function settleDiaryEconomy(d, uKey) {
+  const u = d.users[uKey]; if (!u) return;
+  const p = state.players[uKey];
+  const slot = d.type === 'game' ? 'game' : (d.type === 'movie' ? 'movie' : 'series_anime');
+  const hrs = getEffectiveHours(d, uKey, u);
+  const eps = Number(u.episodes || d.episodes) || 1;
+  const card = u.conditionCard || null;
+
+  if ((u.status === 'done' || u.status === 'dropped') && p.contracts?.[slot]?.diaryId === d.id) {
+    p.contracts[slot] = null;
+  }
+
+  if (u.status === 'done' && !u.rewarded) {
+    const { base, dropBonus } = calcBaseReward(d.type, hrs, eps);
+    let total = u.fromEvent ? base : Math.round(base * 0.5);
+    if (u.fromEvent && card?.mult && card.mult > 1) total = Math.round(total * card.mult);
+    if (d.type === 'game' && u.platinum) total += base;
+    if (u.fromDrop) total += dropBonus;
+    u.rewarded = true;
+    u.rewardAmount = total;
+    addCoins(uKey, total, total);
+    toast(`🪙 +${total} какашек за «${d.title}»!`);
+  }
+
+  if (u.status === 'done' && d.type === 'game' && u.platinum && u.rewarded && !u.platinumRewarded) {
+    const { base } = calcBaseReward(d.type, hrs, eps);
+    u.platinumRewarded = true;
+    if (!u._hadPlatAtFirstReward) {
+      addCoins(uKey, base, base);
+      toast(`🏆 +${base} 🪙 за Платину!`);
+    }
+  }
+
+  if (u.review && u.review.trim().length >= 5 && !u.reviewRewarded) {
+    const isLongCard = card?.chaos === 'long_review';
+    if (!isLongCard || u.review.trim().length >= 100) {
+      const revBonus = isLongCard ? 15 : 5;
+      u.reviewRewarded = true;
+      addCoins(uKey, revBonus, revBonus);
+      toast(`📝 +${revBonus} 🪙 за отзыв!`);
+    }
+  }
+
+  if (u.status === 'dropped' && u.fromEvent && !u.dropPenalized && !u.rewarded) {
+    const pen = calcDropPenalty(d.type, card);
+    u.dropPenalized = true;
+    if (pen > 0) {
+      addCoins(uKey, -pen, 0);
+      toast(`🚽 Штраф за слив контракта: -${pen} 🪙`);
+    } else {
+      toast('😇 Индульгенция: слито без штрафа!');
+    }
+  }
+}
+
+function updateDiaryModalFields() {
+  const t = document.getElementById('daType').value;
+  document.getElementById('daEpisodesRow').style.display = (t === 'series' || t === 'anime') ? 'block' : 'none';
+  document.getElementById('daGameFlagsRow').style.display = (t === 'game') ? 'flex' : 'none';
+}
+function recalcHoursFromEpisodes() {
+  const eps = +document.getElementById('daEpisodes').value || 0; if (!eps) return;
+  const t = document.getElementById('daType').value;
+  document.getElementById('daHours').value = +((eps * (t === 'anime' ? 24 : 45)) / 60).toFixed(1);
+}
+function openDiaryAddModal() {
+  document.getElementById('daTitle').value = ''; document.getElementById('daRating').value = '';
+  document.getElementById('daHours').value = ''; document.getElementById('daEpisodes').value = '';
+  document.getElementById('daPlatinum').checked = false; document.getElementById('daCoop').checked = false;
+  document.getElementById('daRoguelike').checked = false; document.getElementById('daInteractive').checked = false;
+  document.getElementById('daReview').value = ''; document.getElementById('daMetaStatus').style.display = 'none';
+  selectedAcItem.diaryModal = null; updateDiaryModalFields(); openModal('diaryAddModal');
+  setTimeout(() => document.getElementById('daTitle').focus(), 50);
+}
+
+async function submitDiaryAddModal(e) {
+  e.preventDefault();
+  const title = document.getElementById('daTitle').value.trim(); if (!title) return;
+  const type = document.getElementById('daType').value;
+  const status = document.getElementById('daStatus').value;
+  const rating = document.getElementById('daRating').value;
+  const hoursVal = document.getElementById('daHours').value;
+  const epsVal = document.getElementById('daEpisodes').value;
+  const platinum = type === 'game' && document.getElementById('daPlatinum').checked;
+  const coop = type === 'game' && document.getElementById('daCoop').checked;
+  const roguelike = type === 'game' && document.getElementById('daRoguelike').checked;
+  const interactive = type === 'game' && document.getElementById('daInteractive').checked;
+  const review = document.getElementById('daReview').value.trim();
+
+  let media = selectedAcItem.diaryModal ? { ...selectedAcItem.diaryModal, type } : {
+    id: 'd_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], countries: [], extRating: '', url: ''
+  };
+  let hours = hoursVal !== '' ? +hoursVal : (media.hours || '');
+  if (!hours && type === 'game') { const st = findSteamGame(activeUser, media); if (st && st.mins) hours = +(st.mins / 60).toFixed(1); }
+
+  const d = upsertDiaryUser(media, activeUser, {
+    status, rating: rating ? +rating : '', review, hours, episodes: epsVal !== '' ? +epsVal : (media.episodes || ''),
+    platinum, coop, roguelike, interactive, fromEvent: false, _hadPlatAtFirstReward: status === 'done' && platinum,
+    completedAt: status === 'done' ? Date.now() : null
+  });
+  settleDiaryEconomy(d, activeUser);
+  const betsChanged = rating ? resolveBetsForDiary(d.id, activeUser, +rating) : false;
+  checkAndAwardAchievements(activeUser);
+  const friendAch = (type === 'game' && status === 'done' && coop) ? checkAndAwardAchievements(friendKey(), true) : 0;
+
+  logEvent(status === 'dropped' ? '🚽' : (platinum ? '🏆' : '⭐'), `${status === 'dropped' ? 'слил' : 'добавил'} «${media.title}»${rating ? ` (${rating}/10)` : ''}`);
+  closeModal('diaryAddModal');
+  const patch = { diary: state.diary, feed: state.feed, ['players/' + activeUser]: me() };
+  if (betsChanged || friendAch > 0) {
+    if (betsChanged) patch.bets = state.bets;
+    patch['players/' + friendKey()] = friendPlayer();
+  }
+  savePaths(patch);
+  renderAll();
+}
+
+function upsertDiaryUser(media, userKey, entryData) {
+  let existing = state.diary.find(d => d.id === media.id || (normTitle(d.title) === normTitle(media.title) && d.type === media.type));
+  if (!existing) {
+    existing = {
+      id: media.id || ('d_' + Date.now()), appid: media.appid || 0, type: media.type || 'movie',
+      title: media.title, year: media.year || '', poster: media.poster || '', desc: media.desc || '',
+      genres: media.genres || [], tags: media.tags || [], countries: media.countries || [],
+      publisher: media.publisher || '', runtime: media.runtime || 0, episodes: media.episodes || 0,
+      extRating: media.extRating || '', url: media.url || '', users: {}
+    };
+    state.diary.unshift(existing);
+  }
+  const prev = existing.users[userKey] || {};
+  existing.users[userKey] = { ...prev, ...entryData, updatedAt: Date.now() };
+  return existing;
+}
+
+function setDiaryFilter(f, btn) {
+  diaryFilter = f;
+  document.querySelectorAll('#tab-diary .pill-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); renderDiary();
+}
+function statusEmoji(st) { return st === 'done' ? '✅' : (st === 'dropped' ? '🚽' : '⏳'); }
+function toggleDiaryExpand(id) { expandedDiaryId = expandedDiaryId === id ? null : id; renderDiary(); }
+
+function estimateDiaryReward(d, uKey, data) {
+  if (!data || data.status !== 'playing' || data.rewarded) return 0;
+  const hrs = getEffectiveHours(d, uKey, data);
+  const eps = Number(data.episodes || d.episodes) || 1;
+  const { base, dropBonus } = calcBaseReward(d.type, hrs, eps);
+  let total = data.fromEvent ? base : Math.round(base * 0.5);
+  if (data.fromEvent && data.conditionCard?.mult > 1) total = Math.round(total * data.conditionCard.mult);
+  if (d.type === 'game' && data.platinum) total += base;
+  if (data.fromDrop) total += dropBonus;
+  return total;
+}
+
+function getEffectiveHours(d, uKey, data) {
+  if (data && data.hours !== '' && data.hours !== undefined && Number(data.hours) > 0) return Number(data.hours);
+  if (d.type === 'game') { const st = findSteamGame(uKey, d); if (st && st.mins) return +(st.mins / 60).toFixed(1); }
+  if (d.type === 'movie' && d.runtime) return +(d.runtime / 60).toFixed(1);
+  return 0;
+}
+
+function renderDiary() {
+  const q = (document.getElementById('diarySearch').value || '').toLowerCase();
+  const typeF = document.getElementById('diaryTypeFilter').value;
+  const sort = document.getElementById('diarySort').value;
+  let items = state.diary.map((d, idx) => ({ ...d, _idx: idx }));
+
+  if (typeF !== 'all') items = items.filter(d => d.type === typeF);
+  if (q) items = items.filter(d => d.title.toLowerCase().includes(q) || (d.users.dimas?.review||'').toLowerCase().includes(q) || (d.users.leha?.review||'').toLowerCase().includes(q));
+  if (diaryFilter === 'dimas') items = items.filter(d => d.users.dimas);
+  else if (diaryFilter === 'leha') items = items.filter(d => d.users.leha);
+  else if (diaryFilter === 'shared') items = items.filter(d => d.users.dimas && d.users.leha);
+  else if (diaryFilter === 'playing') items = items.filter(d => d.users.dimas?.status==='playing' || d.users.leha?.status==='playing');
+  else if (diaryFilter === 'done') items = items.filter(d => d.users.dimas?.status==='done' || d.users.leha?.status==='done');
+  else if (diaryFilter === 'dropped') items = items.filter(d => d.users.dimas?.status==='dropped' || d.users.leha?.status==='dropped');
+
+  items.sort((a, b) => {
+    if (sort === 'rating') {
+      const avg = x => { const rs = [x.users.dimas?.rating, x.users.leha?.rating].filter(v=>v!==''&&v!==undefined&&!isNaN(v)).map(Number); return rs.length?rs.reduce((s,v)=>s+v,0)/rs.length:-1; };
+      return avg(b) - avg(a);
+    }
+    if (sort === 'dispute') {
+      const diff = x => (x.users.dimas?.rating && x.users.leha?.rating) ? Math.abs(x.users.dimas.rating - x.users.leha.rating) : -1;
+      return diff(b) - diff(a);
+    }
+    return Math.max(b.users.dimas?.updatedAt||0, b.users.leha?.updatedAt||0) - Math.max(a.users.dimas?.updatedAt||0, a.users.leha?.updatedAt||0);
+  });
+
+  const box = document.getElementById('diaryList');
+  if (!items.length) { box.innerHTML = '<p class="muted" style="text-align:center;padding:28px;">Записей пока нет.</p>'; return; }
+
+  box.innerHTML = items.map(d => {
+    const ud = d.users.dimas, ul = d.users.leha;
+    const isOpen = expandedDiaryId === d.id;
+    const lastTs = Math.max(ud?.updatedAt || 0, ul?.updatedAt || 0);
+    const notePreview = d.users[activeUser]?.review || ud?.review || ul?.review || '';
+    const diffBadge = (ud?.rating && ul?.rating && Math.abs(ud.rating - ul.rating) >= 3)
+      ? `<span class="tag" style="color:#ff8a80;border-color:var(--danger);font-size:10px;">🔥Δ${Math.abs(ud.rating-ul.rating)}</span>` : '';
+
+    const pill = (uKey, data) => {
+      if (!data) return `<span class="u-pill empty">${USERS[uKey].short}: —</span>`;
+      const hrs = getEffectiveHours(d, uKey, data);
+      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].short}: ${statusEmoji(data.status)} ${data.rating ? '★'+data.rating : ''}${data.platinum?' 🏆':''}${hrs?' · '+fmtHoursNum(hrs):''}</span>`;
+    };
+
+    const renderRevBox = (uKey, data) => {
+      const isMe = uKey === activeUser;
+      const hrs = getEffectiveHours(d, uKey, data);
+      const evTag = data?.fromEvent ? `<span class="event-tag">🎡 Ивент</span>` : '';
+      const platTag = data?.platinum ? `<span class="plat-tag">🏆 Платина</span>` : '';
+      const hrsTag = hrs ? `<span class="steam-hrs-tag">⏱️ ${fmtHoursNum(hrs)}</span>` : '';
+      const estCoins = estimateDiaryReward(d, uKey, data);
+      const estTag = estCoins ? `<span class="tag" style="color:var(--gold);border-color:rgba(251,191,36,.45);" title="Примерная награда при завершении">≈ +${estCoins} 🪙</span>` : '';
+
+      if (!isMe) {
+        return `
+          <div class="rev-box ${uKey}">
+            <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>${USERS[uKey].emoji} ${USERS[uKey].name}</span>
+              <div class="row" style="gap:5px;">${evTag}${platTag}${hrsTag}</div>
+            </div>
+            ${data ? `<div class="muted" style="margin-bottom:6px;font-size:12.5px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b>${data.rating || '—'}/10</b></div><div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Без заметки.')}</div>` : `<div class="muted">Ещё не трогал.</div>`}
+          </div>`;
+      }
+      const st = data?.status || 'done', rt = data?.rating || '', rv = data?.review || '';
+      const hVal = data?.hours !== undefined && data?.hours !== '' ? data.hours : (hrs || '');
+      const eVal = data?.episodes !== undefined && data?.episodes !== '' ? data.episodes : (d.episodes || '');
+      return `
+        <div class="rev-box ${uKey}">
+          <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span>${USERS[uKey].emoji} ${USERS[uKey].name} (твоя запись)</span>
+            <div class="row" style="gap:5px;">${estTag}${evTag}${data?.conditionCard ? `<span class="tag">${esc(data.conditionCard.name)}</span>` : ''}</div>
+          </div>
+          <div class="row" style="margin-bottom:6px;">
+            <select id="st_${d._idx}" style="padding:5px 8px;font-size:12px;">
+              <option value="done" ${st==='done'?'selected':''}>✅ Пройдено</option>
+              <option value="playing" ${st==='playing'?'selected':''}>⏳ В процессе</option>
+              <option value="dropped" ${st==='dropped'?'selected':''}>🚽 Слито</option>
+            </select>
+            <select id="rt_${d._idx}" style="padding:5px 8px;font-size:12px;">
+              <option value="">Без оценки</option>
+              ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${Number(rt)===n?'selected':''}>★ ${n}/10</option>`).join('')}
+            </select>
+            <input type="number" id="hr_${d._idx}" step="0.5" min="0" value="${esc(hVal)}" placeholder="Часы" style="width:74px;padding:5px 7px;font-size:12px;">
+            ${(d.type==='series'||d.type==='anime') ? `<input type="number" id="ep_${d._idx}" min="1" step="1" value="${esc(eVal)}" placeholder="Серий" style="width:74px;padding:5px 7px;font-size:12px;">` : ''}
+            <button class="small primary" onclick="saveDiaryUserEdit(${d._idx})">💾</button>
+          </div>
+          ${d.type==='game' ? `<div class="row" style="margin-bottom:6px;flex-wrap:wrap;">
+            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="pl_${d._idx}" ${data?.platinum?'checked':''}> 🏆 Платина</label>
+            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="cp_${d._idx}" ${data?.coop?'checked':''}> 🤝 Кооп</label>
+            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="rl_${d._idx}" ${data?.roguelike?'checked':''}> 🎲 Рогалик</label>
+            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="in_${d._idx}" ${data?.interactive?'checked':''}> 🎭 Интерактив</label>
+          </div>` : ''}
+          <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли...">${esc(rv)}</textarea>
+        </div>`;
+    };
+
+    return `
+      <div class="diary-row-wrap ${isOpen ? 'open' : ''}">
+        <div class="diary-row" onclick="toggleDiaryExpand('${esc(d.id)}')">
+          <div class="d-title-cell"><span>${typeIcon(d.type)}</span><span class="d-title-text">${esc(d.title)}</span>${diffBadge}</div>
+          <div class="dual-pills">${pill('dimas', ud)}${pill('leha', ul)}</div>
+          <div class="d-date-cell">${fmtDate(lastTs)}</div>
+          <div class="d-note-cell">${notePreview ? esc(notePreview) : '<span style="opacity:.4">Нет заметки</span>'}</div>
+        </div>
+        ${isOpen ? `
+          <div class="diary-body">
+            <div class="row" style="justify-content:space-between;">
+              <div class="row">
+                ${d.year ? `<span class="tag">${d.year}</span>` : ''}
+                ${d.extRating ? `<span class="tag">База: ★ ${d.extRating}</span>` : ''}
+                ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
+                <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
+              </div>
+              ${d.users[activeUser] ? `<button class="small danger" onclick="deleteMyDiaryEntry(${d._idx})">🗑️ Удалить мою запись</button>` : ''}
+            </div>
+            <div class="dual-reviews">${renderRevBox('dimas', ud)}${renderRevBox('leha', ul)}</div>
+          </div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function saveDiaryUserEdit(idx) {
+  const d = state.diary[idx]; if (!d) return;
+  const st = document.getElementById('st_' + idx).value;
+  const rtVal = document.getElementById('rt_' + idx).value;
+  const rv = document.getElementById('rv_' + idx).value.trim();
+  const hrEl = document.getElementById('hr_' + idx), epEl = document.getElementById('ep_' + idx);
+  const plEl = document.getElementById('pl_' + idx), cpEl = document.getElementById('cp_' + idx);
+  const rlEl = document.getElementById('rl_' + idx), inEl = document.getElementById('in_' + idx);
+
+  const prev = d.users[activeUser] || {};
+  const plat = plEl ? plEl.checked : false;
+  d.users[activeUser] = {
+    ...prev, status: st, rating: rtVal ? +rtVal : '', review: rv,
+    hours: hrEl && hrEl.value !== '' ? +hrEl.value : '',
+    episodes: epEl && epEl.value !== '' ? +epEl.value : '',
+    platinum: plat, coop: cpEl ? cpEl.checked : false,
+    roguelike: rlEl ? rlEl.checked : false, interactive: inEl ? inEl.checked : false,
+    _hadPlatAtFirstReward: prev.rewarded ? prev._hadPlatAtFirstReward : (st === 'done' && plat),
+    completedAt: st === 'done' ? (prev.completedAt || Date.now()) : null,
+    updatedAt: Date.now()
+  };
+
+  settleDiaryEconomy(d, activeUser);
+  const betsChanged = rtVal ? resolveBetsForDiary(d.id, activeUser, +rtVal) : false;
+  checkAndAwardAchievements(activeUser);
+  const friendAch = (d.type === 'game' && st === 'done' && d.users[activeUser].coop) ? checkAndAwardAchievements(friendKey(), true) : 0;
+
+  if (st === 'dropped' && prev.status !== 'dropped') { playSound('fart'); logEvent('🚽', `слил в унитаз «${d.title}»`); }
+  else logEvent(plat && !prev.platinum ? '🏆' : '✍️', `обновил «${d.title}»${rtVal ? ` — ${rtVal}/10`:''}`);
+
+  const patch = { diary: state.diary, feed: state.feed, ['players/' + activeUser]: me() };
+  if (betsChanged || friendAch > 0) {
+    if (betsChanged) patch.bets = state.bets;
+    patch['players/' + friendKey()] = friendPlayer();
+  }
+  savePaths(patch);
+  renderAll();
+}
+
+function deleteMyDiaryEntry(idx) {
+  const d = state.diary[idx]; if (!d || !d.users[activeUser]) return;
+  if (!confirm('Удалить твою запись из дневника? (Запись друга, если она есть, останется нетронутой)')) return;
+  delete d.users[activeUser];
+  const slot = d.type === 'game' ? 'game' : (d.type === 'movie' ? 'movie' : 'series_anime');
+  if (me().contracts?.[slot]?.diaryId === d.id) me().contracts[slot] = null;
+  if (!d.users.dimas && !d.users.leha) { state.diary.splice(idx, 1); expandedDiaryId = null; }
+  saveMyPlayer({ diary: state.diary });
+  renderAll();
+}
+
+function dumpDiaryToFriend(idx) {
+  const d = state.diary[idx]; if (!d) return;
+  const fk = friendKey();
+  const note = prompt(`Комментарий для ${USERS[fk].name}:`, d.users[activeUser]?.review?.slice(0,80) || 'Зацени!') || '';
+  state.backlog.unshift({ ...d, owner: fk, recommendedBy: activeUser, recommendNote: note, addedAt: Date.now() });
+  logEvent('📨', `вбросил «${d.title}» из дневника`);
+  savePaths({ backlog: state.backlog, feed: state.feed }); toast('💩 Вброс отправлен!');
+}
+

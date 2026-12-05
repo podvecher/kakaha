@@ -1,14 +1,28 @@
-/* ===================== PROFILE & ACHIEVEMENTS (STAGE 3) ===================== */
+/* ===================== PROFILE & ACHIEVEMENTS (STAGE 3 v3.2) ===================== */
 
 let viewingFriendProfile = false;
 let achModalUser = 'dimas';
 let achFilter = 'all';
+let peDraft = { favGames: [null, null, null, null], favMedia: [null, null, null, null] };
+let peAcTimers = {};
 
 function setProfileViewer(isFriend) {
   viewingFriendProfile = isFriend;
   document.getElementById('btnProfMy').classList.toggle('active', !isFriend);
   document.getElementById('btnProfFriend').classList.toggle('active', isFriend);
   renderProfile();
+}
+
+function resolveShowcaseItem(entry) {
+  if (!entry) return null;
+  if (typeof entry === 'string') {
+    return state.diary.find(d => d.id === entry) || null;
+  }
+  if (typeof entry === 'object' && entry.title) {
+    const inDiary = state.diary.find(d => d.id === entry.id || (normTitle(d.title) === normTitle(entry.title) && d.type === entry.type));
+    return inDiary ? { ...entry, ...inDiary, poster: inDiary.poster || entry.poster || '' } : entry;
+  }
+  return null;
 }
 
 function buildAchievementContext(uKey) {
@@ -63,7 +77,14 @@ function checkAndAwardAchievements(uKey, silent = false) {
       p.achievements[ach.id] = { ts: Date.now() };
       newlyUnlocked++;
       addCoins(uKey, ach.reward, ach.reward);
-      logEvent('🏆', `выбил достижение «${ach.name}» (+${ach.reward} 🪙)`);
+      state.feed.unshift({
+        id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        user: uKey,
+        icon: '🏆',
+        text: `выбил достижение «${ach.name}» (+${ach.reward} 🪙)`,
+        ts: Date.now()
+      });
+      if (state.feed.length > 60) state.feed.length = 60;
       if (!silent && uKey === activeUser) {
         playSound('win');
         toast(`🏆 Достижение: ${ach.name} (+${ach.reward} 🪙)!`);
@@ -88,7 +109,6 @@ function renderProfile() {
   const unlockedCount = Object.keys(p.achievements || {}).length;
   const avatarUrl = state.steamAvatars?.[uKey] || '';
 
-  // Top action buttons
   const topAct = document.getElementById('profileTopActions');
   if (isMe) {
     topAct.innerHTML = `<button class="small primary" onclick="openProfileEditModal()">⚙️ Настроить витрины</button>`;
@@ -99,16 +119,14 @@ function renderProfile() {
       <button class="small primary" onclick="openMandatoryDropModal()">📌 Приказ (150🪙)</button>`;
   }
 
-  // Build 4 favorite games
   const profCfg = p.profile || { favGames: [], mediaMode: 'recent', favMedia: [] };
-  const favGames = (profCfg.favGames || []).slice(0, 4).map(id => state.diary.find(d => d.id === id)).filter(Boolean);
+  const favGames = (profCfg.favGames || []).slice(0, 4).map(resolveShowcaseItem).filter(Boolean);
 
-  // Build 4 right-showcase media items
   let rightItems = [];
   let rightTitle = '🎬 Недавно просмотренное';
   if (profCfg.mediaMode === 'fav') {
     rightTitle = '⭐ Любимое (Кино / Сериалы / Аниме)';
-    rightItems = (profCfg.favMedia || []).slice(0, 4).map(id => state.diary.find(d => d.id === id)).filter(Boolean);
+    rightItems = (profCfg.favMedia || []).slice(0, 4).map(resolveShowcaseItem).filter(Boolean);
   } else {
     rightItems = [...ctx.watchables]
       .sort((a, b) => (b.u.completedAt || b.u.updatedAt || 0) - (a.u.completedAt || a.u.updatedAt || 0))
@@ -124,8 +142,8 @@ function renderProfile() {
         html += `<div class="showcase-slot empty" ${isMe ? 'onclick="openProfileEditModal()"' : ''}>${isMe ? '+ Выбрать слот' : 'Пусто'}</div>`;
       } else {
         const uRec = it.users?.[uKey];
-        const rTxt = uRec?.rating ? `★ ${uRec.rating}` : '';
-        const hTxt = isGame ? fmtHoursNum(getEffectiveHours(it, uKey, uRec)) : (it.year || '');
+        const rTxt = uRec?.rating ? `★ ${uRec.rating}` : (it.extRating ? `★ ${it.extRating}` : '');
+        const hTxt = isGame ? (fmtHoursNum(getEffectiveHours(it, uKey, uRec)) || it.year || '') : (it.year || '');
         html += `
           <div class="showcase-slot" title="${esc(it.title)}">
             ${it.poster
@@ -245,7 +263,6 @@ function renderAchievementsModal() {
   if (achFilter === 'unlocked') list = list.filter(x => x.unlocked);
   else if (achFilter === 'locked') list = list.filter(x => !x.unlocked);
 
-  // Unlocked first, then highest progress
   list.sort((a, b) => (b.unlocked - a.unlocked) || (b.pct - a.pct));
 
   const grid = document.getElementById('achModalGrid');
@@ -272,31 +289,148 @@ function renderAchievementsModal() {
   `).join('');
 }
 
-/* ===================== PROFILE SHOWCASE EDITOR ===================== */
+/* ===================== PROFILE SHOWCASE EDITOR (ANY TITLE SEARCH + DIARY) ===================== */
+function toCompactShowcaseObj(it) {
+  if (!it) return null;
+  return {
+    id: it.id || ('fav_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+    type: it.type || 'movie',
+    title: it.title,
+    year: it.year || '',
+    poster: it.poster || '',
+    extRating: it.extRating || ''
+  };
+}
+
 function openProfileEditModal() {
   const p = me();
   if (!p.profile) p.profile = { favGames: [], mediaMode: 'recent', favMedia: [] };
 
-  const myGames = state.diary.filter(d => d.type === 'game' && d.users?.[activeUser]);
-  const myMedia = state.diary.filter(d => d.type !== 'game' && d.users?.[activeUser]);
-
-  const makeSelect = (id, list, selectedId) => `
-    <select id="${id}" style="width:100%;font-size:13px;">
-      <option value="">— Пустой слот —</option>
-      ${list.map(d => `<option value="${esc(d.id)}" ${d.id === selectedId ? 'selected' : ''}>${typeIcon(d.type)} ${esc(d.title)}</option>`).join('')}
-    </select>`;
-
-  document.getElementById('peGamesSlots').innerHTML = [0,1,2,3].map(i =>
-    makeSelect('peGame_' + i, myGames, (p.profile.favGames || [])[i] || '')
-  ).join('');
+  peDraft = { favGames: [null, null, null, null], favMedia: [null, null, null, null] };
+  for (let i = 0; i < 4; i++) {
+    const g = resolveShowcaseItem((p.profile.favGames || [])[i]);
+    if (g) peDraft.favGames[i] = toCompactShowcaseObj(g);
+    const m = resolveShowcaseItem((p.profile.favMedia || [])[i]);
+    if (m) peDraft.favMedia[i] = toCompactShowcaseObj(m);
+  }
 
   document.getElementById('peMediaMode').value = p.profile.mediaMode || 'recent';
-  document.getElementById('peMediaSlots').innerHTML = [0,1,2,3].map(i =>
-    makeSelect('peMedia_' + i, myMedia, (p.profile.favMedia || [])[i] || '')
-  ).join('');
-
+  renderProfileEditSlots();
   toggleProfileMediaModeUI();
   openModal('profileEditModal');
+}
+
+function renderProfileEditSlots() {
+  const renderList = (kind, containerId) => {
+    const isGame = kind === 'favGames';
+    const arr = peDraft[kind];
+    document.getElementById(containerId).innerHTML = [0, 1, 2, 3].map(i => {
+      const it = arr[i];
+      if (it) {
+        return `
+          <div class="pe-slot-row filled">
+            ${it.poster ? `<img src="${esc(it.poster)}" class="pe-slot-thumb" alt="">` : `<div class="pe-slot-thumb">${typeIcon(it.type)}</div>`}
+            <div class="pe-slot-info">
+              <div class="pe-slot-title">${esc(it.title)}</div>
+              <div class="pe-slot-sub">${typeIcon(it.type)} ${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+            </div>
+            <button type="button" class="small danger" onclick="clearProfileSlot('${kind}',${i})" title="Очистить слот">✕</button>
+          </div>`;
+      }
+      const key = `${kind}_${i}`;
+      return `
+        <div class="pe-slot-row">
+          ${!isGame ? `
+            <select id="peType_${key}" style="width:66px;padding:6px 4px;font-size:12px;">
+              <option value="movie">🎬</option>
+              <option value="series">📺</option>
+              <option value="anime">⛩️</option>
+            </select>` : ''}
+          <div class="ac-wrap" style="min-width:120px;">
+            <input id="peInp_${key}" placeholder="${isGame ? 'Поиск любой игры...' : 'Поиск фильма, сериала или аниме...'}" autocomplete="off"
+              oninput="onProfileSlotSearch('${kind}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();addManualProfileSlot('${kind}',${i});}">
+            <div id="peAc_${key}" class="ac-list"></div>
+          </div>
+          <button type="button" class="small" onclick="addManualProfileSlot('${kind}',${i})" title="Добавить вручную">+</button>
+        </div>`;
+    }).join('');
+  };
+
+  renderList('favGames', 'peGamesSlots');
+  renderList('favMedia', 'peMediaSlots');
+}
+
+function clearProfileSlot(kind, idx) {
+  peDraft[kind][idx] = null;
+  renderProfileEditSlots();
+}
+
+function isDuplicateInShowcase(kind, idx, candidate) {
+  const nTitle = normTitle(candidate.title);
+  return peDraft[kind].some((x, i) => i !== idx && x && (x.id === candidate.id || (nTitle && normTitle(x.title) === nTitle)));
+}
+
+function pickProfileSlotItem(kind, idx, item) {
+  if (isDuplicateInShowcase(kind, idx, item)) {
+    toast('Этот тайтл уже выбран в другом слоте витрины!');
+    return;
+  }
+  peDraft[kind][idx] = toCompactShowcaseObj(item);
+  renderProfileEditSlots();
+}
+
+function addManualProfileSlot(kind, idx) {
+  const key = `${kind}_${idx}`;
+  const inp = document.getElementById('peInp_' + key);
+  if (!inp) return;
+  const title = inp.value.trim();
+  if (!title) return;
+  const type = kind === 'favGames' ? 'game' : (document.getElementById('peType_' + key)?.value || 'movie');
+  pickProfileSlotItem(kind, idx, { id: 'fav_' + Date.now(), type, title, year: '', poster: '', extRating: '' });
+}
+
+function onProfileSlotSearch(kind, idx) {
+  const key = `${kind}_${idx}`;
+  const inp = document.getElementById('peInp_' + key);
+  const box = document.getElementById('peAc_' + key);
+  if (!inp || !box) return;
+
+  clearTimeout(peAcTimers[key]);
+  const val = inp.value.trim();
+  if (val.length < 2) { box.classList.remove('open'); return; }
+
+  peAcTimers[key] = setTimeout(async () => {
+    const type = kind === 'favGames' ? 'game' : (document.getElementById('peType_' + key)?.value || 'movie');
+    const nq = normTitle(val);
+
+    // Search Diary first + API search
+    const diaryMatches = state.diary
+      .filter(d => (kind === 'favGames' ? d.type === 'game' : d.type !== 'game') && normTitle(d.title).includes(nq))
+      .slice(0, 3)
+      .map(d => ({ ...d, _fromDiary: true }));
+
+    const apiMatches = await searchMedia(val, type);
+    const seen = new Set(diaryMatches.map(x => normTitle(x.title)));
+    const combined = [...diaryMatches, ...apiMatches.filter(x => !seen.has(normTitle(x.title)))].slice(0, 8);
+
+    if (!combined.length) { box.classList.remove('open'); return; }
+    window['_peRes_' + key] = combined;
+    box.innerHTML = combined.map((it, rIdx) => `
+      <div class="ac-item" onclick="selectProfileAcResult('${kind}',${idx},${rIdx})">
+        ${it.poster ? `<img src="${esc(it.poster)}">` : `<div class="poster-sm">${typeIcon(it.type)}</div>`}
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:13px;">${esc(it.title)}</div>
+          <div class="muted" style="font-size:11px;">${it._fromDiary ? '<span style="color:var(--dimas);">📖 Из дневника</span> • ' : ''}${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+        </div>
+      </div>`).join('');
+    box.classList.add('open');
+  }, 260);
+}
+
+function selectProfileAcResult(kind, idx, rIdx) {
+  const key = `${kind}_${idx}`;
+  const list = window['_peRes_' + key] || [];
+  if (list[rIdx]) pickProfileSlotItem(kind, idx, list[rIdx]);
 }
 
 function toggleProfileMediaModeUI() {
@@ -306,12 +440,12 @@ function toggleProfileMediaModeUI() {
 
 function saveProfileEdit() {
   const p = me();
-  const favGames = [0,1,2,3].map(i => document.getElementById('peGame_' + i).value).filter(Boolean);
+  const favGames = peDraft.favGames.filter(Boolean);
   const mediaMode = document.getElementById('peMediaMode').value;
-  const favMedia = [0,1,2,3].map(i => document.getElementById('peMedia_' + i).value).filter(Boolean);
+  const favMedia = peDraft.favMedia.filter(Boolean);
 
   p.profile = { favGames, mediaMode, favMedia };
-  saveMyPlayer();
+  savePaths({ ['players/' + activeUser + '/profile']: p.profile });
   closeModal('profileEditModal');
   renderProfile();
   toast('✅ Витрины профиля сохранены!');
