@@ -134,6 +134,14 @@ function upsertDiaryUser(media, userKey, entryData) {
   return existing;
 }
 
+let diaryViewMode = localStorage.getItem('kakaha_diary_view') || 'list';
+
+function setDiaryView(mode) {
+  diaryViewMode = mode === 'grid' ? 'grid' : 'list';
+  localStorage.setItem('kakaha_diary_view', diaryViewMode);
+  renderDiary();
+}
+
 function setDiaryFilter(f, btn) {
   diaryFilter = f;
   document.querySelectorAll('#tab-diary .pill-filter').forEach(b => b.classList.remove('active'));
@@ -141,6 +149,15 @@ function setDiaryFilter(f, btn) {
 }
 function statusEmoji(st) { return st === 'done' ? '✅' : (st === 'dropped' ? '🚽' : '⏳'); }
 function toggleDiaryExpand(id) { expandedDiaryId = expandedDiaryId === id ? null : id; renderDiary(); }
+
+function ratingColorClass(r) {
+  const n = Number(r);
+  if (!n) return '';
+  if (n >= 9) return 'r-gold';
+  if (n >= 7) return 'r-good';
+  if (n >= 5) return 'r-mid';
+  return 'r-bad';
+}
 
 function estimateDiaryReward(d, uKey, data) {
   if (!data || data.status !== 'playing' || data.rewarded) return 0;
@@ -158,13 +175,39 @@ function getEffectiveHours(d, uKey, data) {
   if (data && data.hours !== '' && data.hours !== undefined && Number(data.hours) > 0) return Number(data.hours);
   if (d.type === 'game') { const st = findSteamGame(uKey, d); if (st && st.mins) return +(st.mins / 60).toFixed(1); }
   if (d.type === 'movie' && d.runtime) return +(d.runtime / 60).toFixed(1);
+  if (d.type === 'series' || d.type === 'anime') {
+    const eps = Number(data?.episodes || d.episodes) || 0;
+    if (eps > 0) return +((eps * (d.type === 'anime' ? 24 : 45)) / 60).toFixed(1);
+  }
   return 0;
+}
+
+function buildDiaryMetaLine(d, ud, ul) {
+  const parts = [];
+  if (d.year) parts.push(d.year);
+  if (Array.isArray(d.genres) && d.genres.length) parts.push(d.genres.slice(0, 2).join(', '));
+  const eps = Number(ud?.episodes || ul?.episodes || d.episodes) || 0;
+  if ((d.type === 'series' || d.type === 'anime') && eps) parts.push(eps + ' сер.');
+  else if (d.type === 'movie' && d.runtime) parts.push(d.runtime + ' мин');
+  return parts.join(' · ');
 }
 
 function renderDiary() {
   const q = (document.getElementById('diarySearch').value || '').toLowerCase();
   const typeF = document.getElementById('diaryTypeFilter').value;
   const sort = document.getElementById('diarySort').value;
+
+  const btnL = document.getElementById('btnDiaryList');
+  const btnG = document.getElementById('btnDiaryGrid');
+  if (btnL && btnG) {
+    btnL.classList.toggle('active', diaryViewMode === 'list');
+    btnG.classList.toggle('active', diaryViewMode === 'grid');
+  }
+  const cont = document.getElementById('diaryContainer');
+  const thead = document.getElementById('diaryThead');
+  if (cont) cont.classList.toggle('grid-mode', diaryViewMode === 'grid');
+  if (thead) thead.style.display = diaryViewMode === 'grid' ? 'none' : '';
+
   let items = state.diary.map((d, idx) => ({ ...d, _idx: idx }));
 
   if (typeF !== 'all') items = items.filter(d => d.type === typeF);
@@ -189,95 +232,195 @@ function renderDiary() {
   });
 
   const box = document.getElementById('diaryList');
-  if (!items.length) { box.innerHTML = '<p class="muted" style="text-align:center;padding:28px;">Записей пока нет.</p>'; return; }
+  box.className = diaryViewMode === 'grid' ? 'diary-grid' : '';
+  if (!items.length) {
+    box.className = '';
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:28px;">Записей пока нет.</p>';
+    return;
+  }
 
-  box.innerHTML = items.map(d => {
-    const ud = d.users.dimas, ul = d.users.leha;
-    const isOpen = expandedDiaryId === d.id;
-    const lastTs = Math.max(ud?.updatedAt || 0, ul?.updatedAt || 0);
-    const notePreview = d.users[activeUser]?.review || ud?.review || ul?.review || '';
-    const diffBadge = (ud?.rating && ul?.rating && Math.abs(ud.rating - ul.rating) >= 3)
-      ? `<span class="tag" style="color:#ff8a80;border-color:var(--danger);font-size:10px;">🔥Δ${Math.abs(ud.rating-ul.rating)}</span>` : '';
+  const buildRevBox = (d, uKey, data) => {
+    const isMe = uKey === activeUser;
+    const hrs = getEffectiveHours(d, uKey, data);
+    const evTag = data?.fromEvent ? `<span class="event-tag">🎡 Ивент</span>` : '';
+    const platTag = data?.platinum ? `<span class="plat-tag">🏆 Платина</span>` : '';
+    const hrsTag = hrs ? `<span class="steam-hrs-tag">⏱️ ${fmtHoursNum(hrs)}</span>` : '';
+    const estCoins = estimateDiaryReward(d, uKey, data);
+    const estTag = estCoins ? `<span class="tag" style="color:var(--gold);border-color:rgba(251,191,36,.45);" title="Примерная награда при завершении">≈ +${estCoins} 🪙</span>` : '';
 
-    const pill = (uKey, data) => {
-      if (!data) return `<span class="u-pill empty">${USERS[uKey].short}: —</span>`;
-      const hrs = getEffectiveHours(d, uKey, data);
-      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].short}: ${statusEmoji(data.status)} ${data.rating ? '★'+data.rating : ''}${data.platinum?' 🏆':''}${hrs?' · '+fmtHoursNum(hrs):''}</span>`;
-    };
-
-    const renderRevBox = (uKey, data) => {
-      const isMe = uKey === activeUser;
-      const hrs = getEffectiveHours(d, uKey, data);
-      const evTag = data?.fromEvent ? `<span class="event-tag">🎡 Ивент</span>` : '';
-      const platTag = data?.platinum ? `<span class="plat-tag">🏆 Платина</span>` : '';
-      const hrsTag = hrs ? `<span class="steam-hrs-tag">⏱️ ${fmtHoursNum(hrs)}</span>` : '';
-      const estCoins = estimateDiaryReward(d, uKey, data);
-      const estTag = estCoins ? `<span class="tag" style="color:var(--gold);border-color:rgba(251,191,36,.45);" title="Примерная награда при завершении">≈ +${estCoins} 🪙</span>` : '';
-
-      if (!isMe) {
-        return `
-          <div class="rev-box ${uKey}">
-            <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span>${USERS[uKey].emoji} ${USERS[uKey].name}</span>
-              <div class="row" style="gap:5px;">${evTag}${platTag}${hrsTag}</div>
-            </div>
-            ${data ? `<div class="muted" style="margin-bottom:6px;font-size:12.5px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b>${data.rating || '—'}/10</b></div><div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Без заметки.')}</div>` : `<div class="muted">Ещё не трогал.</div>`}
-          </div>`;
-      }
-      const st = data?.status || 'done', rt = data?.rating || '', rv = data?.review || '';
-      const hVal = data?.hours !== undefined && data?.hours !== '' ? data.hours : (hrs || '');
-      const eVal = data?.episodes !== undefined && data?.episodes !== '' ? data.episodes : (d.episodes || '');
+    if (!isMe) {
+      const rCls = ratingColorClass(data?.rating);
       return `
         <div class="rev-box ${uKey}">
           <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span>${USERS[uKey].emoji} ${USERS[uKey].name} (твоя запись)</span>
-            <div class="row" style="gap:5px;">${estTag}${evTag}${data?.conditionCard ? `<span class="tag">${esc(data.conditionCard.name)}</span>` : ''}</div>
+            <span>${USERS[uKey].emoji} ${USERS[uKey].name}</span>
+            <div class="row" style="gap:5px;">${evTag}${platTag}${hrsTag}</div>
           </div>
-          <div class="row" style="margin-bottom:6px;">
-            <select id="st_${d._idx}" style="padding:5px 8px;font-size:12px;">
-              <option value="done" ${st==='done'?'selected':''}>✅ Пройдено</option>
-              <option value="playing" ${st==='playing'?'selected':''}>⏳ В процессе</option>
-              <option value="dropped" ${st==='dropped'?'selected':''}>🚽 Слито</option>
-            </select>
-            <select id="rt_${d._idx}" style="padding:5px 8px;font-size:12px;">
-              <option value="">Без оценки</option>
-              ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${Number(rt)===n?'selected':''}>★ ${n}/10</option>`).join('')}
-            </select>
-            <input type="number" id="hr_${d._idx}" step="0.5" min="0" value="${esc(hVal)}" placeholder="Часы" style="width:74px;padding:5px 7px;font-size:12px;">
-            ${(d.type==='series'||d.type==='anime') ? `<input type="number" id="ep_${d._idx}" min="1" step="1" value="${esc(eVal)}" placeholder="Серий" style="width:74px;padding:5px 7px;font-size:12px;">` : ''}
-            <button class="small primary" onclick="saveDiaryUserEdit(${d._idx})">💾</button>
-          </div>
-          ${d.type==='game' ? `<div class="row" style="margin-bottom:6px;flex-wrap:wrap;">
-            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="pl_${d._idx}" ${data?.platinum?'checked':''}> 🏆 Платина</label>
-            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="cp_${d._idx}" ${data?.coop?'checked':''}> 🤝 Кооп</label>
-            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="rl_${d._idx}" ${data?.roguelike?'checked':''}> 🎲 Рогалик</label>
-            <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="in_${d._idx}" ${data?.interactive?'checked':''}> 🎭 Интерактив</label>
-          </div>` : ''}
-          <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли...">${esc(rv)}</textarea>
+          ${data ? `<div class="muted" style="margin-bottom:6px;font-size:12.5px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b class="r-badge ${rCls}">${data.rating ? '★ ' + data.rating + '/10' : '—'}</b></div><div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Без заметки.')}</div>` : `<div class="muted">Ещё не трогал.</div>`}
         </div>`;
-    };
-
+    }
+    const st = data?.status || 'done', rt = data?.rating || '', rv = data?.review || '';
+    const hVal = data?.hours !== undefined && data?.hours !== '' ? data.hours : (hrs || '');
+    const eVal = data?.episodes !== undefined && data?.episodes !== '' ? data.episodes : (d.episodes || '');
     return `
-      <div class="diary-row-wrap ${isOpen ? 'open' : ''}">
-        <div class="diary-row" onclick="toggleDiaryExpand('${esc(d.id)}')">
-          <div class="d-title-cell"><span>${typeIcon(d.type)}</span><span class="d-title-text">${esc(d.title)}</span>${diffBadge}</div>
-          <div class="dual-pills">${pill('dimas', ud)}${pill('leha', ul)}</div>
-          <div class="d-date-cell">${fmtDate(lastTs)}</div>
-          <div class="d-note-cell">${notePreview ? esc(notePreview) : '<span style="opacity:.4">Нет заметки</span>'}</div>
+      <div class="rev-box ${uKey}">
+        <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span>${USERS[uKey].emoji} ${USERS[uKey].name} (твоя запись)</span>
+          <div class="row" style="gap:5px;">${estTag}${evTag}${data?.conditionCard ? `<span class="tag">${esc(data.conditionCard.name)}</span>` : ''}</div>
         </div>
-        ${isOpen ? `
-          <div class="diary-body">
-            <div class="row" style="justify-content:space-between;">
+        <div class="row" style="margin-bottom:6px;">
+          <select id="st_${d._idx}" style="padding:5px 8px;font-size:12px;">
+            <option value="done" ${st==='done'?'selected':''}>✅ Пройдено</option>
+            <option value="playing" ${st==='playing'?'selected':''}>⏳ В процессе</option>
+            <option value="dropped" ${st==='dropped'?'selected':''}>🚽 Слито</option>
+          </select>
+          <select id="rt_${d._idx}" style="padding:5px 8px;font-size:12px;">
+            <option value="">Без оценки</option>
+            ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${Number(rt)===n?'selected':''}>★ ${n}/10</option>`).join('')}
+          </select>
+          <input type="number" id="hr_${d._idx}" step="0.5" min="0" value="${esc(hVal)}" placeholder="Часы" style="width:74px;padding:5px 7px;font-size:12px;">
+          ${(d.type==='series'||d.type==='anime') ? `<input type="number" id="ep_${d._idx}" min="1" step="1" value="${esc(eVal)}" placeholder="Серий" style="width:74px;padding:5px 7px;font-size:12px;">` : ''}
+          <button class="small primary" onclick="saveDiaryUserEdit(${d._idx})">💾</button>
+        </div>
+        ${d.type==='game' ? `<div class="row" style="margin-bottom:6px;flex-wrap:wrap;">
+          <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="pl_${d._idx}" ${data?.platinum?'checked':''}> 🏆 Платина</label>
+          <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="cp_${d._idx}" ${data?.coop?'checked':''}> 🤝 Кооп</label>
+          <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="rl_${d._idx}" ${data?.roguelike?'checked':''}> 🎲 Рогалик</label>
+          <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="in_${d._idx}" ${data?.interactive?'checked':''}> 🎭 Интерактив</label>
+        </div>` : ''}
+        <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли...">${esc(rv)}</textarea>
+      </div>`;
+  };
+
+  const buildExpandedBody = (d, ud, ul) => {
+    const metaLine = buildDiaryMetaLine(d, ud, ul);
+    return `
+      <div class="diary-body">
+        <div class="diary-exp-hero">
+          ${d.poster ? `<div class="diary-exp-bg" style="background-image:url('${esc(d.poster)}');"></div>` : ''}
+          ${d.poster
+            ? `<img src="${esc(d.poster)}" class="diary-exp-poster" alt="">`
+            : `<div class="diary-exp-poster">${typeIcon(d.type)}</div>`}
+          <div class="diary-exp-info">
+            <div class="row" style="justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div class="diary-exp-title">${typeIcon(d.type)} ${esc(d.title)}</div>
+                ${metaLine ? `<div class="muted" style="font-size:12px;margin-top:2px;">${esc(metaLine)}</div>` : ''}
+              </div>
+              <button class="small" onclick="toggleDiaryExpand('${esc(d.id)}')" title="Свернуть">✕</button>
+            </div>
+            ${d.desc ? `<div class="diary-exp-desc">${esc(d.desc)}</div>` : ''}
+            <div class="row" style="justify-content:space-between;margin-top:auto;padding-top:4px;">
               <div class="row">
-                ${d.year ? `<span class="tag">${d.year}</span>` : ''}
                 ${d.extRating ? `<span class="tag">База: ★ ${d.extRating}</span>` : ''}
+                ${d.publisher ? `<span class="tag">🏢 ${esc(d.publisher)}</span>` : ''}
                 ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
                 <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
               </div>
               ${d.users[activeUser] ? `<button class="small danger" onclick="deleteMyDiaryEntry(${d._idx})">🗑️ Удалить мою запись</button>` : ''}
             </div>
-            <div class="dual-reviews">${renderRevBox('dimas', ud)}${renderRevBox('leha', ul)}</div>
-          </div>` : ''}
+          </div>
+        </div>
+        <div class="dual-reviews">${buildRevBox(d, 'dimas', ud)}${buildRevBox(d, 'leha', ul)}</div>
+      </div>`;
+  };
+
+  if (diaryViewMode === 'grid') {
+    box.innerHTML = items.map(d => {
+      const ud = d.users.dimas, ul = d.users.leha;
+      const isOpen = expandedDiaryId === d.id;
+      const isPlaying = ud?.status === 'playing' || ul?.status === 'playing';
+      const diff = (ud?.rating && ul?.rating) ? Math.abs(ud.rating - ul.rating) : 0;
+      const isDispute = diff >= 3;
+      const hasEvent = Boolean(ud?.fromEvent || ul?.fromEvent);
+      const hasPlat = Boolean(ud?.platinum || ul?.platinum);
+
+      const tileR = (uKey, data) => {
+        if (!data) return '';
+        const rCls = ratingColorClass(data.rating);
+        const rTxt = data.rating ? `<span class="r-badge ${rCls}">★${data.rating}</span>` : statusEmoji(data.status);
+        return `<span class="diary-tile-r ${uKey}">${USERS[uKey].short}: ${rTxt}</span>`;
+      };
+
+      const leftBadges = [
+        hasEvent ? '🎡' : '',
+        hasPlat ? '🏆' : '',
+        isPlaying ? '⏳' : ''
+      ].filter(Boolean).join(' ');
+
+      const tileHtml = `
+        <div class="diary-tile ${isOpen ? 'active' : ''} ${isDispute ? 'is-dispute' : (isPlaying ? 'is-playing' : '')}" onclick="toggleDiaryExpand('${esc(d.id)}')">
+          ${d.poster
+            ? `<img src="${esc(d.poster)}" class="diary-tile-img" alt="${esc(d.title)}" loading="lazy">`
+            : `<div class="diary-tile-fallback">${typeIcon(d.type)}</div>`}
+          <div class="diary-tile-badges">
+            ${leftBadges ? `<span class="diary-tile-badge-pill">${leftBadges}</span>` : `<span></span>`}
+            ${isDispute ? `<span class="diary-tile-badge-pill" style="color:#ff8a80;border-color:var(--danger);">🔥Δ${diff}</span>` : `<span class="diary-tile-badge-pill">${typeIcon(d.type)}</span>`}
+          </div>
+          <div class="diary-tile-overlay">
+            <div class="diary-tile-title">${esc(d.title)}</div>
+            <div class="diary-tile-ratings">
+              ${tileR('dimas', ud)}${tileR('leha', ul)}
+            </div>
+          </div>
+        </div>`;
+
+      return isOpen ? `${tileHtml}<div class="diary-grid-expand">${buildExpandedBody(d, ud, ul)}</div>` : tileHtml;
+    }).join('');
+    return;
+  }
+
+  // LIST MODE
+  box.innerHTML = items.map(d => {
+    const ud = d.users.dimas, ul = d.users.leha;
+    const isOpen = expandedDiaryId === d.id;
+    const lastTs = Math.max(ud?.updatedAt || 0, ul?.updatedAt || 0);
+    const notePreview = d.users[activeUser]?.review || ud?.review || ul?.review || '';
+    const isPlaying = ud?.status === 'playing' || ul?.status === 'playing';
+    const diff = (ud?.rating && ul?.rating) ? Math.abs(ud.rating - ul.rating) : 0;
+    const isDispute = diff >= 3;
+    const hasEvent = Boolean(ud?.fromEvent || ul?.fromEvent);
+    const hasPlat = Boolean(ud?.platinum || ul?.platinum);
+    const metaLine = buildDiaryMetaLine(d, ud, ul);
+
+    const diffBadge = isDispute
+      ? `<span class="tag" style="color:#ff8a80;border-color:var(--danger);font-size:10px;">🔥Δ${diff}</span>` : '';
+
+    const pill = (uKey, data) => {
+      if (!data) return `<span class="u-pill empty">${USERS[uKey].short}: —</span>`;
+      const hrs = getEffectiveHours(d, uKey, data);
+      const rCls = ratingColorClass(data.rating);
+      const rHtml = data.rating ? `<span class="r-badge ${rCls}">★${data.rating}</span>` : '';
+      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].short}: ${statusEmoji(data.status)} ${rHtml}${data.platinum?' 🏆':''}${hrs?' · '+fmtHoursNum(hrs):''}</span>`;
+    };
+
+    const rowCls = [
+      isOpen ? 'open' : '',
+      isDispute ? 'is-dispute' : (isPlaying ? 'is-playing' : '')
+    ].filter(Boolean).join(' ');
+
+    return `
+      <div class="diary-row-wrap ${rowCls}">
+        <div class="diary-row" onclick="toggleDiaryExpand('${esc(d.id)}')">
+          <div class="d-title-cell">
+            ${d.poster
+              ? `<img src="${esc(d.poster)}" class="d-poster-thumb" alt="" loading="lazy">`
+              : `<div class="d-poster-thumb">${typeIcon(d.type)}</div>`}
+            <div class="d-title-stack">
+              <div class="d-title-top">
+                <span class="d-title-text" title="${esc(d.title)}">${esc(d.title)}</span>
+                ${hasEvent ? `<span class="d-inline-badge" title="С колеса">🎡</span>` : ''}
+                ${hasPlat ? `<span class="d-inline-badge" title="Платина">🏆</span>` : ''}
+                ${diffBadge}
+              </div>
+              <div class="d-title-meta">${typeIcon(d.type)} ${metaLine ? esc(metaLine) : (TYPE_META[d.type]?.label || '')}</div>
+            </div>
+          </div>
+          <div class="dual-pills">${pill('dimas', ud)}${pill('leha', ul)}</div>
+          <div class="d-date-cell">${fmtDate(lastTs)}</div>
+          <div class="d-note-cell">${notePreview ? esc(notePreview) : '<span style="opacity:.4">Нет заметки</span>'}</div>
+        </div>
+        ${isOpen ? buildExpandedBody(d, ud, ul) : ''}
       </div>`;
   }).join('');
 }

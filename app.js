@@ -402,15 +402,11 @@ function addCoins(userKey, deltaCoins, deltaXp = 0) {
 
 function calcBaseReward(type, hours, episodes) {
   if (type === 'movie') return { base: 25, dropBonus: 5 };
-  if (type === 'series') {
+  let h = Number(hours) || 0;
+  if (h <= 0 && (type === 'series' || type === 'anime')) {
     const eps = Math.max(1, Number(episodes) || 1);
-    return { base: eps * 10, dropBonus: eps >= 15 ? 10 : 5 };
+    h = (eps * (type === 'anime' ? 24 : 45)) / 60;
   }
-  if (type === 'anime') {
-    const eps = Math.max(1, Number(episodes) || 1);
-    return { base: eps * 5, dropBonus: 5 };
-  }
-  const h = Number(hours) || 0;
   if (h < 3) return { base: 25, dropBonus: 5 };
   if (h < 8) return { base: 55, dropBonus: 5 };
   if (h < 15) return { base: 90, dropBonus: 10 };

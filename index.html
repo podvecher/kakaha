@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=3.2">
+<link rel="stylesheet" href="style.css?v=3.3">
 </head>
 <body data-theme="kakaha">
 
@@ -517,11 +517,15 @@
             <option value="rating">По оценке</option>
             <option value="dispute">По срачу 🔥</option>
           </select>
+          <div class="view-toggle" title="Переключить вид дневника">
+            <button type="button" id="btnDiaryList" class="small active" onclick="setDiaryView('list')" title="Список">☰</button>
+            <button type="button" id="btnDiaryGrid" class="small" onclick="setDiaryView('grid')" title="Плитка постеров">⊞</button>
+          </div>
         </div>
       </div>
 
-      <div class="diary-table">
-        <div class="diary-thead">
+      <div id="diaryContainer" class="diary-table">
+        <div id="diaryThead" class="diary-thead">
           <div>Название</div>
           <div>Димас / Лёха</div>
           <div>Дата</div>
@@ -880,10 +884,10 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=3.2"></script>
-<script src="profile.js?v=3.2"></script>
-<script src="wheel.js?v=3.2"></script>
-<script src="diary.js?v=3.2"></script>
-<script src="app.js?v=3.2"></script>
+<script src="data.js?v=3.3"></script>
+<script src="profile.js?v=3.3"></script>
+<script src="wheel.js?v=3.3"></script>
+<script src="diary.js?v=3.3"></script>
+<script src="app.js?v=3.3"></script>
 </body>
 </html>
