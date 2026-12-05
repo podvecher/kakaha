@@ -1,5 +1,15 @@
 /* ===================== KAKAHA APP LOGIC (STAGE 3) ===================== */
 
+const firebaseConfig = {
+  apiKey: "AIzaSyDFk9QoCsbOC2KJRNgOpvR4P78xAib8zOY",
+  authDomain: "kakaha-9e3e7.firebaseapp.com",
+  databaseURL: "https://kakaha-9e3e7-default-rtdb.firebaseio.com",
+  projectId: "kakaha-9e3e7",
+  storageBucket: "kakaha-9e3e7.firebasestorage.app",
+  messagingSenderId: "269171649804",
+  appId: "1:269171649804:web:356bce5ceea9aa9b5cad29"
+};
+
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.database();
