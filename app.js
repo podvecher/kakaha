@@ -70,6 +70,7 @@ let state = {
   steamLastSync: 0,
   steam: { dimas: [], leha: [] },
   kpArchive: { dimas: [], leha: [] },
+  steamMeta: {},
   diary: [],
   backlog: [],
   globalTrash: [],
@@ -232,6 +233,7 @@ function ensureStateShape(raw) {
   if (!state.kpArchive || typeof state.kpArchive !== 'object') state.kpArchive = { dimas: [], leha: [] };
   state.kpArchive.dimas = toArr(state.kpArchive.dimas);
   state.kpArchive.leha = toArr(state.kpArchive.leha);
+  if (!state.steamMeta || typeof state.steamMeta !== 'object') state.steamMeta = {};
   state.diary = toArr(state.diary);
   state.diary.forEach(d => { if (!d.users || typeof d.users !== 'object') d.users = {}; });
   state.backlog = toArr(state.backlog);
@@ -668,10 +670,16 @@ function searchSteamGames(userKey, query, limit = 5) {
 }
 
 function steamGameToMedia(g) {
+  const m = state.steamMeta?.[String(g.id)];
+  const hasMeta = Boolean(m && !m.miss);
+  const mcVal = hasMeta && m.mc > 0 ? m.mc : (hasMeta && m.r > 0 ? Math.round(m.r * 19) : '');
   return {
-    id: 'steam_' + g.id, appid: g.id, type: 'game', title: g.title, year: '',
+    id: 'steam_' + g.id, appid: g.id, rawgId: hasMeta ? (m.rawgId || 0) : 0, type: 'game', title: g.title,
+    year: hasMeta && m.y ? String(m.y) : '',
     poster: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.id}/header.jpg`,
-    desc: `Из библиотеки Steam (${fmtHours(g.mins)}).`, genres: ['Steam'], extRating: '',
+    desc: `Из библиотеки Steam (${fmtHours(g.mins)}).`,
+    genres: hasMeta && Array.isArray(m.g) && m.g.length ? m.g : ['Steam'],
+    extRating: mcVal,
     url: `https://store.steampowered.com/app/${g.id}/`, steamMins: g.mins || 0,
     hours: g.mins ? +(g.mins / 60).toFixed(1) : ''
   };
@@ -777,8 +785,11 @@ async function syncSteamLibraries(silent = false) {
 }
 
 function syncSteamOnlyCheckbox(checked) {
-  document.getElementById('wheelSteamOnly').checked = checked;
-  document.getElementById('fSteamOnly').checked = checked;
+  const w = document.getElementById('wheelSteamOnly');
+  const f = document.getElementById('fSteamOnly');
+  if (w) w.checked = checked;
+  if (f) f.checked = checked;
+  if (typeof renderWheelArea === 'function' && dbReady) renderWheelArea();
 }
 
 function findKpArchiveItem(userKey, itemOrTitle) {

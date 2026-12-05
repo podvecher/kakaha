@@ -94,27 +94,34 @@ function getEffectiveFilterSpec(slot, card) {
   const fp = card?.fp || {};
   const antiRepeat = document.getElementById('fAntiRepeat').checked;
   const plat = document.getElementById('fPlatform').value;
+  const steamChecked = slot === 'game' && (document.getElementById('wheelSteamOnly')?.checked || document.getElementById('fSteamOnly')?.checked);
 
   if (!card || card.cat === 'clean') {
+    const yFrom = +document.getElementById('fYearFrom').value || 1985;
+    const yTo = +document.getElementById('fYearTo').value || 2026;
+    const minMeta = +document.getElementById('fMinMeta').value || 60;
+    const incGameGenre = document.getElementById('fIncludeGameGenre').value;
     return {
       mode: 'clean',
       slots: fp.slots || +document.getElementById('fSlots').value || 8,
-      yFrom: +document.getElementById('fYearFrom').value || 1985,
-      yTo: +document.getElementById('fYearTo').value || 2026,
+      yFrom,
+      yTo,
       minR: +document.getElementById('fMinRating').value || 5.5,
       maxR: 10,
       minV: +document.getElementById('fMinVotes').value || 500,
-      minMeta: +document.getElementById('fMinMeta').value || 60,
+      minMeta,
       maxMeta: 100,
       plat,
       antiRepeat,
       incMovieGenre: document.getElementById('fIncludeMovieGenre').value,
       incCountry: document.getElementById('fIncludeCountry').value,
-      incGameGenre: document.getElementById('fIncludeGameGenre').value,
+      incGameGenre,
       exclMovieGenres: [...excludedMovieGenres],
       exclCountries: [...excludedCountries],
       exclGameGenres: [...excludedGameGenres],
-      steamOnly: slot === 'game' && (document.getElementById('wheelSteamOnly').checked || document.getElementById('fSteamOnly').checked),
+      steamOnly: steamChecked,
+      hasCardFilter: false,
+      needsSteamMeta: steamChecked && Boolean(incGameGenre || minMeta > 60 || yFrom > 1990 || yTo < 2025),
       friendDropsOnly: false,
       noUS: false,
       minRuntime: 0,
@@ -123,7 +130,8 @@ function getEffectiveFilterSpec(slot, card) {
     };
   }
 
-  // Hard condition card: ignores personal sliders/genres/countries/steam, keeps antiRepeat, platform & base popularity
+  const hasCardFilter = card.cat === 'filter' && !fp.friendDropsOnly;
+  const steamOnly = steamChecked && !fp.friendDropsOnly;
   return {
     mode: 'card',
     slots: fp.slots || +document.getElementById('fSlots').value || 8,
@@ -142,7 +150,9 @@ function getEffectiveFilterSpec(slot, card) {
     exclMovieGenres: [],
     exclCountries: [],
     exclGameGenres: [],
-    steamOnly: false,
+    steamOnly,
+    hasCardFilter,
+    needsSteamMeta: steamOnly && hasCardFilter,
     friendDropsOnly: Boolean(fp.friendDropsOnly),
     noUS: Boolean(fp.noUS),
     minRuntime: fp.minRuntime || 0,
@@ -158,6 +168,14 @@ function buildConditionRuleTags(slot, card) {
 
   if (spec.friendDropsOnly) {
     tags.push('📨 Только вбросы друга');
+  } else if (slot === 'game' && spec.steamOnly) {
+    tags.push('🎮 Только мой Steam');
+    if (spec.needsSteamMeta) {
+      tags.push(`📅 ${spec.yFrom}–${spec.yTo}`);
+      tags.push(`MC ${spec.minMeta}${spec.maxMeta < 100 ? '–' + spec.maxMeta : '+'}`);
+      if (spec.withGenre) tags.push(`🎯 Жанр: ${spec.genreLabel || spec.withGenre}`);
+      else if (spec.mode === 'clean' && spec.incGameGenre) tags.push(`🎮 Жанр задан`);
+    }
   } else {
     tags.push(`📅 ${spec.yFrom}–${spec.yTo}`);
     if (slot === 'game') {
@@ -172,7 +190,6 @@ function buildConditionRuleTags(slot, card) {
       if (slot === 'movie' && spec.incMovieGenre) tags.push(`🎭 Только выбранный жанр`);
       if (slot === 'movie' && spec.incCountry) tags.push(`🌍 Страна: ${spec.incCountry}`);
       if (slot === 'game' && spec.incGameGenre) tags.push(`🎮 Жанр: ${spec.incGameGenre}`);
-      if (spec.steamOnly) tags.push(`🎮 Только мой Steam`);
       if (slot === 'movie' && spec.exclMovieGenres.length) tags.push(`🚫 Жанров: ${spec.exclMovieGenres.length}`);
       if (slot === 'movie' && spec.exclCountries.length) tags.push(`🚫 Стран: ${spec.exclCountries.join(',')}`);
     }
@@ -776,6 +793,75 @@ function hasRussianOverview(text) {
   return /[а-яёА-ЯЁ]/.test(String(text || '').trim());
 }
 
+async function lookupSteamGameMeta(game) {
+  const key = String(game.appid || '');
+  if (!key) return { meta: null, fetched: false };
+  if (state.steamMeta && state.steamMeta[key]) {
+    return { meta: state.steamMeta[key], fetched: false };
+  }
+  if (!state.apiKeys?.rawg) return { meta: null, fetched: false };
+
+  try {
+    const r = await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(state.apiKeys.rawg)}&search=${encodeURIComponent(game.title)}&page_size=4`);
+    if (!r.ok) return { meta: null, fetched: false };
+    const data = await r.json();
+    const list = data?.results || [];
+    const target = normTitle(game.title);
+
+    let hit = list.find(x => normTitle(x.name) === target);
+    if (!hit) {
+      hit = list.find(x => {
+        const nx = normTitle(x.name);
+        return nx && target && (nx.startsWith(target) || target.startsWith(nx));
+      });
+    }
+    if (!hit && list[0]) {
+      const words = target.split(' ').filter(w => w.length >= 3);
+      const n0 = normTitle(list[0].name);
+      if (words.length && words.some(w => n0.includes(w))) hit = list[0];
+    }
+
+    const meta = hit ? {
+      y: Number((hit.released || '').slice(0, 4)) || 0,
+      mc: Number(hit.metacritic) || 0,
+      r: hit.rating ? +Number(hit.rating).toFixed(2) : 0,
+      g: (hit.genres || []).map(x => x.slug),
+      rawgId: hit.id || 0
+    } : { miss: 1 };
+
+    if (!state.steamMeta) state.steamMeta = {};
+    state.steamMeta[key] = meta;
+    return { meta, fetched: true };
+  } catch (e) {
+    return { meta: null, fetched: false };
+  }
+}
+
+function matchesSteamGameMeta(meta, spec) {
+  if (!meta || meta.miss) return false;
+
+  const checkYear = spec.mode === 'card'
+    ? (spec.yFrom > 1995 || spec.yTo < 2026)
+    : (spec.yFrom > 1990 || spec.yTo < 2025);
+  if (checkYear) {
+    if (!meta.y || meta.y < spec.yFrom || meta.y > spec.yTo) return false;
+  }
+
+  const reqGenre = spec.withGenre || (spec.mode === 'clean' ? spec.incGameGenre : '');
+  const genres = Array.isArray(meta.g) ? meta.g : [];
+  if (reqGenre && !genres.includes(reqGenre)) return false;
+
+  const checkScore = spec.mode === 'card'
+    ? (spec.minMeta > 55 || spec.maxMeta < 100)
+    : (spec.minMeta > 60);
+  if (checkScore) {
+    const score = meta.mc > 0 ? meta.mc : (meta.r > 0 ? Math.round(meta.r * 19) : 0);
+    if (!score || score < spec.minMeta || score > spec.maxMeta) return false;
+  }
+
+  return true;
+}
+
 async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new Set()) {
   const p = me();
   const spec = getEffectiveFilterSpec(curSlot, ss.activeCard);
@@ -886,7 +972,33 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
     if (spec.steamOnly) {
       const lib = state.steam[activeUser] || [];
       if (!lib.length) return [];
-      shuffle(lib.map(steamGameToMedia).filter(allow)).forEach(pushUnique);
+      const allowedGames = shuffle(lib.map(steamGameToMedia).filter(allow));
+      if (!spec.needsSteamMeta || !state.apiKeys?.rawg) {
+        allowedGames.forEach(pushUnique);
+        return pool;
+      }
+
+      const maxScan = Math.min(allowedGames.length, 48);
+      const batchSize = 6;
+      const metaPatch = {};
+      for (let i = 0; i < maxScan && pool.length < targetCount; i += batchSize) {
+        const batch = allowedGames.slice(i, i + batchSize);
+        const results = await Promise.all(batch.map(async g => {
+          const res = await lookupSteamGameMeta(g);
+          return { g, ...res };
+        }));
+        results.forEach(({ g, meta, fetched }) => {
+          if (fetched && meta) metaPatch['steamMeta/' + g.appid] = meta;
+          if (pool.length < targetCount && matchesSteamGameMeta(meta, spec)) {
+            const rawObj = lib.find(x => x.id === g.appid);
+            pushUnique(rawObj ? steamGameToMedia(rawObj) : g);
+          }
+        });
+      }
+      if (Object.keys(metaPatch).length) {
+        savePaths(metaPatch);
+      }
+      return pool;
     } else if (state.apiKeys.rawg) {
       try {
         const rp = Math.floor(Math.random() * 20) + 1;
@@ -936,9 +1048,13 @@ async function loadPoolForActiveRound() {
     toast('Сначала загрузи Steam в настройках!'); return;
   }
 
-  toast('🎲 Собираем пул...');
+  toast(spec.needsSteamMeta ? '🔍 Проверяю твой Steam через RAWG под условие...' : '🎲 Собираем пул...');
   const pool = await fetchPoolCandidates(curSlot, ss, spec.slots);
 
+  if (spec.steamOnly && pool.length < 2) {
+    toast(`⚠️ В твоём Steam нашлось мало игр под это условие (${pool.length} шт.). Попробуй ещё раз, сними галочку Steam или рероллнь условие.`);
+    return;
+  }
   if (!pool.length) { toast('Ничего не нашлось — попробуй чуть ослабить фильтры!'); return; }
   ss.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
   applyChaosToWheel(ss);
