@@ -89,6 +89,7 @@ let selectedAcItem = { wheel: null, diaryModal: null, rec: null, md: null };
 let wheelAngle = 0;
 let isSpinning = false;
 let dbListening = false;
+let dbReady = false;
 let pendingDiaryRender = false;
 let lastSeenFeedId = '';
 let armedScreamer = null;
@@ -203,46 +204,55 @@ function ensureStateShape(raw) {
   if (!state.apiKeys.steamKey) state.apiKeys.steamKey = localStorage.getItem('kakaha_steam_key') || '';
   if (!state.apiKeys.steamProxy) state.apiKeys.steamProxy = localStorage.getItem('kakaha_steam_proxy') || '';
 
+  const toArr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []);
+
   if (!state.steamIds) state.steamIds = { dimas:'', leha:'' };
   if (!state.steamAvatars) state.steamAvatars = { dimas:'', leha:'' };
   if (!state.steam) state.steam = { dimas:[], leha:[] };
-  if (!Array.isArray(state.steam.dimas)) state.steam.dimas = [];
-  if (!Array.isArray(state.steam.leha)) state.steam.leha = [];
-  if (!Array.isArray(state.diary)) state.diary = [];
+  state.steam.dimas = toArr(state.steam.dimas);
+  state.steam.leha = toArr(state.steam.leha);
+  state.diary = toArr(state.diary);
   state.diary.forEach(d => { if (!d.users || typeof d.users !== 'object') d.users = {}; });
-  if (!Array.isArray(state.backlog)) state.backlog = [];
-  if (!Array.isArray(state.globalTrash)) state.globalTrash = [];
-  if (!Array.isArray(state.bets)) state.bets = [];
-  if (!Array.isArray(state.feed)) state.feed = [];
+  state.backlog = toArr(state.backlog);
+  state.globalTrash = toArr(state.globalTrash);
+  state.bets = toArr(state.bets);
+  state.feed = toArr(state.feed);
 
-  if (!state.players) state.players = {};
+  if (!state.players || typeof state.players !== 'object') state.players = {};
   ['dimas', 'leha'].forEach(u => {
     const def = makeDefaultPlayer();
-    state.players[u] = { ...def, ...(state.players[u] || {}) };
+    const rawP = (state.players[u] && typeof state.players[u] === 'object') ? state.players[u] : {};
+    state.players[u] = { ...def, ...rawP };
     const p = state.players[u];
+    const hadSlotStates = Boolean(rawP.slotStates && typeof rawP.slotStates === 'object');
     if (!p.slotStates || typeof p.slotStates !== 'object') p.slotStates = {};
 
-    // Migrate legacy single-wheel fields into current slotState
-    const curSlot = p.wheelSlot || 'movie';
-    const ss = getSlotState(p, curSlot);
-    if (Array.isArray(p.wheel) && p.wheel.length && !ss.wheel.length) ss.wheel = p.wheel;
-    if (p.activeCard && !ss.activeCard) ss.activeCard = p.activeCard;
-    if (p.pendingWinner && !ss.pendingWinner) ss.pendingWinner = p.pendingWinner;
-    if (p.lastEliminated && !ss.lastEliminated) ss.lastEliminated = p.lastEliminated;
-    if (p.wheelMode) ss.wheelMode = p.wheelMode;
-    if (p.wheelSubType) ss.wheelSubType = p.wheelSubType;
+    // Migrate legacy single-wheel fields ONLY if slotStates did not exist yet
+    if (!hadSlotStates) {
+      const curSlot = p.wheelSlot || 'movie';
+      const ss = getSlotState(p, curSlot);
+      if (Array.isArray(p.wheel) && p.wheel.length && !ss.wheel.length) ss.wheel = p.wheel.filter(Boolean);
+      if (p.activeCard && !ss.activeCard) ss.activeCard = p.activeCard;
+      if (p.pendingWinner && !ss.pendingWinner) ss.pendingWinner = p.pendingWinner;
+      if (p.lastEliminated && !ss.lastEliminated) ss.lastEliminated = p.lastEliminated;
+      if (p.wheelMode) ss.wheelMode = p.wheelMode;
+      if (p.wheelSubType) ss.wheelSubType = p.wheelSubType;
+    }
+    delete p.wheel; delete p.activeCard; delete p.pendingWinner;
+    delete p.lastEliminated; delete p.wheelMode; delete p.wheelSubType;
 
     ['movie', 'game', 'series_anime'].forEach(s => {
       const st = getSlotState(p, s);
-      if (!Array.isArray(st.wheel)) st.wheel = [];
+      st.wheel = toArr(st.wheel);
     });
 
-    if (!Array.isArray(p.banList)) p.banList = [];
-    if (!Array.isArray(p.presets) || !p.presets.length) p.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
-    if (!Array.isArray(p.inbox)) p.inbox = [];
+    p.banList = toArr(p.banList);
+    p.presets = toArr(p.presets);
+    if (!p.presets.length) p.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+    p.inbox = toArr(p.inbox);
     if (!p.achievements || typeof p.achievements !== 'object') p.achievements = {};
     if (!p.profile || typeof p.profile !== 'object') p.profile = { favGames: [], mediaMode: 'recent', favMedia: [] };
-    if (!p.contracts || typeof p.contracts !== 'object') p.contracts = { movie: null, game: null, series_anime: null };
+    p.contracts = { movie: null, game: null, series_anime: null, ...(p.contracts && typeof p.contracts === 'object' ? p.contracts : {}) };
     if (typeof p.coins !== 'number') p.coins = 0;
     if (typeof p.xp !== 'number') p.xp = 0;
     const cw = getCurrentWeekId();
@@ -257,6 +267,7 @@ function startRealtimeListener() {
 
   clubRef.on('value', snap => {
     const data = snap.val();
+    dbReady = true;
     setSyncDot('ok', 'Онлайн: живая синхронизация активна');
     if (!data) {
       ensureStateShape();
@@ -294,6 +305,7 @@ function stopRealtimeListener() {
   if (!dbListening) return;
   clubRef.off();
   dbListening = false;
+  dbReady = false;
 }
 
 function forceSync() {
@@ -311,7 +323,11 @@ function savePaths(pathsObj) {
   const payload = { updatedAt: state.updatedAt, _client: CLIENT_ID };
   Object.keys(pathsObj).forEach(k => { payload[k] = pathsObj[k]; });
   clubRef.update(sanitize(payload)).then(() => setSyncDot('ok', 'Онлайн'))
-    .catch(() => setSyncDot('err', 'Ошибка сохранения'));
+    .catch(err => {
+      console.error('Firebase save error:', err);
+      setSyncDot('err', 'Ошибка сохранения: ' + (err?.message || err?.code || ''));
+      toast('⚠️ Ошибка сохранения в Firebase! Попробуй обновить страницу.');
+    });
 }
 
 function saveMyPlayer(extra = {}) {
@@ -408,7 +424,9 @@ function renderHUD() {
 
 /* ===================== CONDITION CARDS & HONEST FILTER TAGS ===================== */
 function rollConditionCard(slot) {
+  if (!dbReady) { toast('⏳ Подожди секунду, база ещё загружается...'); return; }
   const p = me();
+  if (!p.contracts || typeof p.contracts !== 'object') p.contracts = { movie: null, game: null, series_anime: null };
   if (p.contracts[slot]) {
     toast('Этот слот уже занят активным контрактом! Сначала закрой или слей его в Дневнике.');
     return;
@@ -733,7 +751,7 @@ function renderWheelArea() {
       <div class="cond-card">
         <div class="row" style="justify-content:space-between;">
           <div>
-            <b>Шаг 2: Обязательная карточка условия</b>
+            <b>🃏 Условие раунда</b>
             <div class="muted" style="font-size:12px;">${slotBusy ? 'Этот слот уже занят активным контрактом — переключись на другой слот сверху.' : `Вытяни условие для направления «${SLOT_META[curSlot].label}», чтобы разблокировать колесо.`}</div>
           </div>
           <button class="primary" ${slotBusy ? 'disabled' : ''} onclick="rollConditionCard('${curSlot}')">🃏 Вытянуть условие</button>
@@ -798,6 +816,7 @@ async function acceptPendingWinner() {
     fromDrop: Boolean(item.recommendedBy),
     conditionCard: card || null
   });
+  if (!p.contracts || typeof p.contracts !== 'object') p.contracts = { movie: null, game: null, series_anime: null };
   p.contracts[slot] = { diaryId: entry.id, title: entry.title, card: card || null, startedAt: Date.now() };
   ss.pendingWinner = null;
   ss.activeCard = null;
@@ -984,7 +1003,7 @@ function spinWheel() {
   const p = me();
   const curSlot = p.wheelSlot || 'movie';
   const ss = getSlotState(p, curSlot);
-  if (isSpinning || !ss.activeCard || ss.pendingWinner || p.contracts[curSlot] || ss.wheel.length < 2) return;
+  if (isSpinning || !ss.activeCard || ss.pendingWinner || p.contracts?.[curSlot] || ss.wheel.length < 2) return;
 
   isSpinning = true;
   ss.lastEliminated = null;
@@ -2254,10 +2273,75 @@ function renderFilterChips() {
   draw('movieExclCountries', COUNTRIES, excludedCountries);
   draw('gameExclGenres', GAME_GENRES, excludedGameGenres);
 }
+
+/* ===================== LOCAL FILTER PERSISTENCE ===================== */
+function saveLocalFilters() {
+  try {
+    const data = {
+      fSlots: document.getElementById('fSlots')?.value,
+      fYearFrom: document.getElementById('fYearFrom')?.value,
+      fYearTo: document.getElementById('fYearTo')?.value,
+      fAntiRepeat: document.getElementById('fAntiRepeat')?.checked,
+      fMinRating: document.getElementById('fMinRating')?.value,
+      fMinVotes: document.getElementById('fMinVotes')?.value,
+      fIncludeMovieGenre: document.getElementById('fIncludeMovieGenre')?.value,
+      fIncludeCountry: document.getElementById('fIncludeCountry')?.value,
+      fSteamOnly: document.getElementById('fSteamOnly')?.checked,
+      fMinMeta: document.getElementById('fMinMeta')?.value,
+      fPlatform: document.getElementById('fPlatform')?.value,
+      fIncludeGameGenre: document.getElementById('fIncludeGameGenre')?.value,
+      spinSec: document.getElementById('spinSec')?.value,
+      exG: [...excludedMovieGenres],
+      exC: [...excludedCountries],
+      exGG: [...excludedGameGenres]
+    };
+    localStorage.setItem('kakaha_local_filters', JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadLocalFilters() {
+  try {
+    const raw = localStorage.getItem('kakaha_local_filters');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+    setVal('fSlots', d.fSlots);
+    if (d.fSlots) document.getElementById('fSlotsVal').textContent = d.fSlots + ' шт.';
+    setVal('fYearFrom', d.fYearFrom);
+    setVal('fYearTo', d.fYearTo);
+    if (typeof d.fAntiRepeat === 'boolean') document.getElementById('fAntiRepeat').checked = d.fAntiRepeat;
+    setVal('fMinRating', d.fMinRating);
+    if (d.fMinRating !== undefined) document.getElementById('fMinRatingVal').textContent = Number(d.fMinRating).toFixed(1) + '+';
+    setVal('fMinVotes', d.fMinVotes);
+    setVal('fIncludeMovieGenre', d.fIncludeMovieGenre);
+    setVal('fIncludeCountry', d.fIncludeCountry);
+    if (typeof d.fSteamOnly === 'boolean') syncSteamOnlyCheckbox(d.fSteamOnly);
+    setVal('fMinMeta', d.fMinMeta);
+    if (d.fMinMeta !== undefined) document.getElementById('fMinMetaVal').textContent = d.fMinMeta + '+';
+    setVal('fPlatform', d.fPlatform);
+    setVal('fIncludeGameGenre', d.fIncludeGameGenre);
+    setVal('spinSec', d.spinSec);
+    if (d.spinSec) document.getElementById('spinSecVal').textContent = d.spinSec + 'с';
+    if (Array.isArray(d.exG)) excludedMovieGenres = new Set(d.exG);
+    if (Array.isArray(d.exC)) excludedCountries = new Set(d.exC);
+    if (Array.isArray(d.exGG)) excludedGameGenres = new Set(d.exGG);
+  } catch (e) {}
+}
+
+function bindFilterPersistence() {
+  ['fSlots','fYearFrom','fYearTo','fAntiRepeat','fMinRating','fMinVotes','fIncludeMovieGenre','fIncludeCountry','fSteamOnly','wheelSteamOnly','fMinMeta','fPlatform','fIncludeGameGenre','spinSec'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('change', saveLocalFilters);
+      el.addEventListener('input', saveLocalFilters);
+    }
+  });
+}
+
 function toggleChip(boxId, val) {
   const set = boxId==='movieExclGenres' ? excludedMovieGenres : (boxId==='movieExclCountries' ? excludedCountries : excludedGameGenres);
   const key = boxId==='movieExclGenres' ? +val : val;
-  if (set.has(key)) set.delete(key); else set.add(key); renderFilterChips();
+  if (set.has(key)) set.delete(key); else set.add(key); renderFilterChips(); saveLocalFilters();
 }
 function renderPresets() {
   const p = me();
@@ -2278,7 +2362,7 @@ function applyPreset(i) {
   if (pr.minMeta !== undefined) { document.getElementById('fMinMeta').value = pr.minMeta; document.getElementById('fMinMetaVal').textContent = pr.minMeta+'+'; }
   if (pr.platform !== undefined) document.getElementById('fPlatform').value = pr.platform;
   excludedMovieGenres = new Set(pr.exG || []); excludedCountries = new Set(pr.exC || []); excludedGameGenres = new Set(pr.exGG || []);
-  renderFilterChips(); toast(`Пресет «${pr.name}» применён!`);
+  renderFilterChips(); saveLocalFilters(); toast(`Пресет «${pr.name}» применён!`);
 }
 function saveCurrentPreset() {
   const name = prompt('Название личного пресета:'); if (!name) return;
@@ -2552,6 +2636,8 @@ function devWipeEconomy() {
       game: makeDefaultSlotState('game'),
       series_anime: makeDefaultSlotState('series_anime')
     };
+    delete p.wheel; delete p.activeCard; delete p.pendingWinner;
+    delete p.lastEliminated; delete p.wheelMode; delete p.wheelSubType;
     p.rerollStreak = 0; p.freeRerollUsed = false; p.inbox = [];
     p.contracts = { movie: null, game: null, series_anime: null };
   });
@@ -2644,4 +2730,6 @@ setupAutocomplete('wheelAddInput', 'wheelAcList', 'wheelAddType', 'wheel');
 setupAutocomplete('daTitle', 'daAcList', 'daType', 'diaryModal');
 setupAutocomplete('recInput', 'recAcList', 'recType', 'rec');
 setupAutocomplete('mdInput', 'mdAcList', 'mdType', 'md');
+loadLocalFilters();
+bindFilterPersistence();
 renderAll();
