@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kakaha — Клуб Димаса и Лёхи 💩</title>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <style>
   :root {
     --bg: #140f0c;
@@ -73,143 +76,88 @@
   button.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
-  /* Sliders (v2 style) */
-  input[type="range"] {
-    -webkit-appearance: none;
-    appearance: none;
-    background: transparent;
-    border: none;
-    padding: 0;
-    height: 22px;
-    cursor: pointer;
-    accent-color: var(--accent);
+  /* Auth Gate */
+  #authGate {
+    position: fixed; inset: 0; z-index: 500;
+    background: radial-gradient(circle at top, #281e18 0%, #140f0c 70%);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
   }
-  input[type="range"]::-webkit-slider-runnable-track {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--border);
+  #authGate.hidden { display: none; }
+  .auth-card {
+    background: var(--card); border: 1px solid var(--accent); border-radius: 20px;
+    max-width: 420px; width: 100%; padding: 28px 24px; text-align: center;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.75);
   }
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: 2px solid var(--bg);
-    margin-top: -5px;
-    box-shadow: 0 0 0 2px rgba(229,169,60,0.25);
-    transition: transform .12s;
-  }
-  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
-  input[type="range"]::-moz-range-track {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--border);
-  }
-  input[type="range"]::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: 2px solid var(--bg);
+  .auth-card .logo { font-size: 54px; margin-bottom: 8px; }
+  .auth-card h2 { font-size: 22px; color: var(--accent); margin-bottom: 6px; }
+  .auth-card p { font-size: 13.5px; color: var(--muted); margin-bottom: 18px; }
+  .auth-err {
+    background: rgba(239,83,80,.14); border: 1px solid var(--danger); color: #ffab91;
+    border-radius: 10px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 14px; display: none;
+    word-break: break-all;
   }
 
-  .slider-box {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 11px 14px;
+  /* Sliders */
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; background: transparent;
+    border: none; padding: 0; height: 22px; cursor: pointer; accent-color: var(--accent);
   }
-  .slider-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12.5px;
-    margin-bottom: 6px;
+  input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: var(--border); }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg); margin-top: -5px;
+    box-shadow: 0 0 0 2px rgba(229,169,60,0.25); transition: transform .12s;
   }
-  .slider-val {
-    font-weight: 800;
-    color: var(--accent);
-    font-size: 13.5px;
-  }
-  .slider-ticks {
-    display: flex;
-    justify-content: space-between;
-    font-size: 10.5px;
-    color: var(--muted);
-    opacity: .65;
-    margin-top: 2px;
-  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--border); }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+
+  .slider-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; }
+  .slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+  .slider-val { font-weight: 800; color: var(--accent); font-size: 13.5px; }
+  .slider-ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); opacity: .65; margin-top: 2px; }
   .slider-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 6px 12px;
-    font-size: 12.5px;
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 6px 12px; font-size: 12.5px;
   }
 
   /* Header */
   header {
     position: sticky; top: 0; z-index: 40;
-    background: rgba(20,15,12,0.92);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--border);
-    padding: 10px 16px;
+    background: rgba(20,15,12,0.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border); padding: 10px 16px;
   }
   .header-inner {
     max-width: 1260px; margin: 0 auto;
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   }
   .brand { display: flex; align-items: center; gap: 10px; }
-  .brand-logo {
-    font-size: 30px; cursor: pointer; user-select: none;
-    transition: transform .2s;
-  }
+  .brand-logo { font-size: 30px; cursor: pointer; user-select: none; transition: transform .2s; }
   .brand-logo:hover { transform: rotate(-12deg) scale(1.15); }
   .brand h1 { font-size: 20px; letter-spacing: .5px; color: var(--accent); }
   .brand span { font-size: 11px; color: var(--muted); display: block; margin-top: -2px; }
 
-  .user-switch {
-    display: inline-flex; background: var(--bg); padding: 4px;
-    border-radius: 12px; border: 1px solid var(--border); gap: 4px;
+  .user-badge-wrap {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg); padding: 5px 10px 5px 12px;
+    border-radius: 12px; border: 1px solid var(--border);
   }
-  .user-btn {
-    border: none; background: transparent; padding: 6px 14px; border-radius: 9px;
-    font-weight: 700; font-size: 13px; color: var(--muted);
-  }
-  .user-btn.active-dimas { background: rgba(74,222,128,.2); color: var(--dimas); box-shadow: inset 0 0 0 1px var(--dimas); }
-  .user-btn.active-leha { background: rgba(56,189,248,.2); color: var(--leha); box-shadow: inset 0 0 0 1px var(--leha); }
+  .user-badge-name { font-weight: 800; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
+  .user-badge-name.dimas { color: var(--dimas); }
+  .user-badge-name.leha { color: var(--leha); }
 
   .header-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   .sync-dot.ok { background: var(--dimas); box-shadow: 0 0 8px var(--dimas); animation: pulseLive 2.2s infinite; }
   .sync-dot.wait { background: var(--gold); }
   .sync-dot.err { background: var(--danger); }
-  @keyframes pulseLive {
-    0%, 100% { opacity: 1; }
-    50% { opacity: .45; }
-  }
+  @keyframes pulseLive { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
   /* Navigation */
-  nav {
-    max-width: 1260px; margin: 12px auto 0; padding: 0 16px;
-    display: flex; gap: 6px; flex-wrap: wrap;
-  }
-  .tab-btn {
-    background: var(--card); border: 1px solid var(--border);
-    padding: 8px 13px; border-radius: 11px; font-size: 13px; color: var(--muted);
-  }
-  .tab-btn.active {
-    background: var(--accent); color: #140f0c; border-color: var(--accent); font-weight: 700;
-  }
-  .badge-cnt {
-    background: rgba(0,0,0,.28); color: inherit; font-size: 11px;
-    padding: 1px 6px; border-radius: 20px; margin-left: 2px;
-  }
+  nav { max-width: 1260px; margin: 12px auto 0; padding: 0 16px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab-btn { background: var(--card); border: 1px solid var(--border); padding: 8px 13px; border-radius: 11px; font-size: 13px; color: var(--muted); }
+  .tab-btn.active { background: var(--accent); color: #140f0c; border-color: var(--accent); font-weight: 700; }
+  .badge-cnt { background: rgba(0,0,0,.28); color: inherit; font-size: 11px; padding: 1px 6px; border-radius: 20px; margin-left: 2px; }
 
   /* Main layout */
   main { max-width: 1260px; margin: 14px auto 80px; padding: 0 16px; }
@@ -221,10 +169,7 @@
   .grid-even { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 900px) { .grid-2, .grid-even { grid-template-columns: 1fr; } }
 
-  .card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
-  }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
   .card h2 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .muted { color: var(--muted); font-size: 13px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -234,44 +179,32 @@
   .steam-toggle-pill {
     display: inline-flex; align-items: center; gap: 6px;
     background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.35);
-    padding: 5px 10px; border-radius: 9px; font-size: 12px; color: #bae6fd; cursor: pointer;
-    user-select: none;
+    padding: 5px 10px; border-radius: 9px; font-size: 12px; color: #bae6fd; cursor: pointer; user-select: none;
   }
   .steam-toggle-pill input { width: auto; accent-color: #38bdf8; }
-  .steam-hint {
-    font-size: 12px; padding: 7px 10px; border-radius: 9px;
-    background: var(--bg2); border: 1px solid var(--border);
-    display: none;
-  }
+  .steam-hint { font-size: 12px; padding: 7px 10px; border-radius: 9px; background: var(--bg2); border: 1px solid var(--border); display: none; }
   .steam-hint.show { display: block; }
   .steam-hint.has { border-color: rgba(74,222,128,.45); background: rgba(74,222,128,.08); color: #bbf7d0; }
   .steam-hint.miss { border-color: var(--border); color: var(--muted); }
   .steam-hrs-tag {
-    display: inline-flex; align-items: center; gap: 3px;
-    font-size: 11px; padding: 1px 6px; border-radius: 6px;
-    background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.3); color: #7dd3fc;
-    font-weight: 600; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 1px 6px; border-radius: 6px;
+    background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.3); color: #7dd3fc; font-weight: 600; white-space: nowrap;
+  }
+  .plat-tag {
+    display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 1px 6px; border-radius: 6px;
+    background: rgba(251,191,36,.15); border: 1px solid rgba(251,191,36,.45); color: var(--gold); font-weight: 700; white-space: nowrap;
   }
 
   /* Wheel */
-  .wheel-wrap {
-    position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 0;
-  }
+  .wheel-wrap { position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 0; }
   .pointer {
-    width: 0; height: 0;
-    border-left: 14px solid transparent; border-right: 14px solid transparent;
-    border-top: 26px solid var(--accent);
-    filter: drop-shadow(0 3px 6px rgba(0,0,0,.6));
-    margin-bottom: -10px; z-index: 5;
+    width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent;
+    border-top: 26px solid var(--accent); filter: drop-shadow(0 3px 6px rgba(0,0,0,.6)); margin-bottom: -10px; z-index: 5;
   }
-  canvas#wheelCanvas {
-    max-width: 100%; height: auto; border-radius: 50%;
-    box-shadow: 0 0 0 6px var(--border), 0 14px 40px rgba(0,0,0,.65);
-  }
+  canvas#wheelCanvas { max-width: 100%; height: auto; border-radius: 50%; box-shadow: 0 0 0 6px var(--border), 0 14px 40px rgba(0,0,0,.65); }
   .wheel-item {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 7px 10px; background: var(--bg2); border: 1px solid var(--border);
-    border-radius: 10px; font-size: 13px;
+    padding: 7px 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; font-size: 13px;
   }
   .wheel-item .left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
   .wheel-item .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
@@ -286,62 +219,32 @@
   .ac-list {
     position: absolute; top: 100%; left: 0; right: 0; z-index: 120;
     background: var(--bg2); border: 1px solid var(--accent); border-radius: 10px;
-    margin-top: 4px; max-height: 240px; overflow-y: auto; box-shadow: var(--shadow);
-    display: none;
+    margin-top: 4px; max-height: 240px; overflow-y: auto; box-shadow: var(--shadow); display: none;
   }
   .ac-list.open { display: block; }
-  .ac-item {
-    display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer;
-    border-bottom: 1px solid var(--border);
-  }
+  .ac-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--border); }
   .ac-item:hover { background: var(--card-hover); }
   .ac-item img { width: 32px; height: 44px; object-fit: cover; border-radius: 5px; background: var(--bg); flex-shrink: 0; }
 
   /* Compact Diary Table */
-  .diary-table {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-  }
+  .diary-table { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
   .diary-thead {
-    display: grid;
-    grid-template-columns: 3.4fr 2.6fr 1.2fr 2.8fr;
-    gap: 10px;
-    padding: 9px 14px;
-    background: rgba(0,0,0,0.28);
-    border-bottom: 1px solid var(--border);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .5px;
-    color: var(--muted);
+    display: grid; grid-template-columns: 3.3fr 2.8fr 1.1fr 2.8fr; gap: 10px; padding: 9px 14px;
+    background: rgba(0,0,0,0.28); border-bottom: 1px solid var(--border);
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted);
   }
-  .diary-row-wrap {
-    border-bottom: 1px solid var(--border);
-    transition: background .12s;
-  }
+  .diary-row-wrap { border-bottom: 1px solid var(--border); transition: background .12s; }
   .diary-row-wrap:last-child { border-bottom: none; }
   .diary-row-wrap.open { background: rgba(0,0,0,0.22); }
   .diary-row {
-    display: grid;
-    grid-template-columns: 3.4fr 2.6fr 1.2fr 2.8fr;
-    gap: 10px;
-    padding: 10px 14px;
-    align-items: center;
-    cursor: pointer;
-    font-size: 13.5px;
+    display: grid; grid-template-columns: 3.3fr 2.8fr 1.1fr 2.8fr; gap: 10px;
+    padding: 10px 14px; align-items: center; cursor: pointer; font-size: 13.5px;
   }
   .diary-row:hover { background: var(--card-hover); }
-  .d-title-cell {
-    display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700;
-  }
+  .d-title-cell { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }
   .d-title-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .d-date-cell { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .d-note-cell {
-    font-size: 12.5px; color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
+  .d-note-cell { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 780px) {
     .diary-thead { display: none; }
     .diary-row { grid-template-columns: 1fr auto; gap: 6px; }
@@ -362,24 +265,15 @@
   .u-pill.empty { background: transparent; color: var(--muted); border: 1px dashed var(--border); font-weight: 500; }
   .u-pill.dropped { opacity: .8; text-decoration: line-through; }
 
-  .diary-body {
-    display: none; padding: 12px 14px 14px; border-top: 1px solid var(--border); background: rgba(0,0,0,.22);
-    animation: fadeIn .18s ease;
-  }
+  .diary-body { display: none; padding: 12px 14px 14px; border-top: 1px solid var(--border); background: rgba(0,0,0,.22); animation: fadeIn .18s ease; }
   .diary-row-wrap.open .diary-body { display: block; }
   .dual-reviews { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
   @media (max-width: 720px) { .dual-reviews { grid-template-columns: 1fr; } }
-  .rev-box {
-    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
-  }
+  .rev-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
   .rev-box.dimas { border-top: 3px solid var(--dimas); }
   .rev-box.leha { border-top: 3px solid var(--leha); }
 
-  /* Pills & tags */
-  .tag {
-    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 20px;
-    background: var(--card); border: 1px solid var(--border); color: var(--muted);
-  }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 20px; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
   .pill-filter { background: var(--bg2); border: 1px solid var(--border); padding: 6px 11px; border-radius: 20px; font-size: 12.5px; color: var(--muted); }
   .pill-filter.active { background: var(--accent); color: #140f0c; border-color: var(--accent); font-weight: 700; }
 
@@ -394,17 +288,12 @@
   .bingo-cell:hover { transform: translateY(-2px); border-color: var(--accent); }
   .bingo-cell.has-dimas { border-color: var(--dimas); background: rgba(74,222,128,.09); }
   .bingo-cell.has-leha { border-color: var(--leha); background: rgba(56,189,248,.09); }
-  .bingo-cell.has-both {
-    border-color: var(--gold);
-    background: linear-gradient(135deg, rgba(74,222,128,.16), rgba(56,189,248,.16));
-  }
+  .bingo-cell.has-both { border-color: var(--gold); background: linear-gradient(135deg, rgba(74,222,128,.16), rgba(56,189,248,.16)); }
   .bingo-marks { display: flex; justify-content: center; gap: 6px; margin-top: 8px; font-size: 11px; font-weight: 700; }
 
   /* Stats */
   .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .kpi {
-    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center;
-  }
+  .kpi { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
   .kpi .val { font-size: 28px; font-weight: 800; color: var(--accent); margin: 4px 0; }
   .kpi .lbl { font-size: 12px; color: var(--muted); }
   .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
@@ -414,70 +303,29 @@
 
   /* Floating Feed Popover */
   .feed-fab {
-    position: fixed;
-    bottom: 18px;
-    right: 18px;
-    z-index: 80;
-    background: var(--card);
-    border: 1px solid var(--accent);
-    color: var(--text);
-    padding: 9px 14px;
-    border-radius: 999px;
-    box-shadow: 0 8px 26px rgba(0,0,0,0.6);
-    font-size: 13px;
-    font-weight: 700;
+    position: fixed; bottom: 18px; right: 18px; z-index: 80;
+    background: var(--card); border: 1px solid var(--accent); color: var(--text);
+    padding: 9px 14px; border-radius: 999px; box-shadow: 0 8px 26px rgba(0,0,0,0.6); font-size: 13px; font-weight: 700;
   }
   .feed-fab:hover { transform: translateY(-2px); background: var(--card-hover); }
   .feed-popover {
-    position: fixed;
-    bottom: 66px;
-    right: 18px;
-    width: 340px;
-    max-width: calc(100vw - 36px);
-    max-height: 430px;
-    z-index: 85;
-    background: var(--card);
-    border: 1px solid var(--accent);
-    border-radius: 16px;
-    box-shadow: 0 16px 48px rgba(0,0,0,0.75);
-    display: none;
-    flex-direction: column;
-    overflow: hidden;
-    animation: fadeIn .18s ease;
+    position: fixed; bottom: 66px; right: 18px; width: 340px; max-width: calc(100vw - 36px); max-height: 430px; z-index: 85;
+    background: var(--card); border: 1px solid var(--accent); border-radius: 16px; box-shadow: 0 16px 48px rgba(0,0,0,0.75);
+    display: none; flex-direction: column; overflow: hidden; animation: fadeIn .18s ease;
   }
   .feed-popover.open { display: flex; }
-  .feed-pop-head {
-    padding: 10px 12px;
-    background: var(--bg2);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .feed-pop-body {
-    padding: 10px;
-    overflow-y: auto;
-    flex: 1;
-  }
-  .feed-item {
-    display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px;
-    background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px;
-    font-size: 12.5px;
-  }
+  .feed-pop-head { padding: 10px 12px; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .feed-pop-body { padding: 10px; overflow-y: auto; flex: 1; }
+  .feed-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; font-size: 12.5px; }
   .feed-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
   .feed-time { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
   /* Modals */
-  .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 100;
-    display: none; align-items: center; justify-content: center; padding: 16px;
-  }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px; }
   .modal-bg.open { display: flex; }
   .modal {
     background: var(--card); border: 1px solid var(--accent); border-radius: 16px;
-    max-width: 540px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px;
-    box-shadow: 0 20px 60px rgba(0,0,0,.7);
+    max-width: 540px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.7);
   }
   .modal h3 { margin-bottom: 12px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
   .toast {
@@ -491,14 +339,33 @@
 
   /* Filter chips */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .chip {
-    padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer;
-    background: var(--bg2); border: 1px solid var(--border); color: var(--muted); user-select: none;
-  }
+  .chip { padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; background: var(--bg2); border: 1px solid var(--border); color: var(--muted); user-select: none; }
   .chip.on { background: rgba(239,83,80,.2); border-color: var(--danger); color: #ffab91; text-decoration: line-through; }
+
+  .chk-pill {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px;
+    background: var(--bg2); border: 1px solid var(--border); padding: 6px 10px; border-radius: 9px; cursor: pointer; user-select: none;
+  }
+  .chk-pill input { width: auto; accent-color: var(--gold); }
 </style>
 </head>
 <body data-theme="kakaha">
+
+<!-- AUTH GATE -->
+<div id="authGate">
+  <div class="auth-card">
+    <div class="logo">💩</div>
+    <h2>Клуб Kakaha</h2>
+    <p id="authSubtitle">Вход только для Димаса и Лёхи через Google-аккаунт.</p>
+    <div id="authErrBox" class="auth-err"></div>
+    <button id="btnGoogleLogin" class="primary" style="width:100%;padding:12px;font-size:15px;" onclick="loginWithGoogle()">
+      🔐 Войти через Google
+    </button>
+    <button id="btnGoogleLogoutGate" class="danger" style="width:100%;margin-top:8px;display:none;" onclick="logoutGoogle()">
+      Выйти из аккаунта
+    </button>
+  </div>
+</div>
 
 <header>
   <div class="header-inner">
@@ -506,13 +373,13 @@
       <div class="brand-logo" onclick="playPoopEasterEgg()" title="Нажми для прикола">💩</div>
       <div>
         <h1>Kakaha</h1>
-        <span>Клуб Димаса и Лёхи • Кино & Игры</span>
+        <span>Клуб Димаса и Лёхи • Кино, Сериалы & Игры</span>
       </div>
     </div>
 
-    <div class="user-switch" title="Кто сейчас сидит за пультом?">
-      <button id="btnUserDimas" class="user-btn" onclick="setUser('dimas')">👑 Димас</button>
-      <button id="btnUserLeha" class="user-btn" onclick="setUser('leha')">🧻 Лёха</button>
+    <div class="user-badge-wrap">
+      <span id="activeUserBadge" class="user-badge-name dimas">👑 Димас</span>
+      <button class="small" onclick="logoutGoogle()" title="Выйти из аккаунта">🚪</button>
     </div>
 
     <div class="header-tools">
@@ -528,10 +395,10 @@
         <option value="8bit">👾 8-бит</option>
         <option value="off">🔇 Без звука</option>
       </select>
-      <button id="syncBtn" class="small" onclick="syncCloud(true)" title="Живая синхронизация (нажми для ручной проверки)">
-        <span id="syncDot" class="sync-dot"></span> 🔄
+      <button id="syncBtn" class="small" onclick="forceSync()" title="Статус подключения к Firebase">
+        <span id="syncDot" class="sync-dot"></span> ☁️
       </button>
-      <button class="small" onclick="openModal('settingsModal')">🔌 API & Облако</button>
+      <button class="small" onclick="openModal('settingsModal')">🔌 API & Steam</button>
     </div>
   </div>
 </header>
@@ -600,12 +467,14 @@
 
         <div class="row" style="margin-bottom:10px;">
           <div class="ac-wrap">
-            <input id="wheelAddInput" placeholder="Добавить фильм или игру (с поиском)..." autocomplete="off">
+            <input id="wheelAddInput" placeholder="Добавить фильм, сериал, аниме или игру..." autocomplete="off">
             <div id="wheelAcList" class="ac-list"></div>
           </div>
-          <select id="wheelAddType" style="width:92px;">
+          <select id="wheelAddType" style="width:108px;">
             <option value="movie">🎬 Кино</option>
             <option value="game">🎮 Игра</option>
+            <option value="series">📺 Сериал</option>
+            <option value="anime">⛩️ Аниме</option>
           </select>
           <button class="primary" onclick="addManualToWheel()">+</button>
         </div>
@@ -745,7 +614,7 @@
     </div>
   </section>
 
-  <!-- 3. BINGO RACE (AUTO WEEKLY) -->
+  <!-- 3. BINGO RACE -->
   <section id="tab-bingo" class="panel">
     <div class="card">
       <h2>
@@ -787,16 +656,18 @@
 
       <div class="card">
         <h2>📨 Сделать вброс другу (<span id="friendNameTarget">Лёхе</span>)</h2>
-        <p class="muted" style="margin-bottom:10px;">Подкинь корешу фильм или игру — залетит прямо к нему во вкладку «Вбросы мне» и в Ленту.</p>
+        <p class="muted" style="margin-bottom:10px;">Подкинь корешу фильм, сериал, аниме или игру — залетит прямо к нему во вкладку «Вбросы мне».</p>
         <div class="col">
           <div class="row">
             <div class="ac-wrap">
-              <input id="recInput" placeholder="Название фильма или игры..." autocomplete="off" oninput="updateFriendSteamHint()">
+              <input id="recInput" placeholder="Название..." autocomplete="off" oninput="updateFriendSteamHint()">
               <div id="recAcList" class="ac-list"></div>
             </div>
-            <select id="recType" style="width:95px;" onchange="updateFriendSteamHint()">
+            <select id="recType" style="width:108px;" onchange="updateFriendSteamHint()">
               <option value="movie">🎬 Кино</option>
               <option value="game">🎮 Игра</option>
+              <option value="series">📺 Сериал</option>
+              <option value="anime">⛩️ Аниме</option>
             </select>
           </div>
           <div id="recSteamHint" class="steam-hint"></div>
@@ -841,6 +712,8 @@
             <option value="all">Все типы</option>
             <option value="movie">🎬 Кино</option>
             <option value="game">🎮 Игры</option>
+            <option value="series">📺 Сериалы</option>
+            <option value="anime">⛩️ Аниме</option>
           </select>
           <select id="diarySort" onchange="renderDiary()" style="padding:6px 10px;font-size:12.5px;">
             <option value="new">По дате</option>
@@ -898,33 +771,51 @@
     </h3>
     <div class="col">
       <div class="ac-wrap">
-        <input id="daTitle" required placeholder="Название фильма или игры (с автопоиском)..." autocomplete="off">
+        <input id="daTitle" required placeholder="Название фильма, сериала, аниме или игры..." autocomplete="off">
         <div id="daAcList" class="ac-list"></div>
       </div>
       <div class="grid-even" style="gap:8px;">
-        <select id="daType">
+        <select id="daType" onchange="updateDiaryModalFields()">
           <option value="movie">🎬 Фильм</option>
           <option value="game">🎮 Игра</option>
+          <option value="series">📺 Сериал</option>
+          <option value="anime">⛩️ Аниме</option>
         </select>
         <select id="daStatus">
-          <option value="done">✅ Пройдено</option>
+          <option value="done">✅ Пройдено / Просмотрено</option>
           <option value="playing">⏳ В процессе</option>
           <option value="dropped">🚽 Слито (Дроп)</option>
         </select>
       </div>
-      <select id="daRating">
-        <option value="">Без оценки</option>
-        <option value="10">★ 10 / 10</option>
-        <option value="9">★ 9 / 10</option>
-        <option value="8">★ 8 / 10</option>
-        <option value="7">★ 7 / 10</option>
-        <option value="6">★ 6 / 10</option>
-        <option value="5">★ 5 / 10</option>
-        <option value="4">★ 4 / 10</option>
-        <option value="3">★ 3 / 10</option>
-        <option value="2">★ 2 / 10</option>
-        <option value="1">★ 1 / 10</option>
-      </select>
+
+      <div class="grid-even" style="gap:8px;">
+        <select id="daRating">
+          <option value="">Без оценки</option>
+          <option value="10">★ 10 / 10</option>
+          <option value="9">★ 9 / 10</option>
+          <option value="8">★ 8 / 10</option>
+          <option value="7">★ 7 / 10</option>
+          <option value="6">★ 6 / 10</option>
+          <option value="5">★ 5 / 10</option>
+          <option value="4">★ 4 / 10</option>
+          <option value="3">★ 3 / 10</option>
+          <option value="2">★ 2 / 10</option>
+          <option value="1">★ 1 / 10</option>
+        </select>
+        <input type="number" id="daHours" step="0.5" min="0" placeholder="⏱️ Часов (авто или вручную)">
+      </div>
+
+      <div id="daEpisodesRow" style="display:none;">
+        <input type="number" id="daEpisodes" min="1" step="1" style="width:100%;" placeholder="🎞️ Количество серий (авто из TMDB или вручную)" oninput="recalcHoursFromEpisodes()">
+      </div>
+
+      <div id="daGameFlagsRow" class="row" style="display:none;">
+        <label class="chk-pill"><input type="checkbox" id="daPlatinum"> 🏆 Платина (100%)</label>
+        <label class="chk-pill"><input type="checkbox" id="daCoop"> 🤝 Кооп-игра</label>
+      </div>
+
+      <div id="daMetaStatus" class="muted" style="font-size:11.5px;display:none;"></div>
+
       <textarea id="daReview" rows="3" placeholder="Мысли, впечатления, почему топ или почему кал (необязательно)..."></textarea>
       <div class="row" style="justify-content:flex-end;margin-top:4px;">
         <button type="button" onclick="closeModal('diaryAddModal')">Отмена</button>
@@ -943,21 +834,17 @@
 <div id="settingsModal" class="modal-bg" onclick="if(event.target===this)closeModal('settingsModal')">
   <div class="modal">
     <h3>
-      <span>🔌 API, Steam и Облако</span>
+      <span>🔌 API Ключи и Steam</span>
       <button class="small" onclick="closeModal('settingsModal')">✕</button>
     </h3>
     <div class="col">
       <div>
-        <label class="muted">TMDB API Key (v3 auth) — для фильмов:</label>
+        <label class="muted">TMDB API Key (v3 auth) — для фильмов, сериалов и аниме:</label>
         <input id="setTmdb" style="width:100%;margin-top:4px;" placeholder="Например: 6365563fb5...">
       </div>
       <div>
         <label class="muted">RAWG API Key — для игр:</label>
         <input id="setRawg" style="width:100%;margin-top:4px;" placeholder="Ключ с rawg.io/apidocs">
-      </div>
-      <div style="border-top:1px solid var(--border);padding-top:10px;">
-        <label class="muted">☁️ Firebase Realtime Database URL:</label>
-        <input id="setCloud" style="width:100%;margin-top:4px;" placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app">
       </div>
 
       <div style="border-top:1px solid var(--border);padding-top:10px;" class="col">
@@ -984,9 +871,6 @@
           <div id="steamStatusText" class="muted" style="font-size:12px;">Библиотеки не загружены</div>
           <button type="button" id="btnSyncSteam" class="small primary" onclick="syncSteamLibraries()">🔄 Загрузить Steam</button>
         </div>
-        <p class="muted" style="font-size:11px;">
-          Профиль и «Информация об играх» в Steam должны быть открыты для всех. После загрузки библиотеки сохраняются в облаке и сразу доступны обоим.
-        </p>
       </div>
 
       <div class="row" style="justify-content:flex-end;margin-top:8px;">
@@ -1000,12 +884,35 @@
 <div id="toast" class="toast"></div>
 
 <script>
+/* ===================== FIREBASE CONFIG ===================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDFk9QoCsbOC2KJRNgOpvR4P78xAib8zOY",
+  authDomain: "kakaha-9e3e7.firebaseapp.com",
+  databaseURL: "https://kakaha-9e3e7-default-rtdb.firebaseio.com",
+  projectId: "kakaha-9e3e7",
+  storageBucket: "kakaha-9e3e7.firebasestorage.app",
+  messagingSenderId: "269171649804",
+  appId: "1:269171649804:web:356bce5ceea9aa9b5cad29"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+const clubRef = db.ref('kakaha_club');
+
 /* ===================== DATA & DEFAULTS ===================== */
 const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
 
 const USERS = {
   dimas: { name: 'Димас', short: 'Д', emoji: '👑', color: '#4ade80' },
   leha:  { name: 'Лёха',  short: 'Л', emoji: '🧻', color: '#38bdf8' }
+};
+
+const TYPE_META = {
+  movie:  { icon: '🎬', label: 'Кино' },
+  game:   { icon: '🎮', label: 'Игра' },
+  series: { icon: '📺', label: 'Сериал' },
+  anime:  { icon: '⛩️', label: 'Аниме' }
 };
 
 const MOVIE_GENRES = [
@@ -1049,52 +956,25 @@ const BINGO_POOL = [
 ];
 
 const LOCAL_DB = [
-  {id:'m1',type:'movie',title:'Бойцовский клуб',year:1999,extRating:8.4,genres:['Драма','Триллер'],country:'US',desc:'Страховой работник и продавец мыла создают подпольный клуб, который выходит из-под контроля.'},
-  {id:'m2',type:'movie',title:'Славные парни',year:1990,extRating:8.5,genres:['Криминал','Драма'],country:'US',desc:'История взлёта и падения гангстера Генри Хилла в нью-йоркской мафии.'},
-  {id:'m3',type:'movie',title:'Большой куш',year:2000,extRating:7.8,genres:['Криминал','Комедия'],country:'GB',desc:'Четырёхпалый Фрэнки перевозит украденный бриллиант, но в дело вмешиваются подпольные бои и цыгане.'},
-  {id:'m4',type:'movie',title:'Остров проклятых',year:2010,extRating:8.2,genres:['Триллер','Детектив'],country:'US',desc:'Два судебных пристава отправляются в психиатрическую клинику на острове расследовать исчезновение пациентки.'},
-  {id:'m5',type:'movie',title:'Драйв',year:2011,extRating:7.6,genres:['Драма','Криминал'],country:'US',desc:'Молчаливый каскадёр днём и водитель для ограблений ночью пытается помочь соседке.'},
-  {id:'m6',type:'movie',title:'Нечто',year:1982,extRating:8.1,genres:['Ужасы','Фантастика'],country:'US',desc:'На полярной станции в Антарктиде учёные сталкиваются с инопланетным организмом, копирующим людей.'},
-  {id:'m7',type:'movie',title:'Зелёная комната',year:2015,extRating:6.7,genres:['Ужасы','Триллер'],country:'US',desc:'Панк-группа становится свидетелем преступления в глухом клубе и вынуждена держать оборону в гримёрке.'},
-  {id:'m8',type:'movie',title:'Пленницы',year:2013,extRating:8.1,genres:['Драма','Триллер'],country:'US',desc:'Когда пропадают две маленькие девочки, отец одной из них берёт расследование в свои руки.'},
-  {id:'m9',type:'movie',title:'Апгрейд',year:2018,extRating:7.5,genres:['Фантастика','Боевик'],country:'AU',desc:'Парализованному механику вживляют экспериментальный чип, превращающий его тело в идеальное оружие.'},
-  {id:'m10',type:'movie',title:'Тренировочный день',year:2001,extRating:7.5,genres:['Криминал','Драма'],country:'US',desc:'Первый рабочий день новичка в отделе по борьбе с наркотиками под началом коррумпированного ветерана.'},
-  {id:'m11',type:'movie',title:'Залечь на дно в Брюгге',year:2008,extRating:7.5,genres:['Комедия','Криминал'],country:'GB',desc:'Два киллера после проваленного задания ждут звонка от босса в тихом бельгийском городке.'},
-  {id:'m12',type:'movie',title:'Костяной томагавк',year:2015,extRating:6.9,genres:['Вестерн','Ужасы'],country:'US',desc:'Шериф и трое добровольцев отправляются в пустыню спасать похищенных диким племенем горожан.'},
-  {id:'m13',type:'movie',title:'Стрингер',year:2014,extRating:7.7,genres:['Триллер','Драма'],country:'US',desc:'Амбициозный социопат находит призвание в ночной съёмке аварий и преступлений Лос-Анджелеса.'},
-  {id:'m14',type:'movie',title:'Поезд в Пусан',year:2016,extRating:7.8,genres:['Ужасы','Боевик'],country:'KR',desc:'Пассажиры скоростного поезда пытаются выжить в разгар внезапной зомби-эпидемии.'},
-  {id:'m15',type:'movie',title:'Хардкор',year:2015,extRating:6.3,genres:['Боевик','Фантастика'],country:'RU',desc:'Безумный экшен полностью от первого лица о киборге, спасающем жену в Москве.'},
-  {id:'m16',type:'movie',title:'Куб',year:1997,extRating:6.8,genres:['Фантастика','Триллер'],country:'CA',desc:'Незнакомцы просыпаются в гигантском лабиринте из кубических комнат со смертельными ловушками.'},
-  {id:'m17',type:'movie',title:'Олдбой',year:2003,extRating:8.3,genres:['Триллер','Детектив'],country:'KR',desc:'Мужчину без объяснений держат в заточении 15 лет, а затем внезапно отпускают.'},
-  {id:'m18',type:'movie',title:'Тропический гром',year:2008,extRating:6.7,genres:['Комедия','Боевик'],country:'US',desc:'Избалованные актёры на съёмках военного блокбастера попадают в лапы реальных наркоторговцев.'},
-  {id:'m19',type:'movie',title:'Туман (Мгла)',year:2007,extRating:6.9,genres:['Ужасы','Фантастика'],country:'US',desc:'Жители городка оказываются заперты в супермаркете, когда снаружи опускается зловещий туман.'},
-  {id:'m20',type:'movie',title:'Джентльмены',year:2019,extRating:7.7,genres:['Криминал','Комедия'],country:'GB',desc:'Американский наркобарон в Лондоне пытается продать свой бизнес, запуская цепочку интриг.'},
-  {id:'g1',type:'game',title:'Red Dead Redemption 2',year:2018,extRating:97,genres:['Экшен','Приключения'],desc:'Эпическая история банды Датча ван дер Линде на закате эпохи Дикого Запада.'},
-  {id:'g2',type:'game',title:'Mafia II',year:2010,extRating:77,genres:['Экшен','Криминал'],desc:'Вито Скалетта возвращается с войны и вместе с другом Джо пытается подняться в криминальном мире.'},
-  {id:'g3',type:'game',title:'Disco Elysium',year:2019,extRating:91,genres:['RPG'],desc:'Детективная ролевая игра про сыщика с амнезией и голосами в собственной голове.'},
-  {id:'g4',type:'game',title:'Hotline Miami',year:2012,extRating:85,genres:['Инди','Экшен'],desc:'Кислотный ультрадинамичный экшен в Майами 1989 года под безумный синтвейв.'},
-  {id:'g5',type:'game',title:'Max Payne 3',year:2012,extRating:87,genres:['Шутер','Экшен'],desc:'Постаревший Макс работает телохранителем в Сан-Паулу и снова ввязывается в перестрелки.'},
-  {id:'g6',type:'game',title:'Katana ZERO',year:2019,extRating:83,genres:['Инди','Экшен'],desc:'Стильный нео-нуарный платформер-слэшер про самурая, способного предвидеть будущее.'},
-  {id:'g7',type:'game',title:'Sleeping Dogs',year:2012,extRating:80,genres:['Экшен','Криминал'],desc:'Полицейский под прикрытием внедряется в триады Гонконга.'},
-  {id:'g8',type:'game',title:'Spec Ops: The Line',year:2012,extRating:76,genres:['Шутер'],desc:'Военный шутер в занесённом песком Дубае, постепенно превращающийся в психологический кошмар.'},
-  {id:'g9',type:'game',title:'Inscryption',year:2021,extRating:85,genres:['Инди','Карточная'],desc:'Мрачный карточный рогалик в хижине таинственного лесника, полный неожиданных поворотов.'},
-  {id:'g10',type:'game',title:'Firewatch',year:2016,extRating:81,genres:['Приключения','Инди'],desc:'Короткая атмосферная история о смотрителе пожарной вышки в лесах Вайоминга.'},
-  {id:'g11',type:'game',title:'Resident Evil 2 Remake',year:2019,extRating:91,genres:['Хоррор','Экшен'],desc:'Выживание в охваченном зомби полицейском участке Раккун-Сити.'},
-  {id:'g12',type:'game',title:'S.T.A.L.K.E.R.: Тень Чернобыля',year:2007,extRating:82,genres:['Шутер','RPG'],desc:'Атмосферное путешествие Меченого вглубь Чернобыльской Зоны Отчуждения.'},
-  {id:'g13',type:'game',title:'Hades',year:2020,extRating:93,genres:['Рогалик','Экшен'],desc:'Сын Аида снова и снова пытается сбежать из подземного царства.'},
-  {id:'g14',type:'game',title:'Metro 2033 Redux',year:2014,extRating:90,genres:['Шутер','Хоррор'],desc:'Постапокалиптическое выживание в туннелях московского метро.'},
-  {id:'g15',type:'game',title:'L.A. Noire',year:2011,extRating:83,genres:['Детектив','Приключения'],desc:'Детектив Коул Фелпс расследует преступления в Лос-Анджелесе 1947 года.'},
-  {id:'g16',type:'game',title:'Portal 2',year:2011,extRating:95,genres:['Головоломка'],desc:'Остроумная головоломка с портальной пушкой и саркастичным ИИ GLaDOS.'}
+  {id:'m1',type:'movie',title:'Бойцовский клуб',year:1999,extRating:8.4,runtime:139,genres:['Драма','Триллер'],countries:['US'],desc:'Страховой работник и продавец мыла создают подпольный клуб, который выходит из-под контроля.'},
+  {id:'m2',type:'movie',title:'Славные парни',year:1990,extRating:8.5,runtime:146,genres:['Криминал','Драма'],countries:['US'],desc:'История взлёта и падения гангстера Генри Хилла в нью-йоркской мафии.'},
+  {id:'m3',type:'movie',title:'Большой куш',year:2000,extRating:7.8,runtime:104,genres:['Криминал','Комедия'],countries:['GB'],desc:'Четырёхпалый Фрэнки перевозит украденный бриллиант, но в дело вмешиваются подпольные бои и цыгане.'},
+  {id:'m4',type:'movie',title:'Остров проклятых',year:2010,extRating:8.2,runtime:138,genres:['Триллер','Детектив'],countries:['US'],desc:'Два судебных пристава отправляются в психиатрическую клинику на острове расследовать исчезновение пациентки.'},
+  {id:'m5',type:'movie',title:'Драйв',year:2011,extRating:7.6,runtime:100,genres:['Драма','Криминал'],countries:['US'],desc:'Молчаливый каскадёр днём и водитель для ограблений ночью пытается помочь соседке.'},
+  {id:'m6',type:'movie',title:'Нечто',year:1982,extRating:8.1,runtime:109,genres:['Ужасы','Фантастика'],countries:['US'],desc:'На полярной станции в Антарктиде учёные сталкиваются с инопланетным организмом, копирующим людей.'},
+  {id:'g1',type:'game',title:'Red Dead Redemption 2',year:2018,extRating:97,hours:50,genres:['Экшен','Приключения'],publisher:'Rockstar Games',desc:'Эпическая история банды Датча ван дер Линде на закате эпохи Дикого Запада.'},
+  {id:'g2',type:'game',title:'Mafia II',year:2010,extRating:77,hours:12,genres:['Экшен','Криминал'],publisher:'2K Games',desc:'Вито Скалетта возвращается с войны и вместе с другом Джо пытается подняться в криминальном мире.'},
+  {id:'g3',type:'game',title:'Disco Elysium',year:2019,extRating:91,hours:25,genres:['RPG'],publisher:'ZA/UM',desc:'Детективная ролевая игра про сыщика с амнезией и голосами в собственной голове.'},
+  {id:'g4',type:'game',title:'Hotline Miami',year:2012,extRating:85,hours:5,genres:['Инди','Экшен'],publisher:'Devolver Digital',desc:'Кислотный ультрадинамичный экшен в Майами 1989 года под безумный синтвейв.'}
 ];
 
 /* ===================== STATE & STORAGE ===================== */
-let activeUser = localStorage.getItem('kakaha_user') || 'dimas';
+let activeUser = 'dimas';
 let currentTheme = localStorage.getItem('kakaha_theme') || 'kakaha';
 let currentSound = localStorage.getItem('kakaha_sound') || 'poop';
 let apiKeys = {
-  tmdb: localStorage.getItem('kakaha_tmdb') || localStorage.getItem('mr_tmdb_key') || localStorage.getItem('monkeyroll_tmdb_key') || '',
-  rawg: localStorage.getItem('kakaha_rawg') || localStorage.getItem('mr_rawg_key') || localStorage.getItem('monkeyroll_rawg_key') || '',
-  cloud: localStorage.getItem('kakaha_cloud') || '',
+  tmdb: localStorage.getItem('kakaha_tmdb') || localStorage.getItem('mr_tmdb_key') || '',
+  rawg: localStorage.getItem('kakaha_rawg') || localStorage.getItem('mr_rawg_key') || '',
   steamKey: localStorage.getItem('kakaha_steam_key') || '',
   steamProxy: localStorage.getItem('kakaha_steam_proxy') || ''
 };
@@ -1127,10 +1007,226 @@ let feedFilter = 'all';
 let selectedAcItem = { wheel: null, diaryModal: null, rec: null };
 let wheelAngle = 0;
 let isSpinning = false;
-let cloudStream = null;
+let dbListening = false;
 let pendingDiaryRender = false;
 let lastSeenFeedId = '';
 
+/* ===================== AUTHENTICATION (ROLES IN FIREBASE) ===================== */
+async function loginWithGoogle() {
+  const errBox = document.getElementById('authErrBox');
+  errBox.style.display = 'none';
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await auth.signInWithPopup(provider);
+  } catch (e) {
+    errBox.textContent = 'Ошибка входа: ' + (e.message || e.code);
+    errBox.style.display = 'block';
+  }
+}
+
+async function logoutGoogle() {
+  stopRealtimeListener();
+  await auth.signOut();
+}
+
+auth.onAuthStateChanged(async user => {
+  const gate = document.getElementById('authGate');
+  const errBox = document.getElementById('authErrBox');
+  const btnIn = document.getElementById('btnGoogleLogin');
+  const btnOut = document.getElementById('btnGoogleLogoutGate');
+
+  if (!user) {
+    stopRealtimeListener();
+    gate.classList.remove('hidden');
+    errBox.style.display = 'none';
+    btnIn.style.display = 'inline-flex';
+    btnOut.style.display = 'none';
+    return;
+  }
+
+  try {
+    const snap = await db.ref('roles/' + user.uid).once('value');
+    const role = snap.val();
+    if (role !== 'dimas' && role !== 'leha') throw new Error('no-role');
+
+    activeUser = role;
+    gate.classList.add('hidden');
+    applyActiveUserUI();
+    startRealtimeListener();
+  } catch (e) {
+    stopRealtimeListener();
+    gate.classList.remove('hidden');
+    errBox.innerHTML = `🚫 Доступ закрыт. Этот аккаунт ещё не добавлен в клуб.<br><br>Твой UID для добавления в Firebase:<br><b style="color:var(--accent);user-select:all;">${esc(user.uid)}</b>`;
+    errBox.style.display = 'block';
+    btnIn.style.display = 'none';
+    btnOut.style.display = 'inline-flex';
+  }
+});
+
+function applyActiveUserUI() {
+  const u = USERS[activeUser];
+  const badge = document.getElementById('activeUserBadge');
+  badge.className = 'user-badge-name ' + activeUser;
+  badge.textContent = `${u.emoji} ${u.name}`;
+  document.getElementById('friendNameTarget').textContent = activeUser === 'dimas' ? 'Лёхе' : 'Димасу';
+  document.getElementById('bingoActiveLabel').textContent = u.name;
+  document.getElementById('daUserLabel').textContent = u.name;
+  updateSteamUI();
+  renderBacklog();
+  renderDiary();
+  renderBingo();
+  updateBadges();
+}
+
+/* ===================== REALTIME FIREBASE SYNC ===================== */
+function sanitize(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function setSyncDot(cls, title) {
+  const dot = document.getElementById('syncDot');
+  const btn = document.getElementById('syncBtn');
+  if (dot) dot.className = 'sync-dot ' + cls;
+  if (btn && title) btn.title = title;
+}
+
+function ensureStateShape() {
+  if (!Array.isArray(state.wheel)) state.wheel = [];
+  if (!Array.isArray(state.diary)) state.diary = [];
+  state.diary.forEach(d => { if (!d.users || typeof d.users !== 'object') d.users = {}; });
+  if (!Array.isArray(state.backlog)) state.backlog = [];
+  if (!Array.isArray(state.banList)) state.banList = [];
+  if (!Array.isArray(state.presets) || !state.presets.length) {
+    state.presets = [
+      { name: '🎬 Кино на вечер (6.5+)', media:'movie', slots:8, yFrom:1995, yTo:2026, minR:6.5, minV:1000, exG:[99,10402,10751], exC:['IN','TR'] },
+      { name: '💩 Трэш-рулетка (5.0+)', media:'movie', slots:10, yFrom:1985, yTo:2026, minR:5.0, minV:200, exG:[99,10402], exC:['IN'] },
+      { name: '🎮 Классика ПК (70+ MC)', media:'game', slots:8, yFrom:2004, yTo:2025, minMeta:70, platform:'4', exGG:['sports','racing'] }
+    ];
+  }
+  if (!Array.isArray(state.feed)) state.feed = [];
+  if (!state.bingo || typeof state.bingo !== 'object') state.bingo = { size: 4, weekId: '', cells: [], customTasks: [] };
+  if (!Array.isArray(state.bingo.cells)) state.bingo.cells = [];
+  if (!Array.isArray(state.bingo.customTasks)) state.bingo.customTasks = [];
+  if (!state.steamIds || typeof state.steamIds !== 'object') state.steamIds = { dimas: '', leha: '' };
+  if (!state.steam || typeof state.steam !== 'object') state.steam = { dimas: [], leha: [] };
+  if (!Array.isArray(state.steam.dimas)) state.steam.dimas = [];
+  if (!Array.isArray(state.steam.leha)) state.steam.leha = [];
+  if (state.steamProxy && !apiKeys.steamProxy) {
+    apiKeys.steamProxy = state.steamProxy;
+    localStorage.setItem('kakaha_steam_proxy', apiKeys.steamProxy);
+  }
+}
+
+function startRealtimeListener() {
+  if (dbListening) return;
+  dbListening = true;
+  setSyncDot('wait', 'Подключение к Firebase...');
+
+  clubRef.on('value', snap => {
+    const data = snap.val();
+    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+    if (!data) {
+      checkWeeklyBingo(false);
+      saveState();
+      return;
+    }
+    if (data._client === CLIENT_ID) return;
+
+    const prevFeedId = lastSeenFeedId;
+    state = {
+      ...state,
+      ...data,
+      wheel: data.wheel || [],
+      diary: data.diary || [],
+      backlog: data.backlog || [],
+      banList: data.banList || [],
+      presets: data.presets || state.presets,
+      feed: data.feed || []
+    };
+    delete state._client;
+    ensureStateShape();
+    checkWeeklyBingo(false);
+    localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+
+    const ae = document.activeElement;
+    const editingDiary = ae && ae.closest && ae.closest('#diaryList');
+    if (editingDiary) {
+      pendingDiaryRender = true;
+      updateSteamUI();
+      if (!isSpinning) { drawWheel(); renderWheelList(); }
+      renderBingo(); renderBacklog(); renderFeed(); updateBadges();
+    } else {
+      renderAll();
+    }
+
+    if (prevFeedId) notifyIfNewFriendEvent();
+    else lastSeenFeedId = state.feed[0]?.id || '';
+  }, err => {
+    setSyncDot('err', 'Нет доступа к базе: ' + (err.message || err.code));
+    toast('⚠️ Ошибка базы Firebase: проверь Rules');
+  });
+}
+
+function stopRealtimeListener() {
+  if (!dbListening) return;
+  clubRef.off();
+  dbListening = false;
+}
+
+function forceSync() {
+  clubRef.once('value').then(() => {
+    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
+    toast('☁️ Связь с Firebase в порядке!');
+  }).catch(e => {
+    setSyncDot('err', 'Ошибка: ' + e.message);
+    toast('Ошибка связи с Firebase');
+  });
+}
+
+function saveState(sections = null) {
+  state.updatedAt = Date.now();
+  localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
+  lastSeenFeedId = state.feed[0]?.id || lastSeenFeedId;
+  updateBadges();
+  renderFeed();
+  if (!auth.currentUser) return;
+
+  if (Array.isArray(sections) && sections.length) {
+    const patch = { updatedAt: state.updatedAt, _client: CLIENT_ID };
+    sections.forEach(k => { patch[k] = state[k]; });
+    clubRef.update(sanitize(patch)).then(() => setSyncDot('ok', 'Онлайн: живая синхронизация активна'))
+      .catch(() => setSyncDot('err', 'Ошибка сохранения'));
+  } else if (sections !== false) {
+    clubRef.set(sanitize({ ...state, _client: CLIENT_ID })).then(() => setSyncDot('ok', 'Онлайн: живая синхронизация активна'))
+      .catch(() => setSyncDot('err', 'Ошибка сохранения'));
+  }
+}
+
+function notifyIfNewFriendEvent() {
+  const top = state.feed[0];
+  if (!top || top.id === lastSeenFeedId) return;
+  lastSeenFeedId = top.id;
+  if (top.user && top.user !== activeUser) {
+    const u = USERS[top.user] || USERS.dimas;
+    toast(`${top.icon} ${u.name} ${top.text}`);
+    playSound('tick');
+  }
+}
+
+document.addEventListener('focusout', () => {
+  if (pendingDiaryRender) {
+    setTimeout(() => {
+      const ae = document.activeElement;
+      if (!ae || !ae.closest || !ae.closest('#diaryList')) {
+        pendingDiaryRender = false;
+        renderDiary();
+      }
+    }, 120);
+  }
+});
+
+/* ===================== WEEKLY BINGO HELPERS ===================== */
 function getCurrentWeekId() {
   const now = new Date();
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -1163,296 +1259,21 @@ function checkWeeklyBingo(shouldSave = true) {
   }
 }
 
-function ensureStateShape() {
-  if (!Array.isArray(state.wheel)) state.wheel = [];
-  if (!Array.isArray(state.diary)) state.diary = [];
-  state.diary.forEach(d => { if (!d.users || typeof d.users !== 'object') d.users = {}; });
-  if (!Array.isArray(state.backlog)) state.backlog = [];
-  if (!Array.isArray(state.banList)) state.banList = [];
-  if (!Array.isArray(state.presets)) state.presets = [];
-  if (!Array.isArray(state.feed)) state.feed = [];
-  if (!state.bingo || typeof state.bingo !== 'object') state.bingo = { size: 4, weekId: '', cells: [], customTasks: [] };
-  if (!Array.isArray(state.bingo.cells)) state.bingo.cells = [];
-  if (!Array.isArray(state.bingo.customTasks)) state.bingo.customTasks = [];
-  if (!state.steamIds || typeof state.steamIds !== 'object') state.steamIds = { dimas: '', leha: '' };
-  if (!state.steam || typeof state.steam !== 'object') state.steam = { dimas: [], leha: [] };
-  if (!Array.isArray(state.steam.dimas)) state.steam.dimas = [];
-  if (!Array.isArray(state.steam.leha)) state.steam.leha = [];
-  if (state.steamProxy && !apiKeys.steamProxy) {
-    apiKeys.steamProxy = state.steamProxy;
-    localStorage.setItem('kakaha_steam_proxy', apiKeys.steamProxy);
-  }
-}
-
-function loadLocalState() {
-  const saved = localStorage.getItem('kakaha_state_v5');
-  if (saved) {
-    try { state = { ...state, ...JSON.parse(saved) }; } catch(e) {}
-  } else if (state.wheel.length === 0) {
-    state.wheel = LOCAL_DB.slice(0, 6).map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
-  }
-  ensureStateShape();
-  checkWeeklyBingo(false);
-  lastSeenFeedId = state.feed[0]?.id || '';
-}
-
-function saveState(sections = null) {
-  state.updatedAt = Date.now();
-  localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
-  lastSeenFeedId = state.feed[0]?.id || lastSeenFeedId;
-  updateBadges();
-  renderFeed();
-  if (!apiKeys.cloud) return;
-  if (Array.isArray(sections) && sections.length) patchCloud(sections);
-  else if (sections !== false) pushCloud();
-}
-
-/* ===================== LIVE CLOUD SYNC (FIREBASE SSE + PATCH) ===================== */
-function getCloudEndpoint() {
-  if (!apiKeys.cloud) return '';
-  let u = apiKeys.cloud.trim().replace(/\/+$/, '');
-  if (!u.endsWith('.json')) u += '/kakaha_club.json';
-  return u;
-}
-
-function setSyncDot(cls, title) {
-  const dot = document.getElementById('syncDot');
-  const btn = document.getElementById('syncBtn');
-  if (dot) dot.className = 'sync-dot ' + cls;
-  if (btn && title) btn.title = title;
-}
-
-async function pushCloud() {
-  const url = getCloudEndpoint();
-  if (!url) return;
-  try {
-    const payload = { ...state, _client: CLIENT_ID };
-    const r = await fetch(url, { method: 'PUT', body: JSON.stringify(payload) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
-  } catch(e) { setSyncDot('err', 'Ошибка отправки в облако'); }
-}
-
-async function patchCloud(sections) {
-  const url = getCloudEndpoint();
-  if (!url) return;
-  try {
-    const payload = { updatedAt: state.updatedAt, _client: CLIENT_ID };
-    sections.forEach(k => { payload[k] = state[k]; });
-    const r = await fetch(url, { method: 'PATCH', body: JSON.stringify(payload) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
-  } catch(e) { setSyncDot('err', 'Ошибка отправки в облако'); }
-}
-
-function notifyIfNewFriendEvent() {
-  const top = state.feed[0];
-  if (!top || top.id === lastSeenFeedId) return;
-  lastSeenFeedId = top.id;
-  if (top.user && top.user !== activeUser) {
-    const u = USERS[top.user] || USERS.dimas;
-    toast(`${top.icon} ${u.name} ${top.text}`);
-    playSound('tick');
-  }
-}
-
-function renderChangedSections(keys) {
-  const set = new Set(keys);
-  if (set.has('wheel') && !isSpinning) { drawWheel(); renderWheelList(); }
-  if (set.has('diary')) {
-    const ae = document.activeElement;
-    const editingDiary = ae && ae.closest && ae.closest('#diaryList');
-    if (editingDiary) pendingDiaryRender = true;
-    else renderDiary();
-    renderStats();
-  }
-  if (set.has('bingo')) renderBingo();
-  if (set.has('backlog')) renderBacklog();
-  if (set.has('banList')) renderBanList();
-  if (set.has('presets')) renderPresets();
-  if (set.has('steam') || set.has('steamIds') || set.has('steamProxy')) {
-    updateSteamUI();
-    renderDiary();
-    renderBacklog();
-  }
-  if (set.has('feed')) {
-    renderFeed();
-    notifyIfNewFriendEvent();
-  }
-  updateBadges();
-}
-
-function applyRemotePatch(path, data, isFullPut) {
-  if (path === '/') {
-    if (!data) {
-      pushCloud();
-      return;
-    }
-    if (data._client === CLIENT_ID) return;
-    if (isFullPut) {
-      if ((data.updatedAt || 0) < (state.updatedAt || 0)) {
-        pushCloud();
-        return;
-      }
-      const prevFeedId = lastSeenFeedId;
-      state = {
-        ...state,
-        ...data,
-        wheel: data.wheel || [],
-        diary: data.diary || [],
-        backlog: data.backlog || [],
-        banList: data.banList || [],
-        presets: data.presets || state.presets,
-        feed: data.feed || []
-      };
-      delete state._client;
-      ensureStateShape();
-      checkWeeklyBingo(false);
-      localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
-      renderAll();
-      if (prevFeedId) notifyIfNewFriendEvent();
-      else lastSeenFeedId = state.feed[0]?.id || '';
-      return;
-    }
-    // Partial PATCH at root
-    const changed = [];
-    Object.keys(data).forEach(k => {
-      if (k === '_client') return;
-      state[k] = data[k];
-      changed.push(k);
-    });
-    ensureStateShape();
-    localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
-    renderChangedSections(changed);
-    return;
-  }
-
-  // Sub-path update (e.g. "/bingo" or "/diary")
-  const parts = path.split('/').filter(Boolean);
-  if (!parts.length) return;
-  let ref = state;
-  for (let i = 0; i < parts.length - 1; i++) {
-    if (!ref[parts[i]] || typeof ref[parts[i]] !== 'object') ref[parts[i]] = {};
-    ref = ref[parts[i]];
-  }
-  ref[parts[parts.length - 1]] = data;
-  ensureStateShape();
-  localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
-  renderChangedSections([parts[0]]);
-}
-
-function stopLiveSync() {
-  if (cloudStream) {
-    try { cloudStream.close(); } catch(e) {}
-    cloudStream = null;
-  }
-}
-
-function startLiveSync() {
-  stopLiveSync();
-  const url = getCloudEndpoint();
-  if (!url) {
-    setSyncDot('', 'Облако не подключено');
-    return;
-  }
-  if (typeof EventSource === 'undefined') {
-    syncCloud(false);
-    return;
-  }
-  setSyncDot('wait', 'Подключение к облаку...');
-  try {
-    cloudStream = new EventSource(url);
-    cloudStream.onopen = () => {
-      setSyncDot('ok', 'Онлайн: живая синхронизация активна');
-    };
-    cloudStream.addEventListener('put', e => {
-      try {
-        const msg = JSON.parse(e.data);
-        setSyncDot('ok', 'Онлайн: живая синхронизация активна');
-        applyRemotePatch(msg.path, msg.data, true);
-      } catch(err) {}
-    });
-    cloudStream.addEventListener('patch', e => {
-      try {
-        const msg = JSON.parse(e.data);
-        setSyncDot('ok', 'Онлайн: живая синхронизация активна');
-        applyRemotePatch(msg.path, msg.data, false);
-      } catch(err) {}
-    });
-    cloudStream.onerror = () => {
-      setSyncDot('err', 'Связь с облаком прервалась — переподключаюсь...');
-    };
-  } catch(e) {
-    setSyncDot('err', 'Не удалось запустить живую синхронизацию');
-  }
-}
-
-async function syncCloud(manual = false) {
-  const url = getCloudEndpoint();
-  if (!url) {
-    setSyncDot('', 'Облако не подключено');
-    if (manual) toast('Облако не подключено — зайди в «🔌 API & Облако»');
-    return;
-  }
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const remote = await res.json();
-    if (!remote) {
-      await pushCloud();
-      if (manual) toast('☁️ Локальные данные загружены в облако!');
-    } else if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
-      state = { ...state, ...remote };
-      delete state._client;
-      ensureStateShape();
-      checkWeeklyBingo(false);
-      localStorage.setItem('kakaha_state_v5', JSON.stringify(state));
-      renderAll();
-      if (manual) toast('☁️ Подтянули свежие данные из облака!');
-    } else {
-      checkWeeklyBingo(false);
-      await pushCloud();
-      if (manual) toast('☁️ Всё синхронизировано!');
-    }
-    setSyncDot('ok', 'Онлайн: живая синхронизация активна');
-    if (!cloudStream || cloudStream.readyState === EventSource.CLOSED) startLiveSync();
-  } catch(e) {
-    setSyncDot('err', 'Ошибка подключения к облаку');
-    if (manual) toast('Ошибка облака: проверь ссылку Firebase и правила доступа');
-  }
-}
-
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && apiKeys.cloud) {
-    if (!cloudStream || cloudStream.readyState === EventSource.CLOSED) startLiveSync();
-  }
-});
-
-document.addEventListener('focusout', () => {
-  if (pendingDiaryRender) {
-    setTimeout(() => {
-      const ae = document.activeElement;
-      if (!ae || !ae.closest || !ae.closest('#diaryList')) {
-        pendingDiaryRender = false;
-        renderDiary();
-      }
-    }, 120);
-  }
-});
-
 /* ===================== STEAM INTEGRATION ===================== */
 function normTitle(s) {
-  return String(s || '')
-    .toLowerCase()
-    .replace(/[™®©:–—\-_'’".,!?()]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return String(s || '').toLowerCase().replace(/[™®©:–—\-_'’".,!?()]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function fmtHours(mins) {
   const h = (Number(mins) || 0) / 60;
   if (h === 0) return '0 ч.';
   return (h < 10 ? h.toFixed(1) : Math.round(h)) + ' ч.';
+}
+
+function fmtHoursNum(h) {
+  const n = Number(h);
+  if (!n || isNaN(n)) return '';
+  return (n < 10 ? +n.toFixed(1) : Math.round(n)) + ' ч.';
 }
 
 function findSteamGame(userKey, itemOrTitle) {
@@ -1501,29 +1322,24 @@ function steamGameToMedia(g) {
     genres: ['Steam'],
     extRating: '',
     url: `https://store.steampowered.com/app/${g.id}/`,
-    steamMins: g.mins || 0
+    steamMins: g.mins || 0,
+    hours: g.mins ? +(g.mins / 60).toFixed(1) : ''
   };
 }
 
 async function fetchViaCorsProxy(targetUrl) {
   const custom = (apiKeys.steamProxy || state.steamProxy || '').trim().replace(/\/+$/, '');
   const proxies = [];
-  if (custom) {
-    proxies.push(u => `${custom}/?url=${encodeURIComponent(u)}`);
-  }
+  if (custom) proxies.push(u => `${custom}/?url=${encodeURIComponent(u)}`);
   proxies.push(
     u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
-    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-    u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`
   );
   let lastErr = null;
   for (const make of proxies) {
     try {
       const r = await fetch(make(targetUrl));
-      if (r.ok) {
-        const text = await r.text();
-        return JSON.parse(text);
-      }
+      if (r.ok) return JSON.parse(await r.text());
       lastErr = new Error('HTTP ' + r.status);
     } catch (e) { lastErr = e; }
   }
@@ -1554,16 +1370,11 @@ async function resolveSteamId64(raw, key) {
 async function fetchUserSteamLibrary(rawInput, key) {
   const id64 = await resolveSteamId64(rawInput, key);
   if (!id64) return [];
-  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${encodeURIComponent(key)}&steamid=${encodeURIComponent(id64)}&include_appinfo=1&format=json`;
+  const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${encodeURIComponent(key)}&steamid=${encodeURIComponent(id64)}&include_appinfo=1&include_played_free_games=1&format=json`;
   const data = await fetchViaCorsProxy(url);
   const games = data?.response?.games;
-  if (!Array.isArray(games)) {
-    throw new Error('Список игр пуст или скрыт настройками приватности Steam');
-  }
-  return games
-    .filter(g => g.appid && g.name)
-    .map(g => ({ id: g.appid, title: g.name, mins: g.playtime_forever || 0 }))
-    .sort((a, b) => b.mins - a.mins);
+  if (!Array.isArray(games)) throw new Error('Список игр пуст или скрыт приватностью Steam');
+  return games.filter(g => g.appid && g.name).map(g => ({ id: g.appid, title: g.name, mins: g.playtime_forever || 0 })).sort((a, b) => b.mins - a.mins);
 }
 
 async function syncSteamLibraries() {
@@ -1572,7 +1383,7 @@ async function syncSteamLibraries() {
   const dIn = document.getElementById('setSteamDimas').value.trim();
   const lIn = document.getElementById('setSteamLeha').value.trim();
   if (!key) { toast('Вставь Steam Web API Key!'); return; }
-  if (!dIn && !lIn) { toast('Укажи хотя бы один Steam ID или ссылку!'); return; }
+  if (!dIn && !lIn) { toast('Укажи хотя бы один Steam ID!'); return; }
 
   apiKeys.steamProxy = proxy;
   apiKeys.steamKey = key;
@@ -1583,23 +1394,17 @@ async function syncSteamLibraries() {
 
   const btn = document.getElementById('btnSyncSteam');
   const prevTxt = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = '⏳ Загружаю...';
+  btn.disabled = true; btn.textContent = '⏳ Загружаю...';
 
-  const loaded = [];
-  const errs = [];
+  const loaded = [], errs = [];
   try {
     if (dIn) {
-      try {
-        state.steam.dimas = await fetchUserSteamLibrary(dIn, key);
-        loaded.push(`Димас: ${state.steam.dimas.length}`);
-      } catch (e) { errs.push('Димас: ' + e.message); }
+      try { state.steam.dimas = await fetchUserSteamLibrary(dIn, key); loaded.push(`Димас: ${state.steam.dimas.length}`); }
+      catch (e) { errs.push('Димас: ' + e.message); }
     }
     if (lIn) {
-      try {
-        state.steam.leha = await fetchUserSteamLibrary(lIn, key);
-        loaded.push(`Лёха: ${state.steam.leha.length}`);
-      } catch (e) { errs.push('Лёха: ' + e.message); }
+      try { state.steam.leha = await fetchUserSteamLibrary(lIn, key); loaded.push(`Лёха: ${state.steam.leha.length}`); }
+      catch (e) { errs.push('Лёха: ' + e.message); }
     }
     if (loaded.length) {
       logEvent('🎮', `обновил библиотеки Steam (${loaded.join(', ')})`);
@@ -1607,13 +1412,9 @@ async function syncSteamLibraries() {
       renderAll();
       toast('✅ Steam загружен: ' + loaded.join(' • '));
     }
-    if (errs.length) {
-      toast('⚠️ ' + errs.join(' | '));
-    }
+    if (errs.length) toast('⚠️ ' + errs.join(' | '));
   } finally {
-    btn.disabled = false;
-    btn.textContent = prevTxt;
-    updateSteamUI();
+    btn.disabled = false; btn.textContent = prevTxt; updateSteamUI();
   }
 }
 
@@ -1624,18 +1425,14 @@ function syncSteamOnlyCheckbox(checked, fromWheel) {
   if (sub) sub.style.opacity = checked ? '0.45' : '1';
   if (fromWheel && checked) {
     const fMedia = document.getElementById('fMediaType');
-    if (fMedia.value === 'movie') {
-      fMedia.value = 'game';
-      toggleFilterBoxes();
-    }
+    if (fMedia.value === 'movie') { fMedia.value = 'game'; toggleFilterBoxes(); }
   }
 }
 
 function updateSteamUI() {
   ensureStateShape();
   const myCnt = (state.steam[activeUser] || []).length;
-  const dCnt = state.steam.dimas.length;
-  const lCnt = state.steam.leha.length;
+  const dCnt = state.steam.dimas.length, lCnt = state.steam.leha.length;
   const wEl = document.getElementById('wheelSteamCnt');
   const fEl = document.getElementById('filterSteamCnt');
   if (wEl) wEl.textContent = myCnt ? `(${myCnt})` : '(не привязан)';
@@ -1653,19 +1450,11 @@ function updateFriendSteamHint() {
   if (!box) return;
   const type = document.getElementById('recType').value;
   const val = document.getElementById('recInput').value.trim();
-  if (type !== 'game' || val.length < 2) {
-    box.className = 'steam-hint';
-    box.innerHTML = '';
-    return;
-  }
+  if (type !== 'game' || val.length < 2) { box.className = 'steam-hint'; box.innerHTML = ''; return; }
   const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
   const fName = friend === 'leha' ? 'Лёхи' : 'Димаса';
   const fLib = state.steam[friend] || [];
-  if (!fLib.length) {
-    box.className = 'steam-hint show miss';
-    box.textContent = `ℹ️ Библиотека Steam у ${fName} не привязана`;
-    return;
-  }
+  if (!fLib.length) { box.className = 'steam-hint show miss'; box.textContent = `ℹ️ Библиотека Steam у ${fName} не привязана`; return; }
   const exact = selectedAcItem.rec ? findSteamGame(friend, selectedAcItem.rec) : findSteamGame(friend, val);
   if (exact) {
     box.className = 'steam-hint show has';
@@ -1693,8 +1482,7 @@ function getCtx() {
 function playSound(kind) {
   if (currentSound === 'off') return;
   try {
-    const ctx = getCtx();
-    const now = ctx.currentTime;
+    const ctx = getCtx(), now = ctx.currentTime;
     if (kind === 'tick') {
       const o = ctx.createOscillator(), g = ctx.createGain();
       if (currentSound === 'poop') {
@@ -1756,22 +1544,6 @@ function logEvent(icon, text) {
   if (state.feed.length > 60) state.feed.length = 60;
 }
 
-function setUser(u) {
-  activeUser = u;
-  localStorage.setItem('kakaha_user', u);
-  document.getElementById('btnUserDimas').className = 'user-btn' + (u === 'dimas' ? ' active-dimas' : '');
-  document.getElementById('btnUserLeha').className = 'user-btn' + (u === 'leha' ? ' active-leha' : '');
-  document.getElementById('friendNameTarget').textContent = u === 'dimas' ? 'Лёхе' : 'Димасу';
-  document.getElementById('bingoActiveLabel').textContent = USERS[u].name;
-  document.getElementById('daUserLabel').textContent = USERS[u].name;
-  updateSteamUI();
-  renderBacklog();
-  renderDiary();
-  renderBingo();
-  updateBadges();
-  toast(`${USERS[u].emoji} Теперь за пультом ${USERS[u].name}`);
-}
-
 function setTheme(t) {
   currentTheme = t;
   document.body.setAttribute('data-theme', t);
@@ -1801,7 +1573,6 @@ function openModal(id) {
   if (id === 'settingsModal') {
     document.getElementById('setTmdb').value = apiKeys.tmdb;
     document.getElementById('setRawg').value = apiKeys.rawg;
-    document.getElementById('setCloud').value = apiKeys.cloud;
     document.getElementById('setSteamProxy').value = apiKeys.steamProxy || state.steamProxy || '';
     document.getElementById('setSteamKey').value = apiKeys.steamKey;
     document.getElementById('setSteamDimas').value = state.steamIds?.dimas || '';
@@ -1813,10 +1584,8 @@ function openModal(id) {
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
 function saveSettings() {
-  const prevCloud = apiKeys.cloud;
   apiKeys.tmdb = document.getElementById('setTmdb').value.trim();
   apiKeys.rawg = document.getElementById('setRawg').value.trim();
-  apiKeys.cloud = document.getElementById('setCloud').value.trim();
   apiKeys.steamProxy = document.getElementById('setSteamProxy').value.trim().replace(/\/+$/, '');
   apiKeys.steamKey = document.getElementById('setSteamKey').value.trim();
   state.steamProxy = apiKeys.steamProxy;
@@ -1826,18 +1595,11 @@ function saveSettings() {
   };
   localStorage.setItem('kakaha_tmdb', apiKeys.tmdb);
   localStorage.setItem('kakaha_rawg', apiKeys.rawg);
-  localStorage.setItem('kakaha_cloud', apiKeys.cloud);
   localStorage.setItem('kakaha_steam_proxy', apiKeys.steamProxy);
   localStorage.setItem('kakaha_steam_key', apiKeys.steamKey);
   closeModal('settingsModal');
+  saveState(['steamIds', 'steamProxy']);
   toast('Настройки сохранены!');
-  if (apiKeys.cloud) {
-    if (apiKeys.cloud !== prevCloud) startLiveSync();
-    else saveState(['steamIds', 'steamProxy']);
-  } else {
-    stopLiveSync();
-    setSyncDot('', 'Облако не подключено');
-  }
 }
 
 function updateBadges() {
@@ -1855,12 +1617,10 @@ function relTime(ts) {
   if (diff < 86400) return Math.floor(diff/3600) + ' ч назад';
   return new Date(ts).toLocaleDateString('ru-RU');
 }
-function fmtDate(ts) {
-  if (!ts) return '—';
-  return new Date(ts).toLocaleDateString('ru-RU');
-}
+function fmtDate(ts) { return ts ? new Date(ts).toLocaleDateString('ru-RU') : '—'; }
+function typeIcon(t) { return (TYPE_META[t] || TYPE_META.movie).icon; }
 
-/* ===================== LIVE API & AUTOCOMPLETE ===================== */
+/* ===================== LIVE API, DETAILS & AUTOCOMPLETE ===================== */
 async function searchMedia(query, type) {
   query = query.trim();
   if (query.length < 2) return [];
@@ -1868,8 +1628,7 @@ async function searchMedia(query, type) {
   const seen = new Set();
 
   if (type === 'game') {
-    const mySteam = searchSteamGames(activeUser, query, 4);
-    mySteam.forEach(g => {
+    searchSteamGames(activeUser, query, 4).forEach(g => {
       const m = steamGameToMedia(g);
       m._fromSteam = true;
       results.push(m);
@@ -1883,15 +1642,37 @@ async function searchMedia(query, type) {
       if (r.ok) {
         const d = await r.json();
         (d.results || []).slice(0, 6).forEach(m => results.push({
-          id: 'tmdb_' + m.id, type: 'movie', title: m.title || m.original_title,
+          id: 'tmdb_' + m.id, tmdbId: m.id, type: 'movie', title: m.title || m.original_title,
           year: (m.release_date || '').slice(0,4),
           poster: m.poster_path ? 'https://image.tmdb.org/t/p/w185' + m.poster_path : '',
           desc: m.overview || '', extRating: m.vote_average ? +m.vote_average.toFixed(1) : '',
-          genres: [], url: `https://www.themoviedb.org/movie/${m.id}`
+          genres: [], countries: [], url: `https://www.themoviedb.org/movie/${m.id}`
         }));
       }
     } catch(e) {}
   }
+
+  if ((type === 'series' || type === 'anime') && apiKeys.tmdb) {
+    try {
+      const r = await fetch(`https://api.themoviedb.org/3/search/tv?api_key=${encodeURIComponent(apiKeys.tmdb)}&language=ru-RU&query=${encodeURIComponent(query)}`);
+      if (r.ok) {
+        const d = await r.json();
+        let list = d.results || [];
+        if (type === 'anime') {
+          const anim = list.filter(x => (x.genre_ids || []).includes(16));
+          if (anim.length) list = anim;
+        }
+        list.slice(0, 6).forEach(m => results.push({
+          id: 'tmdb_tv_' + m.id, tmdbId: m.id, type, title: m.name || m.original_name,
+          year: (m.first_air_date || '').slice(0,4),
+          poster: m.poster_path ? 'https://image.tmdb.org/t/p/w185' + m.poster_path : '',
+          desc: m.overview || '', extRating: m.vote_average ? +m.vote_average.toFixed(1) : '',
+          genres: [], countries: m.origin_country || [], url: `https://www.themoviedb.org/tv/${m.id}`
+        }));
+      }
+    } catch(e) {}
+  }
+
   if (type === 'game' && apiKeys.rawg) {
     try {
       const r = await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(apiKeys.rawg)}&search=${encodeURIComponent(query)}&page_size=6`);
@@ -1900,21 +1681,89 @@ async function searchMedia(query, type) {
         (d.results || []).forEach(g => {
           if (seen.has(normTitle(g.name))) return;
           results.push({
-            id: 'rawg_' + g.id, type: 'game', title: g.name,
+            id: 'rawg_' + g.id, rawgId: g.id, type: 'game', title: g.name,
             year: (g.released || '').slice(0,4),
             poster: g.background_image || '',
             desc: '', extRating: g.metacritic || (g.rating ? Math.round(g.rating*20) : ''),
-            genres: (g.genres || []).map(x => x.name), url: `https://rawg.io/games/${g.slug}`
+            hours: g.playtime || '',
+            genres: (g.genres || []).map(x => x.name),
+            tags: (g.tags || []).slice(0, 10).map(x => x.slug),
+            url: `https://rawg.io/games/${g.slug}`
           });
         });
       }
     } catch(e) {}
   }
+
   if (!results.length) {
     const q = query.toLowerCase();
     LOCAL_DB.filter(x => x.type === type && x.title.toLowerCase().includes(q)).slice(0, 6).forEach(x => results.push({...x}));
   }
   return results.slice(0, 8);
+}
+
+async function enrichMediaDetails(item) {
+  if (!item) return item;
+  const copy = { ...item };
+  try {
+    if (copy.type === 'movie' && apiKeys.tmdb && (copy.tmdbId || String(copy.id).startsWith('tmdb_'))) {
+      const tid = copy.tmdbId || String(copy.id).replace('tmdb_', '');
+      const r = await fetch(`https://api.themoviedb.org/3/movie/${tid}?api_key=${encodeURIComponent(apiKeys.tmdb)}&language=ru-RU`);
+      if (r.ok) {
+        const d = await r.json();
+        copy.runtime = d.runtime || 0;
+        copy.hours = d.runtime ? +(d.runtime / 60).toFixed(1) : '';
+        copy.genres = (d.genres || []).map(g => g.name);
+        copy.countries = (d.production_countries || []).map(c => c.iso_3166_1);
+        if (d.vote_average) copy.extRating = +d.vote_average.toFixed(1);
+      }
+    } else if ((copy.type === 'series' || copy.type === 'anime') && apiKeys.tmdb && (copy.tmdbId || String(copy.id).startsWith('tmdb_tv_'))) {
+      const tid = copy.tmdbId || String(copy.id).replace('tmdb_tv_', '');
+      const r = await fetch(`https://api.themoviedb.org/3/tv/${tid}?api_key=${encodeURIComponent(apiKeys.tmdb)}&language=ru-RU`);
+      if (r.ok) {
+        const d = await r.json();
+        const eps = d.number_of_episodes || 0;
+        const epMin = (Array.isArray(d.episode_run_time) && d.episode_run_time[0])
+          || d.last_episode_to_air?.runtime
+          || (copy.type === 'anime' ? 24 : 45);
+        copy.episodes = eps;
+        copy.epRuntime = epMin;
+        copy.hours = eps ? +((eps * epMin) / 60).toFixed(1) : '';
+        copy.genres = (d.genres || []).map(g => g.name);
+        copy.countries = d.origin_country || [];
+        if (d.vote_average) copy.extRating = +d.vote_average.toFixed(1);
+      }
+    } else if (copy.type === 'game') {
+      const st = findSteamGame(activeUser, copy);
+      if (st && st.mins) copy.hours = +(st.mins / 60).toFixed(1);
+      if (apiKeys.rawg) {
+        let rid = copy.rawgId || (String(copy.id).startsWith('rawg_') ? String(copy.id).replace('rawg_', '') : '');
+        if (!rid) {
+          const sr = await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(apiKeys.rawg)}&search=${encodeURIComponent(copy.title)}&page_size=1`);
+          if (sr.ok) {
+            const sd = await sr.json();
+            if (sd.results?.[0]) {
+              rid = sd.results[0].id;
+              if (!copy.year && sd.results[0].released) copy.year = sd.results[0].released.slice(0,4);
+              if (!copy.hours && sd.results[0].playtime) copy.hours = sd.results[0].playtime;
+            }
+          }
+        }
+        if (rid) {
+          const gr = await fetch(`https://api.rawg.io/api/games/${rid}?key=${encodeURIComponent(apiKeys.rawg)}`);
+          if (gr.ok) {
+            const gd = await gr.json();
+            copy.genres = (gd.genres || []).map(x => x.name);
+            copy.tags = (gd.tags || []).slice(0, 12).map(x => x.slug);
+            copy.publisher = (gd.publishers || [])[0]?.name || '';
+            if (!copy.year && gd.released) copy.year = gd.released.slice(0,4);
+            if (!copy.hours && gd.playtime) copy.hours = gd.playtime;
+          }
+        }
+      }
+    }
+  } catch (e) {}
+  return copy;
 }
 
 function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
@@ -1932,7 +1781,7 @@ function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
       if (!items.length) { box.classList.remove('open'); return; }
       box.innerHTML = items.map((it, idx) => `
         <div class="ac-item" data-idx="${idx}">
-          ${it.poster ? `<img src="${esc(it.poster)}">` : `<div class="poster-sm">${it.type==='movie'?'🎬':'🎮'}</div>`}
+          ${it.poster ? `<img src="${esc(it.poster)}">` : `<div class="poster-sm">${typeIcon(it.type)}</div>`}
           <div style="min-width:0;flex:1;">
             <div style="font-weight:700;font-size:13px;">${esc(it.title)}</div>
             <div class="muted" style="font-size:11px;">
@@ -1942,12 +1791,28 @@ function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
         </div>
       `).join('');
       box.querySelectorAll('.ac-item').forEach(el => {
-        el.onclick = () => {
+        el.onclick = async () => {
           const picked = items[+el.dataset.idx];
           selectedAcItem[slotKey] = picked;
           inp.value = picked.title;
           box.classList.remove('open');
           if (slotKey === 'rec') updateFriendSteamHint();
+          if (slotKey === 'diaryModal') {
+            const stEl = document.getElementById('daMetaStatus');
+            stEl.style.display = 'block';
+            stEl.textContent = '⏳ Подтягиваю длительность и метаданные...';
+            const rich = await enrichMediaDetails(picked);
+            selectedAcItem.diaryModal = rich;
+            if (rich.hours) document.getElementById('daHours').value = rich.hours;
+            if (rich.episodes) document.getElementById('daEpisodes').value = rich.episodes;
+            const infoParts = [];
+            if (rich.hours) infoParts.push(`⏱️ ${rich.hours} ч.`);
+            if (rich.episodes) infoParts.push(`🎞️ ${rich.episodes} сер.`);
+            if (rich.genres?.length) infoParts.push(rich.genres.slice(0,3).join(', '));
+            if (rich.publisher) infoParts.push(`🏢 ${rich.publisher}`);
+            stEl.textContent = infoParts.length ? '✅ Подтянуто: ' + infoParts.join(' • ') : '';
+            if (!infoParts.length) stEl.style.display = 'none';
+          }
         };
       });
       box.classList.add('open');
@@ -1956,6 +1821,7 @@ function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
   document.addEventListener('click', e => { if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.remove('open'); });
 }
 
+/* ===================== WHEEL & FILTERS ===================== */
 async function fetchPoolFromFilters() {
   const media = document.getElementById('fMediaType').value;
   const slots = +document.getElementById('fSlots').value;
@@ -1966,13 +1832,7 @@ async function fetchPoolFromFilters() {
 
   const bannedIds = new Set(state.banList.map(b => b.id));
   const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => normTitle(d.title)));
-  const allow = it => {
-    if (bannedIds.has(it.id)) return false;
-    if (antiRepeat && diaryTitles.has(normTitle(it.title))) return false;
-    return true;
-  };
-
-  let pool = [];
+  const allow = it => !bannedIds.has(it.id) && (!antiRepeat || !diaryTitles.has(normTitle(it.title)));
 
   async function pullMovies(need) {
     if (apiKeys.tmdb) {
@@ -1984,34 +1844,28 @@ async function fetchPoolFromFilters() {
         const r1 = await fetch(base + '&page=1');
         if (r1.ok) {
           const d1 = await r1.json();
-          const maxP = Math.min(d1.total_pages || 1, 200);
-          const randP = Math.floor(Math.random() * maxP) + 1;
+          const randP = Math.floor(Math.random() * Math.min(d1.total_pages || 1, 200)) + 1;
           const r2 = await fetch(base + '&page=' + randP);
           const d2 = r2.ok ? await r2.json() : d1;
-          const arr = (d2.results || []).map(m => ({
-            id: 'tmdb_' + m.id, type: 'movie', title: m.title || m.original_title,
+          return shuffle((d2.results || []).map(m => ({
+            id: 'tmdb_' + m.id, tmdbId: m.id, type: 'movie', title: m.title || m.original_title,
             year: (m.release_date || '').slice(0,4),
             poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342' + m.poster_path : '',
             desc: m.overview || '', extRating: m.vote_average ? +m.vote_average.toFixed(1) : '',
             genres: [], url: `https://www.themoviedb.org/movie/${m.id}`
-          })).filter(allow);
-          return shuffle(arr).slice(0, need);
+          })).filter(allow)).slice(0, need);
         }
-      } catch(e) { toast('TMDB не ответил (возможно нужен VPN) — беру локальную базу'); }
+      } catch(e) { toast('TMDB не ответил — беру локальную базу'); }
     }
     const minR = +document.getElementById('fMinRating').value || 0;
-    return shuffle(LOCAL_DB.filter(x => x.type==='movie' && x.year>=yFrom && x.year<=yTo && x.extRating>=minR && !excludedCountries.has(x.country) && allow(x))).slice(0, need);
+    return shuffle(LOCAL_DB.filter(x => x.type==='movie' && x.year>=yFrom && x.year<=yTo && x.extRating>=minR && allow(x))).slice(0, need);
   }
 
   async function pullGames(need) {
     if (steamOnly) {
       const lib = state.steam[activeUser] || [];
-      if (!lib.length) {
-        toast(`Сначала загрузи библиотеку Steam для ${USERS[activeUser].name} в «🔌 API & Облако»!`);
-        return [];
-      }
-      const mapped = lib.map(steamGameToMedia).filter(allow);
-      return shuffle(mapped).slice(0, need);
+      if (!lib.length) { toast(`Сначала загрузи библиотеку Steam для ${USERS[activeUser].name}!`); return []; }
+      return shuffle(lib.map(steamGameToMedia).filter(allow)).slice(0, need);
     }
     if (apiKeys.rawg) {
       try {
@@ -2024,11 +1878,10 @@ async function fetchPoolFromFilters() {
         if (r.ok) {
           const d = await r.json();
           const arr = (d.results || []).filter(g => !(g.genres||[]).some(gg => excludedGameGenres.has(gg.slug))).map(g => ({
-            id: 'rawg_' + g.id, type: 'game', title: g.name,
-            year: (g.released || '').slice(0,4),
-            poster: g.background_image || '', desc: '',
-            extRating: g.metacritic || '', genres: (g.genres||[]).map(x=>x.name),
-            url: `https://rawg.io/games/${g.slug}`
+            id: 'rawg_' + g.id, rawgId: g.id, type: 'game', title: g.name,
+            year: (g.released || '').slice(0,4), poster: g.background_image || '', desc: '',
+            extRating: g.metacritic || '', hours: g.playtime || '',
+            genres: (g.genres||[]).map(x=>x.name), url: `https://rawg.io/games/${g.slug}`
           })).filter(allow);
           if (arr.length) return shuffle(arr).slice(0, need);
         }
@@ -2038,17 +1891,11 @@ async function fetchPoolFromFilters() {
     return shuffle(LOCAL_DB.filter(x => x.type==='game' && x.year>=yFrom && x.year<=yTo && x.extRating>=minM && allow(x))).slice(0, need);
   }
 
-  if (steamOnly && media === 'movie') {
-    pool = await pullGames(slots);
-  } else if (media === 'movie') {
-    pool = await pullMovies(slots);
-  } else if (media === 'game') {
-    pool = await pullGames(slots);
-  } else {
-    const half = Math.ceil(slots / 2);
-    pool = shuffle([...(await pullMovies(half)), ...(await pullGames(slots - half))]);
-  }
-  return pool;
+  if (steamOnly && media === 'movie') return await pullGames(slots);
+  if (media === 'movie') return await pullMovies(slots);
+  if (media === 'game') return await pullGames(slots);
+  const half = Math.ceil(slots / 2);
+  return shuffle([...(await pullMovies(half)), ...(await pullGames(slots - half))]);
 }
 
 function shuffle(a) {
@@ -2060,51 +1907,33 @@ function shuffle(a) {
   return arr;
 }
 
-/* ===================== WHEEL ===================== */
 const SLICE_PALETTE = ['#a16207','#65a30d','#0f766e','#b45309','#4d7c0f','#0369a1','#9a3412','#3f6212','#7c2d12','#15803d','#0e7490','#854d0e'];
 
 function drawWheel() {
-  const cv = document.getElementById('wheelCanvas');
-  const ctx = cv.getContext('2d');
+  const cv = document.getElementById('wheelCanvas'), ctx = cv.getContext('2d');
   const cx = cv.width / 2, cy = cv.height / 2, r = cx - 8;
   ctx.clearRect(0, 0, cv.width, cv.height);
-
   if (!state.wheel.length) {
-    ctx.fillStyle = '#281e18';
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#281e18'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = '#b39c8d'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('💩 Колесо пустое!', cx, cy);
     return;
   }
-
   const totalW = state.wheel.reduce((s, it) => s + (it.weight || 1), 0);
   let cur = wheelAngle - Math.PI / 2;
-
   state.wheel.forEach((it, idx) => {
     const slice = ((it.weight || 1) / totalW) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, r, cur, cur + slice);
-    ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, cur, cur + slice); ctx.closePath();
     ctx.fillStyle = it.addedBy === 'dimas' ? '#166534' : (it.addedBy === 'leha' ? '#075985' : SLICE_PALETTE[idx % SLICE_PALETTE.length]);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2; ctx.stroke();
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(cur + slice / 2);
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.textAlign = 'right';
-    const label = (it.title.length > 22 ? it.title.slice(0,20) + '…' : it.title);
-    ctx.fillText(label, r - 14, 5);
+    ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(cur + slice / 2);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(it.title.length > 22 ? it.title.slice(0,20) + '…' : it.title, r - 14, 5);
     ctx.restore();
     cur += slice;
   });
-
   ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI*2);
-  ctx.fillStyle = '#140f0c'; ctx.fill();
-  ctx.strokeStyle = '#e5a93c'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#140f0c'; ctx.fill(); ctx.strokeStyle = '#e5a93c'; ctx.lineWidth = 3; ctx.stroke();
   ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('💩', cx, cy + 1);
 }
@@ -2112,10 +1941,7 @@ function drawWheel() {
 function renderWheelList() {
   document.getElementById('wheelCount').textContent = state.wheel.length;
   const box = document.getElementById('wheelList');
-  if (!state.wheel.length) {
-    box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Пусто. Нажми «Нарандомить» или добавь вручную.</p>';
-    return;
-  }
+  if (!state.wheel.length) { box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Пусто. Нажми «Нарандомить» или добавь вручную.</p>'; return; }
   const totalW = state.wheel.reduce((s, x) => s + (x.weight || 1), 0);
   box.innerHTML = state.wheel.map((it, i) => {
     const pct = Math.round(((it.weight || 1) / totalW) * 100);
@@ -2124,17 +1950,16 @@ function renderWheelList() {
       <div class="wheel-item">
         <div class="left">
           <span class="dot-user ${dotCls}"></span>
-          <span>${it.type==='movie'?'🎬':'🎮'}</span>
+          <span>${typeIcon(it.type)}</span>
           <span class="title" title="${esc(it.title)}">${esc(it.title)}</span>
           <span class="tag">${pct}%</span>
         </div>
         <div class="row" style="gap:4px;flex-wrap:nowrap;">
-          <button class="small" onclick="openItemInfo(${i})" title="Описание и ссылки">ℹ️</button>
-          <button class="small" onclick="banFromWheel(${i})" title="В бан-лист навсегда">🚫</button>
+          <button class="small" onclick="openItemInfo(${i})" title="Описание">ℹ️</button>
+          <button class="small" onclick="banFromWheel(${i})" title="В бан-лист">🚫</button>
           <button class="small danger" onclick="removeFromWheel(${i})" title="Убрать">✕</button>
         </div>
-      </div>
-    `;
+      </div>`;
   }).join('');
 }
 
@@ -2157,15 +1982,13 @@ function spinWheel() {
   isSpinning = true;
   const dur = (+document.getElementById('spinSec').value || 6) * 1000;
   const startA = wheelAngle;
-  const extraSpins = (5 + Math.random() * 5) * Math.PI * 2;
-  const targetA = startA + extraSpins + Math.random() * Math.PI * 2;
+  const targetA = startA + (5 + Math.random() * 5) * Math.PI * 2 + Math.random() * Math.PI * 2;
   const startT = performance.now();
   let lastIdx = -1;
 
   function frame(now) {
     const p = Math.min(1, (now - startT) / dur);
-    const ease = 1 - Math.pow(1 - p, 4);
-    wheelAngle = startA + (targetA - startA) * ease;
+    wheelAngle = startA + (targetA - startA) * (1 - Math.pow(1 - p, 4));
     drawWheel();
     const curIdx = getSliceAtPointer();
     if (curIdx !== lastIdx) { playSound('tick'); lastIdx = curIdx; }
@@ -2184,7 +2007,7 @@ function spinWheel() {
         playSound('win');
         logEvent('🎡', `выкрутил на колесе «${winner.title}»`);
         saveState(['feed']);
-        showMediaModal(winner, true);
+        showMediaModal({ ...winner, fromWheel: true }, true);
       }
     }
   }
@@ -2201,7 +2024,7 @@ function chaosWheel() {
   }
   state.wheel = shuffle(state.wheel);
   saveState(['wheel']); drawWheel(); renderWheelList();
-  toast('🌪️💩 Хаос колеса! Веса переколбашены, закинут сюрприз!');
+  toast('🌪️💩 Хаос колеса!');
 }
 
 async function loadPoolFromFilters() {
@@ -2212,7 +2035,6 @@ async function loadPoolFromFilters() {
   saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`Готово! На колесе ${pool.length} вариантов`);
 }
-
 function loadWheelFromRecommendations() {
   const recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
   if (!recs.length) { toast('От друга пока нет вбросов!'); return; }
@@ -2220,7 +2042,6 @@ function loadWheelFromRecommendations() {
   saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`Загружено ${recs.length} вбросов от друга!`);
 }
-
 function loadWheelFromBacklog() {
   const mine = state.backlog.filter(b => b.owner === activeUser);
   if (!mine.length) { toast('Твой бэклог пуст!'); return; }
@@ -2228,17 +2049,11 @@ function loadWheelFromBacklog() {
   saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`Загружен бэклог (${mine.length})!`);
 }
-
-function clearWheel() {
-  state.wheel = [];
-  playSound('fart');
-  saveState(['wheel']); drawWheel(); renderWheelList();
-}
+function clearWheel() { state.wheel = []; playSound('fart'); saveState(['wheel']); drawWheel(); renderWheelList(); }
 
 function addManualToWheel() {
   const inp = document.getElementById('wheelAddInput');
-  const title = inp.value.trim();
-  if (!title) return;
+  const title = inp.value.trim(); if (!title) return;
   const type = document.getElementById('wheelAddType').value;
   const item = selectedAcItem.wheel ? { ...selectedAcItem.wheel, weight: 1, addedBy: activeUser } : {
     id: 'cust_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: '', weight: 1, addedBy: activeUser
@@ -2247,7 +2062,6 @@ function addManualToWheel() {
   inp.value = ''; selectedAcItem.wheel = null;
   saveState(['wheel']); drawWheel(); renderWheelList();
 }
-
 function removeFromWheel(i) { state.wheel.splice(i, 1); saveState(['wheel']); drawWheel(); renderWheelList(); }
 function banFromWheel(i) {
   const it = state.wheel.splice(i, 1)[0];
@@ -2257,16 +2071,12 @@ function banFromWheel(i) {
   saveState(['wheel', 'banList', 'feed']); drawWheel(); renderWheelList(); renderBanList();
   toast(`🚫 «${it.title}» в бане навсегда`);
 }
-
-function openItemInfo(i) {
-  const it = state.wheel[i];
-  if (it) showMediaModal(it, false);
-}
+function openItemInfo(i) { if (state.wheel[i]) showMediaModal(state.wheel[i], false); }
 
 function showMediaModal(it, isWin) {
   const mod = (isWin && document.getElementById('useMods').checked)
     ? `<div style="background:rgba(229,169,60,.15);border:1px dashed var(--accent);padding:9px;border-radius:10px;margin:10px 0;"><b>🎲 Модификатор:</b> ${MODIFIERS[Math.floor(Math.random()*MODIFIERS.length)]}</div>` : '';
-  const gLink = `https://www.google.com/search?q=${encodeURIComponent(it.title + (it.type==='movie'?' фильм':' игра'))}`;
+  const gLink = `https://www.google.com/search?q=${encodeURIComponent(it.title + ' ' + (TYPE_META[it.type]?.label || ''))}`;
   const stGame = it.type === 'game' ? findSteamGame(activeUser, it) : null;
   const appid = it.appid || stGame?.id || 0;
   window._modalItem = it;
@@ -2276,10 +2086,10 @@ function showMediaModal(it, isWin) {
       <button class="small" onclick="closeModal('infoModal')">✕</button>
     </h3>
     <div class="row" style="align-items:flex-start;flex-wrap:nowrap;">
-      ${it.poster ? `<img src="${esc(it.poster)}" style="width:110px;border-radius:10px;flex-shrink:0;">` : `<div style="width:90px;height:130px;background:var(--bg2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0;">${it.type==='movie'?'🎬':'🎮'}</div>`}
+      ${it.poster ? `<img src="${esc(it.poster)}" style="width:110px;border-radius:10px;flex-shrink:0;">` : `<div style="width:90px;height:130px;background:var(--bg2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0;">${typeIcon(it.type)}</div>`}
       <div class="col" style="gap:6px;">
         <div style="font-size:18px;font-weight:800;">${esc(it.title)}</div>
-        <div class="muted">${it.type==='movie'?'🎬 Кино':'🎮 Игра'} ${it.year ? '• ' + it.year : ''} ${it.extRating ? '• ★ ' + it.extRating : ''} ${stGame ? `• ⏱️ ${fmtHours(stGame.mins)} в Steam` : ''}</div>
+        <div class="muted">${typeIcon(it.type)} ${TYPE_META[it.type]?.label || 'Кино'} ${it.year ? '• ' + it.year : ''} ${it.extRating ? '• ★ ' + it.extRating : ''} ${stGame ? `• ⏱️ ${fmtHours(stGame.mins)} в Steam` : ''}</div>
         <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось — можно глянуть в Гугле.')}</p>
         <div class="row">
           ${appid ? `<a href="steam://rungameid/${appid}" class="tag" style="color:#7dd3fc;border-color:rgba(56,189,248,.4);">🚀 Запустить в Steam</a>` : ''}
@@ -2293,15 +2103,19 @@ function showMediaModal(it, isWin) {
       <button onclick="takeModalItemToDiary()">📖 В дневник (${USERS[activeUser].name})</button>
       <button onclick="dumpModalItemToFriend()">📨 Вбросить другу</button>
       <button class="primary" onclick="closeModal('infoModal')">Закрыть</button>
-    </div>
-  `;
+    </div>`;
   openModal('infoModal');
 }
 
-function takeModalItemToDiary() {
+async function takeModalItemToDiary() {
   const it = window._modalItem; if (!it) return;
-  upsertDiaryUser(it, activeUser, { status: 'playing', rating: '', review: '' });
-  logEvent('📖', `взял в прохождение «${it.title}»`);
+  const rich = await enrichMediaDetails(it);
+  upsertDiaryUser(rich, activeUser, {
+    status: 'playing', rating: '', review: '',
+    hours: rich.hours || '', episodes: rich.episodes || '',
+    fromWheel: Boolean(it.fromWheel)
+  });
+  logEvent('📖', `взял в прохождение «${rich.title}»`);
   saveState(['diary', 'feed']); closeModal('infoModal');
   toast(`Добавлено в Дневник за ${USERS[activeUser].name}!`);
 }
@@ -2318,43 +2132,35 @@ function dumpModalItemToFriend() {
   toast(`💩 Вброс улетел к ${USERS[target].name}!`);
 }
 
-/* ===================== FILTERS & PRESETS ===================== */
+/* ===================== FILTERS UI ===================== */
 function renderFilterChips() {
   const draw = (id, list, set) => {
-    document.getElementById(id).innerHTML = list.map(x =>
-      `<span class="chip ${set.has(x.id)?'on':''}" onclick="toggleChip('${id}','${x.id}')">${x.name}</span>`
-    ).join('');
+    document.getElementById(id).innerHTML = list.map(x => `<span class="chip ${set.has(x.id)?'on':''}" onclick="toggleChip('${id}','${x.id}')">${x.name}</span>`).join('');
   };
   draw('movieExclGenres', MOVIE_GENRES, excludedMovieGenres);
   draw('movieExclCountries', COUNTRIES, excludedCountries);
   draw('gameExclGenres', GAME_GENRES, excludedGameGenres);
 }
-
 function toggleChip(boxId, val) {
   const set = boxId==='movieExclGenres' ? excludedMovieGenres : (boxId==='movieExclCountries' ? excludedCountries : excludedGameGenres);
   const key = boxId==='movieExclGenres' ? +val : val;
   if (set.has(key)) set.delete(key); else set.add(key);
   renderFilterChips();
 }
-
 function toggleFilterBoxes() {
   const m = document.getElementById('fMediaType').value;
   document.getElementById('movieFilterBox').style.display = (m==='movie' || m==='mix') ? 'flex' : 'none';
   document.getElementById('gameFilterBox').style.display = (m==='game' || m==='mix') ? 'flex' : 'none';
 }
-
 function renderPresets() {
   document.getElementById('presetsList').innerHTML = state.presets.map((p, i) => `
-    <div class="wheel-item">
-      <b>${esc(p.name)}</b>
+    <div class="wheel-item"><b>${esc(p.name)}</b>
       <div class="row">
         <button class="small primary" onclick="applyPreset(${i})">Применить</button>
         <button class="small danger" onclick="state.presets.splice(${i},1);saveState(['presets']);renderPresets();">✕</button>
       </div>
-    </div>
-  `).join('') || '<p class="muted">Нет пресетов</p>';
+    </div>`).join('') || '<p class="muted">Нет пресетов</p>';
 }
-
 function applyPreset(i) {
   const p = state.presets[i]; if (!p) return;
   document.getElementById('fMediaType').value = p.media || 'movie';
@@ -2362,81 +2168,57 @@ function applyPreset(i) {
   document.getElementById('fSlotsVal').textContent = (p.slots || 8) + ' шт.';
   document.getElementById('fYearFrom').value = p.yFrom || 1990;
   document.getElementById('fYearTo').value = p.yTo || 2026;
-  if (p.minR !== undefined) {
-    document.getElementById('fMinRating').value = p.minR;
-    document.getElementById('fMinRatingVal').textContent = Number(p.minR).toFixed(1) + '+';
-  }
+  if (p.minR !== undefined) { document.getElementById('fMinRating').value = p.minR; document.getElementById('fMinRatingVal').textContent = Number(p.minR).toFixed(1) + '+'; }
   if (p.minV !== undefined) document.getElementById('fMinVotes').value = p.minV;
-  if (p.minMeta !== undefined) {
-    document.getElementById('fMinMeta').value = p.minMeta;
-    document.getElementById('fMinMetaVal').textContent = p.minMeta + '+';
-  }
+  if (p.minMeta !== undefined) { document.getElementById('fMinMeta').value = p.minMeta; document.getElementById('fMinMetaVal').textContent = p.minMeta + '+'; }
   if (p.platform !== undefined) document.getElementById('fPlatform').value = p.platform;
   syncSteamOnlyCheckbox(Boolean(p.steamOnly), false);
-  excludedMovieGenres = new Set(p.exG || []);
-  excludedCountries = new Set(p.exC || []);
-  excludedGameGenres = new Set(p.exGG || []);
+  excludedMovieGenres = new Set(p.exG || []); excludedCountries = new Set(p.exC || []); excludedGameGenres = new Set(p.exGG || []);
   toggleFilterBoxes(); renderFilterChips();
   toast(`Пресет «${p.name}» применён!`);
 }
-
 function saveCurrentPreset() {
-  const name = prompt('Название пресета:');
-  if (!name) return;
+  const name = prompt('Название пресета:'); if (!name) return;
   state.presets.push({
-    name, media: document.getElementById('fMediaType').value,
-    slots: +document.getElementById('fSlots').value,
-    yFrom: +document.getElementById('fYearFrom').value,
-    yTo: +document.getElementById('fYearTo').value,
-    minR: +document.getElementById('fMinRating').value,
-    minV: +document.getElementById('fMinVotes').value,
-    minMeta: +document.getElementById('fMinMeta').value,
-    platform: document.getElementById('fPlatform').value,
+    name, media: document.getElementById('fMediaType').value, slots: +document.getElementById('fSlots').value,
+    yFrom: +document.getElementById('fYearFrom').value, yTo: +document.getElementById('fYearTo').value,
+    minR: +document.getElementById('fMinRating').value, minV: +document.getElementById('fMinVotes').value,
+    minMeta: +document.getElementById('fMinMeta').value, platform: document.getElementById('fPlatform').value,
     steamOnly: document.getElementById('fSteamOnly').checked,
     exG: [...excludedMovieGenres], exC: [...excludedCountries], exGG: [...excludedGameGenres]
   });
   saveState(['presets']); renderPresets();
 }
-
 function renderBanList() {
   document.getElementById('banListBox').innerHTML = state.banList.map((b, i) => `
     <div class="wheel-item">
-      <span>${b.type==='movie'?'🎬':'🎮'} ${esc(b.title)} <span class="muted">(${USERS[b.by]?.name||''})</span></span>
+      <span>${typeIcon(b.type)} ${esc(b.title)} <span class="muted">(${USERS[b.by]?.name||''})</span></span>
       <button class="small" onclick="state.banList.splice(${i},1);saveState(['banList']);renderBanList();">Вернуть</button>
-    </div>
-  `).join('') || '<p class="muted">Бан-лист чист, как свежий рулон 🧻</p>';
+    </div>`).join('') || '<p class="muted">Бан-лист чист, как свежий рулон 🧻</p>';
 }
 
-/* ===================== BINGO (AUTO WEEKLY) ===================== */
+/* ===================== BINGO ===================== */
 function buildBingoData(size) {
   const all = shuffle([...(state.bingo?.customTasks || []), ...BINGO_POOL]);
   state.bingo = {
-    size,
-    weekId: getCurrentWeekId(),
-    customTasks: state.bingo?.customTasks || [],
+    size, weekId: getCurrentWeekId(), customTasks: state.bingo?.customTasks || [],
     cells: all.slice(0, size * size).map(text => ({ text, dimas: false, leha: false }))
   };
 }
-
 function generateBingo(manual = false) {
   const sz = +document.getElementById('bingoSize').value;
   buildBingoData(sz);
   if (manual) logEvent('🎯', `поменял размер доски Бинго на ${sz}×${sz}`);
   saveState(['bingo', 'feed']); renderBingo();
 }
-
 function addCustomBingoTask() {
-  const t = prompt('Своё условие для Бинго:');
-  if (!t) return;
+  const t = prompt('Своё условие для Бинго:'); if (!t) return;
   state.bingo.customTasks.unshift(t.trim());
-  const idx = Math.floor(Math.random() * state.bingo.cells.length);
-  state.bingo.cells[idx] = { text: t.trim(), dimas: false, leha: false };
+  state.bingo.cells[Math.floor(Math.random() * state.bingo.cells.length)] = { text: t.trim(), dimas: false, leha: false };
   saveState(['bingo']); renderBingo();
 }
-
 function countBingoLines(u) {
-  const sz = state.bingo.size, c = state.bingo.cells;
-  let lines = 0;
+  const sz = state.bingo.size, c = state.bingo.cells; let lines = 0;
   for (let r = 0; r < sz; r++) {
     if ([...Array(sz)].every((_, k) => c[r*sz + k]?.[u])) lines++;
     if ([...Array(sz)].every((_, k) => c[k*sz + r]?.[u])) lines++;
@@ -2445,19 +2227,14 @@ function countBingoLines(u) {
   if ([...Array(sz)].every((_, k) => c[k*sz + (sz-1-k)]?.[u])) lines++;
   return lines;
 }
-
 function renderBingo() {
   const sz = state.bingo.size || 4;
   document.getElementById('bingoSize').value = sz;
   document.getElementById('bingoWeekTimer').textContent = `🗓️ Обновится через ${getNextWeekCountdown()}`;
   const grid = document.getElementById('bingoGrid');
   grid.style.gridTemplateColumns = `repeat(${sz}, 1fr)`;
-
-  const dCnt = state.bingo.cells.filter(c => c.dimas).length;
-  const lCnt = state.bingo.cells.filter(c => c.leha).length;
-  document.getElementById('bingoScoreDimas').textContent = `${dCnt} кл. / ${countBingoLines('dimas')} лин.`;
-  document.getElementById('bingoScoreLeha').textContent = `${lCnt} кл. / ${countBingoLines('leha')} лин.`;
-
+  document.getElementById('bingoScoreDimas').textContent = `${state.bingo.cells.filter(c => c.dimas).length} кл. / ${countBingoLines('dimas')} лин.`;
+  document.getElementById('bingoScoreLeha').textContent = `${state.bingo.cells.filter(c => c.leha).length} кл. / ${countBingoLines('leha')} лин.`;
   grid.innerHTML = state.bingo.cells.map((c, i) => {
     const cls = (c.dimas && c.leha) ? 'has-both' : (c.dimas ? 'has-dimas' : (c.leha ? 'has-leha' : ''));
     return `
@@ -2468,19 +2245,16 @@ function renderBingo() {
           ${c.leha ? '<span style="color:var(--leha)">🧻 Лёха</span>' : ''}
           ${!c.dimas && !c.leha ? '<span class="muted">○</span>' : ''}
         </div>
-      </div>
-    `;
+      </div>`;
   }).join('');
 }
-
 function toggleBingoCell(i) {
   const cell = state.bingo.cells[i];
   const beforeLines = countBingoLines(activeUser);
   cell[activeUser] = !cell[activeUser];
   playSound(cell[activeUser] ? 'tick' : 'fart');
   if (cell[activeUser]) {
-    const afterLines = countBingoLines(activeUser);
-    if (afterLines > beforeLines) {
+    if (countBingoLines(activeUser) > beforeLines) {
       playSound('win');
       logEvent('🎯', `собрал ЛИНИЮ в Бинго! («${cell.text}»)`);
       toast('🏆 БИНГО! Новая линия закрыта!');
@@ -2498,11 +2272,9 @@ function setBacklogFilter(f, btn) {
   btn.classList.add('active');
   renderBacklog();
 }
-
 function submitRecommendation(toFriend) {
   const inp = document.getElementById('recInput');
-  const title = inp.value.trim();
-  if (!title) return;
+  const title = inp.value.trim(); if (!title) return;
   const type = document.getElementById('recType').value;
   const note = document.getElementById('recNote').value.trim();
   const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
@@ -2510,24 +2282,18 @@ function submitRecommendation(toFriend) {
     id: 'bl_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: ''
   };
   state.backlog.unshift({
-    ...base,
-    owner: toFriend ? friend : activeUser,
-    recommendedBy: toFriend ? activeUser : null,
-    recommendNote: note,
-    addedAt: Date.now()
+    ...base, owner: toFriend ? friend : activeUser,
+    recommendedBy: toFriend ? activeUser : null, recommendNote: note, addedAt: Date.now()
   });
   if (toFriend) {
     playSound('fart');
     logEvent('📨', `вбросил ${friend==='leha'?'Лёхе':'Димасу'} «${base.title}»${note ? ` — «${note}»`:''}`);
     toast(`💩 Вброс отправлен ${friend==='leha'?'Лёхе':'Димасу'}!`);
-  } else {
-    toast('Добавлено в твой бэклог!');
-  }
+  } else toast('Добавлено в твой бэклог!');
   inp.value = ''; document.getElementById('recNote').value = ''; selectedAcItem.rec = null;
   updateFriendSteamHint();
   saveState(toFriend ? ['backlog', 'feed'] : ['backlog']); renderBacklog();
 }
-
 function renderBacklog() {
   const friend = activeUser === 'dimas' ? 'leha' : 'dimas';
   let list = state.backlog.map((item, idx) => ({ ...item, _idx: idx }));
@@ -2536,20 +2302,16 @@ function renderBacklog() {
   else list = list.filter(x => x.owner === friend);
 
   const box = document.getElementById('backlogList');
-  if (!list.length) {
-    box.innerHTML = `<p class="muted" style="padding:18px;text-align:center;">Пока пусто 🧻</p>`;
-    return;
-  }
+  if (!list.length) { box.innerHTML = `<p class="muted" style="padding:18px;text-align:center;">Пока пусто 🧻</p>`; return; }
   box.innerHTML = list.map(it => {
-    const recBadge = it.recommendedBy
-      ? `<span class="u-pill ${it.recommendedBy}">📨 От ${USERS[it.recommendedBy].name}</span>` : '';
+    const recBadge = it.recommendedBy ? `<span class="u-pill ${it.recommendedBy}">📨 От ${USERS[it.recommendedBy].name}</span>` : '';
     const stOwner = it.type === 'game' ? findSteamGame(it.owner, it) : null;
     const steamBadge = stOwner ? `<span class="steam-hrs-tag">🎮 В Steam (${fmtHours(stOwner.mins)})</span>` : '';
     return `
       <div class="wheel-item" style="flex-direction:column;align-items:stretch;gap:6px;">
         <div class="row" style="justify-content:space-between;">
           <div class="row" style="flex:1;min-width:0;">
-            ${it.poster ? `<img src="${esc(it.poster)}" class="poster-sm">` : `<div class="poster-sm">${it.type==='movie'?'🎬':'🎮'}</div>`}
+            ${it.poster ? `<img src="${esc(it.poster)}" class="poster-sm">` : `<div class="poster-sm">${typeIcon(it.type)}</div>`}
             <div style="min-width:0;flex:1;">
               <div style="font-weight:700;">${esc(it.title)} <span class="muted">${it.year||''}</span></div>
               <div class="row" style="margin-top:3px;">${recBadge}${steamBadge}</div>
@@ -2562,59 +2324,99 @@ function renderBacklog() {
           </div>
         </div>
         ${it.recommendNote ? `<div style="font-size:12.5px;background:var(--card);padding:6px 10px;border-radius:8px;border-left:3px solid var(--accent);">💬 «${esc(it.recommendNote)}»</div>` : ''}
-      </div>
-    `;
+      </div>`;
   }).join('');
 }
-
 function moveBacklogToWheel(idx) {
   const it = state.backlog[idx];
   state.wheel.push({ ...it, weight: 1, addedBy: it.recommendedBy || activeUser });
   saveState(['wheel']); drawWheel(); renderWheelList();
   toast(`«${it.title}» закинут на колесо!`);
 }
-function moveBacklogToDiary(idx) {
+async function moveBacklogToDiary(idx) {
   const it = state.backlog.splice(idx, 1)[0];
-  upsertDiaryUser(it, activeUser, { status: 'playing', rating: '', review: '' });
-  logEvent('📖', `взял «${it.title}» из бэклога в дневник`);
+  const rich = await enrichMediaDetails(it);
+  upsertDiaryUser(rich, activeUser, {
+    status: 'playing', rating: '', review: '',
+    hours: rich.hours || '', episodes: rich.episodes || '',
+    fromDrop: Boolean(it.recommendedBy)
+  });
+  logEvent('📖', `взял «${rich.title}» из бэклога в дневник`);
   saveState(['backlog', 'diary', 'feed']); renderBacklog(); renderDiary();
-  toast(`«${it.title}» перенесён в Дневник!`);
+  toast(`«${rich.title}» перенесён в Дневник!`);
 }
-function removeBacklog(idx) {
-  state.backlog.splice(idx, 1);
-  playSound('fart');
-  saveState(['backlog']); renderBacklog();
+function removeBacklog(idx) { state.backlog.splice(idx, 1); playSound('fart'); saveState(['backlog']); renderBacklog(); }
+
+/* ===================== DIARY (MOVIES, GAMES, SERIES, ANIME, HOURS, PLATINUM) ===================== */
+function updateDiaryModalFields() {
+  const t = document.getElementById('daType').value;
+  document.getElementById('daEpisodesRow').style.display = (t === 'series' || t === 'anime') ? 'block' : 'none';
+  document.getElementById('daGameFlagsRow').style.display = (t === 'game') ? 'flex' : 'none';
 }
 
-/* ===================== DIARY ===================== */
+function recalcHoursFromEpisodes() {
+  const eps = +document.getElementById('daEpisodes').value || 0;
+  if (!eps) return;
+  const t = document.getElementById('daType').value;
+  const epMin = selectedAcItem.diaryModal?.epRuntime || (t === 'anime' ? 24 : 45);
+  document.getElementById('daHours').value = +((eps * epMin) / 60).toFixed(1);
+}
+
 function openDiaryAddModal() {
   document.getElementById('daUserLabel').textContent = USERS[activeUser].name;
   document.getElementById('daTitle').value = '';
   document.getElementById('daRating').value = '';
+  document.getElementById('daHours').value = '';
+  document.getElementById('daEpisodes').value = '';
+  document.getElementById('daPlatinum').checked = false;
+  document.getElementById('daCoop').checked = false;
   document.getElementById('daReview').value = '';
+  document.getElementById('daMetaStatus').style.display = 'none';
   selectedAcItem.diaryModal = null;
+  updateDiaryModalFields();
   openModal('diaryAddModal');
   setTimeout(() => document.getElementById('daTitle').focus(), 50);
 }
 
-function submitDiaryAddModal(e) {
+async function submitDiaryAddModal(e) {
   e.preventDefault();
-  const title = document.getElementById('daTitle').value.trim();
-  if (!title) return;
+  const title = document.getElementById('daTitle').value.trim(); if (!title) return;
   const type = document.getElementById('daType').value;
   const status = document.getElementById('daStatus').value;
   const rating = document.getElementById('daRating').value;
+  const hoursVal = document.getElementById('daHours').value;
+  const epsVal = document.getElementById('daEpisodes').value;
+  const platinum = type === 'game' && document.getElementById('daPlatinum').checked;
+  const coop = type === 'game' && document.getElementById('daCoop').checked;
   const review = document.getElementById('daReview').value.trim();
 
-  const media = selectedAcItem.diaryModal ? { ...selectedAcItem.diaryModal } : {
-    id: 'd_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], extRating: '', url: ''
+  let media = selectedAcItem.diaryModal ? { ...selectedAcItem.diaryModal, type } : {
+    id: 'd_' + Date.now(), type, title, year: '', poster: '', desc: '', genres: [], countries: [], extRating: '', url: ''
   };
-  upsertDiaryUser(media, activeUser, { status, rating: rating ? +rating : '', review });
+
+  let hours = hoursVal !== '' ? +hoursVal : (media.hours || '');
+  if (!hours && type === 'game') {
+    const st = findSteamGame(activeUser, media);
+    if (st && st.mins) hours = +(st.mins / 60).toFixed(1);
+  }
+  const episodes = epsVal !== '' ? +epsVal : (media.episodes || '');
+
+  upsertDiaryUser(media, activeUser, {
+    status,
+    rating: rating ? +rating : '',
+    review,
+    hours,
+    episodes,
+    platinum,
+    coop,
+    completedAt: status === 'done' ? Date.now() : null
+  });
+
   if (status === 'dropped') {
     playSound('fart');
     logEvent('🚽', `слил в унитаз «${media.title}»`);
   } else {
-    logEvent('⭐', `добавил «${media.title}»${rating ? ` (${rating}/10)` : ''}`);
+    logEvent(platinum ? '🏆' : '⭐', `добавил «${media.title}»${rating ? ` (${rating}/10)` : ''}${platinum ? ' — ПЛАТИНА!' : ''}`);
   }
   closeModal('diaryAddModal');
   saveState(['diary', 'feed']); renderDiary();
@@ -2633,19 +2435,26 @@ function upsertDiaryUser(media, userKey, entryData) {
       poster: media.poster || '',
       desc: media.desc || '',
       genres: media.genres || [],
+      tags: media.tags || [],
+      countries: media.countries || [],
+      publisher: media.publisher || '',
+      runtime: media.runtime || 0,
+      episodes: media.episodes || 0,
       extRating: media.extRating || '',
       url: media.url || '',
       users: {}
     };
     state.diary.unshift(existing);
-  } else if (media.appid && !existing.appid) {
-    existing.appid = media.appid;
+  } else {
+    if (media.appid && !existing.appid) existing.appid = media.appid;
+    if (media.genres?.length && !existing.genres?.length) existing.genres = media.genres;
+    if (media.countries?.length && !existing.countries?.length) existing.countries = media.countries;
+    if (media.publisher && !existing.publisher) existing.publisher = media.publisher;
+    if (media.runtime && !existing.runtime) existing.runtime = media.runtime;
+    if (media.episodes && !existing.episodes) existing.episodes = media.episodes;
   }
-  existing.users[userKey] = {
-    ...(existing.users[userKey] || {}),
-    ...entryData,
-    updatedAt: Date.now()
-  };
+  const prev = existing.users[userKey] || {};
+  existing.users[userKey] = { ...prev, ...entryData, updatedAt: Date.now() };
   return existing;
 }
 
@@ -2655,12 +2464,17 @@ function setDiaryFilter(f, btn) {
   btn.classList.add('active');
   renderDiary();
 }
-
 function statusEmoji(st) { return st === 'done' ? '✅' : (st === 'dropped' ? '🚽' : '⏳'); }
+function toggleDiaryExpand(id) { expandedDiaryId = expandedDiaryId === id ? null : id; renderDiary(); }
 
-function toggleDiaryExpand(id) {
-  expandedDiaryId = expandedDiaryId === id ? null : id;
-  renderDiary();
+function getEffectiveHours(d, uKey, data) {
+  if (data && data.hours !== '' && data.hours !== undefined && Number(data.hours) > 0) return Number(data.hours);
+  if (d.type === 'game') {
+    const st = findSteamGame(uKey, d);
+    if (st && st.mins) return +(st.mins / 60).toFixed(1);
+  }
+  if (d.type === 'movie' && d.runtime) return +(d.runtime / 60).toFixed(1);
+  return 0;
 }
 
 function renderDiary() {
@@ -2696,8 +2510,7 @@ function renderDiary() {
       const diff = x => (x.users.dimas?.rating && x.users.leha?.rating) ? Math.abs(x.users.dimas.rating - x.users.leha.rating) : -1;
       return diff(b) - diff(a);
     }
-    const last = x => Math.max(x.users.dimas?.updatedAt || 0, x.users.leha?.updatedAt || 0);
-    return last(b) - last(a);
+    return Math.max(b.users.dimas?.updatedAt || 0, b.users.leha?.updatedAt || 0) - Math.max(a.users.dimas?.updatedAt || 0, a.users.leha?.updatedAt || 0);
   });
 
   const box = document.getElementById('diaryList');
@@ -2715,26 +2528,30 @@ function renderDiary() {
     const diffBadge = bothRated && Math.abs(ud.rating - ul.rating) >= 3
       ? `<span class="tag" style="color:#ff8a80;border-color:var(--danger);font-size:10px;">🔥Δ${Math.abs(ud.rating-ul.rating)}</span>` : '';
 
-    const stDimas = d.type === 'game' ? findSteamGame('dimas', d) : null;
-    const stLeha = d.type === 'game' ? findSteamGame('leha', d) : null;
-
-    const pill = (uKey, data, stObj) => {
+    const pill = (uKey, data) => {
       if (!data) return `<span class="u-pill empty">${USERS[uKey].short}: —</span>`;
-      const hrs = stObj ? ` · ${fmtHours(stObj.mins)}` : '';
-      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].short}: ${statusEmoji(data.status)} ${data.rating ? '★'+data.rating : ''}${hrs}</span>`;
+      const hrs = getEffectiveHours(d, uKey, data);
+      const hrsStr = hrs ? ` · ${fmtHoursNum(hrs)}` : '';
+      const platStr = data.platinum ? ' 🏆' : '';
+      return `<span class="u-pill ${uKey} ${data.status==='dropped'?'dropped':''}">${USERS[uKey].short}: ${statusEmoji(data.status)} ${data.rating ? '★'+data.rating : ''}${platStr}${hrsStr}</span>`;
     };
 
-    const gLink = `https://www.google.com/search?q=${encodeURIComponent(d.title + (d.type==='movie'?' фильм':' игра'))}`;
+    const gLink = `https://www.google.com/search?q=${encodeURIComponent(d.title + ' ' + (TYPE_META[d.type]?.label || ''))}`;
 
-    const renderRevBox = (uKey, data, stObj) => {
+    const renderRevBox = (uKey, data) => {
       const isMe = uKey === activeUser;
-      const hrsTag = stObj ? `<span class="steam-hrs-tag">⏱️ ${fmtHours(stObj.mins)} в Steam</span>` : '';
+      const hrs = getEffectiveHours(d, uKey, data);
+      const hrsTag = hrs ? `<span class="steam-hrs-tag">⏱️ ${fmtHoursNum(hrs)}</span>` : '';
+      const platTag = data?.platinum ? `<span class="plat-tag">🏆 Платина</span>` : '';
+      const epsTag = (d.type === 'series' || d.type === 'anime') && (data?.episodes || d.episodes)
+        ? `<span class="tag">🎞️ ${data?.episodes || d.episodes} сер.</span>` : '';
+
       if (!isMe) {
         return `
           <div class="rev-box ${uKey}">
             <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
               <span>${USERS[uKey].emoji} ${USERS[uKey].name}</span>
-              <div class="row" style="gap:6px;">${hrsTag}<span class="muted" style="font-size:11px;">${data?.updatedAt ? fmtDate(data.updatedAt) : ''}</span></div>
+              <div class="row" style="gap:5px;">${platTag}${hrsTag}${epsTag}<span class="muted" style="font-size:11px;">${data?.updatedAt ? fmtDate(data.updatedAt) : ''}</span></div>
             </div>
             ${data ? `
               <div class="muted" style="margin-bottom:6px;font-size:12.5px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b>${data.rating || '—'}/10</b></div>
@@ -2742,14 +2559,17 @@ function renderDiary() {
             ` : `<div class="muted">Ещё не смотрел / не проходил.</div>`}
           </div>`;
       }
+
       const st = data?.status || 'done';
       const rt = data?.rating || '';
       const rv = data?.review || '';
+      const hVal = data?.hours !== undefined && data?.hours !== '' ? data.hours : (hrs || '');
+      const eVal = data?.episodes !== undefined && data?.episodes !== '' ? data.episodes : (d.episodes || '');
       return `
         <div class="rev-box ${uKey}">
           <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <span>${USERS[uKey].emoji} ${USERS[uKey].name} (твоя запись)</span>
-            <div class="row" style="gap:6px;">${hrsTag}<span class="muted" style="font-size:11px;">${data?.updatedAt ? fmtDate(data.updatedAt) : ''}</span></div>
+            <span class="muted" style="font-size:11px;">${data?.updatedAt ? fmtDate(data.updatedAt) : ''}</span>
           </div>
           <div class="row" style="margin-bottom:6px;">
             <select id="st_${d._idx}" style="padding:5px 8px;font-size:12px;">
@@ -2761,8 +2581,15 @@ function renderDiary() {
               <option value="">Без оценки</option>
               ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${Number(rt)===n?'selected':''}>★ ${n}/10</option>`).join('')}
             </select>
+            <input type="number" id="hr_${d._idx}" step="0.5" min="0" value="${esc(hVal)}" placeholder="Часы" style="width:76px;padding:5px 7px;font-size:12px;">
+            ${(d.type==='series'||d.type==='anime') ? `<input type="number" id="ep_${d._idx}" min="1" step="1" value="${esc(eVal)}" placeholder="Серий" style="width:76px;padding:5px 7px;font-size:12px;">` : ''}
             <button class="small primary" onclick="saveDiaryUserEdit(${d._idx})">💾</button>
           </div>
+          ${d.type==='game' ? `
+            <div class="row" style="margin-bottom:6px;">
+              <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="pl_${d._idx}" ${data?.platinum?'checked':''}> 🏆 Платина</label>
+              <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="cp_${d._idx}" ${data?.coop?'checked':''}> 🤝 Кооп</label>
+            </div>` : ''}
           <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли и впечатления...">${esc(rv)}</textarea>
         </div>`;
     };
@@ -2771,13 +2598,13 @@ function renderDiary() {
       <div class="diary-row-wrap ${isOpen ? 'open' : ''}">
         <div class="diary-row" onclick="toggleDiaryExpand('${esc(d.id)}')">
           <div class="d-title-cell">
-            <span>${d.type==='movie'?'🎬':'🎮'}</span>
+            <span>${typeIcon(d.type)}</span>
             <span class="d-title-text" title="${esc(d.title)}">${esc(d.title)}</span>
             ${diffBadge}
           </div>
           <div class="dual-pills">
-            ${pill('dimas', ud, stDimas)}
-            ${pill('leha', ul, stLeha)}
+            ${pill('dimas', ud)}
+            ${pill('leha', ul)}
           </div>
           <div class="d-date-cell">${fmtDate(lastTs)}</div>
           <div class="d-note-cell">${notePreview ? esc(notePreview) : '<span style="opacity:.4">Нет заметки</span>'}</div>
@@ -2788,6 +2615,7 @@ function renderDiary() {
               <div class="row">
                 ${d.year ? `<span class="tag">${d.year}</span>` : ''}
                 ${d.extRating ? `<span class="tag">База: ★ ${d.extRating}</span>` : ''}
+                ${d.genres?.length ? `<span class="tag">${esc(d.genres.slice(0,3).join(', '))}</span>` : ''}
                 ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
                 <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
                 <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
@@ -2795,13 +2623,11 @@ function renderDiary() {
               <button class="small danger" onclick="deleteDiaryItem(${d._idx})">🗑️ Удалить</button>
             </div>
             <div class="dual-reviews">
-              ${renderRevBox('dimas', ud, stDimas)}
-              ${renderRevBox('leha', ul, stLeha)}
+              ${renderRevBox('dimas', ud)}
+              ${renderRevBox('leha', ul)}
             </div>
-          </div>
-        ` : ''}
-      </div>
-    `;
+          </div>` : ''}
+      </div>`;
   }).join('');
 }
 
@@ -2810,16 +2636,35 @@ function saveDiaryUserEdit(idx) {
   const st = document.getElementById('st_' + idx).value;
   const rtVal = document.getElementById('rt_' + idx).value;
   const rv = document.getElementById('rv_' + idx).value.trim();
-  const prevSt = d.users[activeUser]?.status;
-  d.users[activeUser] = { status: st, rating: rtVal ? +rtVal : '', review: rv, updatedAt: Date.now() };
-  if (st === 'dropped' && prevSt !== 'dropped') {
+  const hrEl = document.getElementById('hr_' + idx);
+  const epEl = document.getElementById('ep_' + idx);
+  const plEl = document.getElementById('pl_' + idx);
+  const cpEl = document.getElementById('cp_' + idx);
+
+  const prev = d.users[activeUser] || {};
+  const completedAt = st === 'done' ? (prev.completedAt || Date.now()) : null;
+
+  d.users[activeUser] = {
+    ...prev,
+    status: st,
+    rating: rtVal ? +rtVal : '',
+    review: rv,
+    hours: hrEl && hrEl.value !== '' ? +hrEl.value : '',
+    episodes: epEl && epEl.value !== '' ? +epEl.value : '',
+    platinum: plEl ? plEl.checked : false,
+    coop: cpEl ? cpEl.checked : false,
+    completedAt,
+    updatedAt: Date.now()
+  };
+
+  if (st === 'dropped' && prev.status !== 'dropped') {
     playSound('fart');
     logEvent('🚽', `слил в унитаз «${d.title}»`);
   } else {
-    logEvent('✍️', `обновил отзыв на «${d.title}»${rtVal ? ` — ${rtVal}/10`:''}`);
+    logEvent(d.users[activeUser].platinum && !prev.platinum ? '🏆' : '✍️', `обновил «${d.title}»${rtVal ? ` — ${rtVal}/10`:''}`);
   }
   saveState(['diary', 'feed']); renderDiary();
-  toast('Отзыв сохранён!');
+  toast('Запись сохранена!');
 }
 
 function dumpDiaryToFriend(idx) {
@@ -2855,7 +2700,7 @@ function renderStats() {
   const drops = (arr, u) => arr.filter(x => x.users[u]?.status === 'dropped').length;
   const done = (arr, u) => arr.filter(x => x.users[u]?.status === 'done').length;
 
-  let compatHtml = '<p class="muted">Оцените хотя бы один общий фильм или игру, чтобы посчитать вашу совместимость!</p>';
+  let compatHtml = '<p class="muted">Оцените хотя бы один общий тайтл, чтобы посчитать совместимость!</p>';
   let disputeHtml = '—', goldenHtml = '—';
   if (sharedRated.length) {
     const diffs = sharedRated.map(x => ({
@@ -2866,14 +2711,11 @@ function renderStats() {
     const avgDiff = diffs.reduce((s,x)=>s+x.diff,0) / diffs.length;
     const pct = Math.max(0, Math.min(100, Math.round(100 - avgDiff * 11.5)));
     const verdict = pct >= 85 ? '🚽 Братья по горшку (идеальный коннект!)'
-      : pct >= 65 ? '🤝 Крепкий бро-союз'
-      : pct >= 45 ? '⚖️ Споры на кухне гарантированы'
-      : '🔥 Заклятые критики';
+      : pct >= 65 ? '🤝 Крепкий бро-союз' : pct >= 45 ? '⚖️ Споры гарантированы' : '🔥 Заклятые критики';
     compatHtml = `<div style="font-size:38px;font-weight:900;color:var(--gold);">${pct}%</div><div style="font-weight:700;margin-top:4px;">${verdict}</div><div class="muted">На основе ${sharedRated.length} общих оценок (сред. разница ${avgDiff.toFixed(1)})</div>`;
 
     const topDispute = [...diffs].sort((a,b) => b.diff - a.diff)[0];
     disputeHtml = `<b>${esc(topDispute.item.title)}</b><br><span style="color:var(--dimas)">Д: ${topDispute.item.users.dimas.rating}</span> vs <span style="color:var(--leha)">Л: ${topDispute.item.users.leha.rating}</span> (Δ${topDispute.diff})`;
-
     const topGold = [...diffs].sort((a,b) => b.sum - a.sum)[0];
     goldenHtml = `<b>${esc(topGold.item.title)}</b><br><span style="color:var(--dimas)">Д: ${topGold.item.users.dimas.rating}</span> • <span style="color:var(--leha)">Л: ${topGold.item.users.leha.rating}</span>`;
   }
@@ -2890,72 +2732,55 @@ function renderStats() {
       <div class="bar-row">
         <span style="width:26px;font-weight:700;">${r}★</span>
         <div class="bar-track">
-          <div class="bar-fill-d" style="width:${(cd/maxC)*100}%" title="Димас: ${cd}"></div>
-          <div class="bar-fill-l" style="width:${(cl/maxC)*100}%" title="Лёха: ${cl}"></div>
+          <div class="bar-fill-d" style="width:${(cd/maxC)*100}%"></div>
+          <div class="bar-fill-l" style="width:${(cl/maxC)*100}%"></div>
         </div>
-        <span style="width:65px;text-align:right;font-size:11px;">
-          <span style="color:var(--dimas)">Д:${cd}</span> / <span style="color:var(--leha)">Л:${cl}</span>
-        </span>
+        <span style="width:65px;text-align:right;font-size:11px;"><span style="color:var(--dimas)">Д:${cd}</span> / <span style="color:var(--leha)">Л:${cl}</span></span>
       </div>`;
   }
 
-  const moviesCnt = state.diary.filter(x => x.type === 'movie').length;
-  const gamesCnt = state.diary.filter(x => x.type === 'game').length;
+  const cM = state.diary.filter(x => x.type === 'movie').length;
+  const cG = state.diary.filter(x => x.type === 'game').length;
+  const cS = state.diary.filter(x => x.type === 'series').length;
+  const cA = state.diary.filter(x => x.type === 'anime').length;
 
   box.innerHTML = `
     <div class="card" style="text-align:center;margin-bottom:16px;border-color:var(--gold);">
       <h2 style="justify-content:center;">🤝 Совместимость вкусов: Димас × Лёха</h2>
       ${compatHtml}
     </div>
-
     <div class="kpi-grid">
-      <div class="kpi"><div class="lbl">Всего в базе клуба</div><div class="val">${state.diary.length}</div><div class="lbl">🎬 ${moviesCnt} кино • 🎮 ${gamesCnt} игр</div></div>
+      <div class="kpi"><div class="lbl">Всего в базе клуба</div><div class="val">${state.diary.length}</div><div class="lbl">🎬${cM} • 🎮${cG} • 📺${cS} • ⛩️${cA}</div></div>
       <div class="kpi"><div class="lbl">👑 Димас (закрыто / ср. балл)</div><div class="val" style="color:var(--dimas)">${done(dList,'dimas')} / ${avg(dList,'dimas')}</div><div class="lbl">Всего записей: ${dList.length}</div></div>
       <div class="kpi"><div class="lbl">🧻 Лёха (закрыто / ср. балл)</div><div class="val" style="color:var(--leha)">${done(lList,'leha')} / ${avg(lList,'leha')}</div><div class="lbl">Всего записей: ${lList.length}</div></div>
       <div class="kpi"><div class="lbl">🚽 Король сливов (дропы)</div><div class="val" style="font-size:20px;">${flushKing}</div><div class="lbl">Д:${dDrops} vs Л:${lDrops}</div></div>
     </div>
-
     <div class="grid-even">
-      <div class="card">
-        <h2>📊 Распределение оценок (1–10)</h2>
-        ${histHtml}
-      </div>
+      <div class="card"><h2>📊 Распределение оценок (1–10)</h2>${histHtml}</div>
       <div class="col">
-        <div class="card">
-          <h2>🔥 Главный срач клуба</h2>
-          <div style="font-size:15px;">${disputeHtml}</div>
-        </div>
-        <div class="card">
-          <h2>🏆 Золотой стандарт (лучший общий)</h2>
-          <div style="font-size:15px;">${goldenHtml}</div>
-        </div>
+        <div class="card"><h2>🔥 Главный срач клуба</h2><div style="font-size:15px;">${disputeHtml}</div></div>
+        <div class="card"><h2>🏆 Золотой стандарт (лучший общий)</h2><div style="font-size:15px;">${goldenHtml}</div></div>
       </div>
-    </div>
-  `;
+    </div>`;
 }
 
-/* ===================== FLOATING FEED POPOVER ===================== */
+/* ===================== FLOATING FEED ===================== */
 function toggleFeedPopover(forceState) {
   const pop = document.getElementById('feedPopover');
   const open = typeof forceState === 'boolean' ? forceState : !pop.classList.contains('open');
   pop.classList.toggle('open', open);
   if (open) renderFeed();
 }
-
 function setFeedFilter(f, btn) {
   feedFilter = f;
   document.querySelectorAll('[data-ff]').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   renderFeed();
 }
-
 function renderFeed() {
   const list = feedFilter === 'all' ? state.feed : state.feed.filter(f => f.user === feedFilter);
   const box = document.getElementById('feedList');
-  if (!list.length) {
-    box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Событий пока нет 🧻</p>';
-    return;
-  }
+  if (!list.length) { box.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Событий пока нет 🧻</p>'; return; }
   box.innerHTML = list.map(f => {
     const u = USERS[f.user] || USERS.dimas;
     return `
@@ -2968,30 +2793,21 @@ function renderFeed() {
       </div>`;
   }).join('');
 }
-
-function clearFeed() {
-  if (!confirm('Смыть всю ленту событий?')) return;
-  state.feed = []; playSound('fart'); saveState(['feed']); renderFeed();
-}
+function clearFeed() { if (!confirm('Смыть всю ленту событий?')) return; state.feed = []; playSound('fart'); saveState(['feed']); renderFeed(); }
 
 /* ===================== EXPORT / IMPORT ===================== */
 function exportJSON() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `kakaha-backup-${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `kakaha-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
 }
-
 function importJSON(e) {
   const file = e.target.files[0]; if (!file) return;
   const r = new FileReader();
   r.onload = () => {
     try {
-      const data = JSON.parse(r.result);
-      state = { ...state, ...data };
-      ensureStateShape();
-      saveState(); renderAll();
+      state = { ...state, ...JSON.parse(r.result) };
+      ensureStateShape(); saveState(); renderAll();
       toast('Данные успешно импортированы!');
     } catch(err) { toast('Ошибка чтения JSON файла'); }
   };
@@ -3001,34 +2817,22 @@ function importJSON(e) {
 /* ===================== HOTKEYS & INIT ===================== */
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
-  if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) {
-    e.preventDefault(); spinWheel();
-  }
-  if (e.code === 'Escape') {
-    toggleFeedPopover(false);
-    closeModal('diaryAddModal');
-    closeModal('infoModal');
-    closeModal('settingsModal');
-  }
+  if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) { e.preventDefault(); spinWheel(); }
+  if (e.code === 'Escape') { toggleFeedPopover(false); closeModal('diaryAddModal'); closeModal('infoModal'); closeModal('settingsModal'); }
 });
 
 function renderAll() {
-  updateSteamUI();
-  drawWheel(); renderWheelList(); renderFilterChips(); renderPresets();
-  renderBanList(); renderBingo(); renderBacklog(); renderDiary();
-  renderStats(); renderFeed(); updateBadges();
+  updateSteamUI(); drawWheel(); renderWheelList(); renderFilterChips(); renderPresets();
+  renderBanList(); renderBingo(); renderBacklog(); renderDiary(); renderStats(); renderFeed(); updateBadges();
 }
 
-loadLocalState();
 document.getElementById('themeSelect').value = currentTheme;
 document.getElementById('soundSelect').value = currentSound;
 document.body.setAttribute('data-theme', currentTheme);
-setUser(activeUser);
 setupAutocomplete('wheelAddInput', 'wheelAcList', 'wheelAddType', 'wheel');
 setupAutocomplete('daTitle', 'daAcList', 'daType', 'diaryModal');
 setupAutocomplete('recInput', 'recAcList', 'recType', 'rec');
 renderAll();
-if (apiKeys.cloud) startLiveSync();
 </script>
 </body>
 </html>
