@@ -332,10 +332,6 @@
   .kpi { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
   .kpi .val { font-size: 26px; font-weight: 800; color: var(--accent); margin: 4px 0; }
   .kpi .lbl { font-size: 12px; color: var(--muted); }
-  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
-  .bar-track { flex: 1; height: 14px; background: var(--bg); border-radius: 7px; overflow: hidden; display: flex; gap: 2px; }
-  .bar-fill-d { background: var(--dimas); height: 100%; }
-  .bar-fill-l { background: var(--leha); height: 100%; }
 
   /* Floating Feed Popover */
   .feed-fab {
@@ -353,6 +349,7 @@
   .feed-pop-head { padding: 10px 12px; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .feed-pop-body { padding: 10px; overflow-y: auto; flex: 1; }
   .feed-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; font-size: 12.5px; }
+  .feed-item.dev-log { border-color: rgba(192,132,252,.5); background: rgba(192,132,252,.08); }
   .feed-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
   .feed-time { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
@@ -438,6 +435,7 @@
         <span id="syncDot" class="sync-dot"></span> ☁️
       </button>
       <button class="small" onclick="openModal('settingsModal')">🔌 API & Steam</button>
+      <button id="devBtn" class="small" style="display:none;border-color:var(--purple);color:var(--purple);" onclick="openDevModal()" title="Панель разработчика">🛠️</button>
     </div>
   </div>
 </header>
@@ -465,10 +463,7 @@
       <div id="weeklyRerollTag" class="tag" style="color:var(--accent);border-color:var(--accent);">🔄 Бесплатный реролл: доступен</div>
     </div>
 
-    <!-- 3 Contract Slots -->
     <div id="contractsBar" class="contracts-bar"></div>
-
-    <!-- Pending Winner Lock Box -->
     <div id="pendingWinnerBox" style="display:none;"></div>
 
     <div class="grid-2">
@@ -488,7 +483,6 @@
           </div>
         </h2>
 
-        <!-- Step 2: Condition Card -->
         <div id="conditionCardBox"></div>
 
         <div class="wheel-wrap">
@@ -640,7 +634,6 @@
         </div>
       </div>
 
-      <!-- BETS -->
       <div class="grid-even">
         <div class="card">
           <h2>🎰 Сделать ставку на оценку друга</h2>
@@ -1060,6 +1053,81 @@
   </div>
 </div>
 
+<!-- DEV PANEL MODAL (ТОЛЬКО ДЛЯ ДИМАСА, С ПРОЗРАЧНЫМ ЛОГОМ В ЛЕНТУ) -->
+<div id="devModal" class="modal-bg" onclick="if(event.target===this)closeModal('devModal')">
+  <div class="modal">
+    <h3>
+      <span>🛠️ Панель разработчика</span>
+      <button class="small" onclick="closeModal('devModal')">✕</button>
+    </h3>
+    <div class="col">
+      <div class="row" style="justify-content:space-between;background:var(--bg2);padding:8px 12px;border-radius:10px;border:1px solid var(--purple);">
+        <span style="font-size:13px;font-weight:700;">🎯 Участник для правки:</span>
+        <select id="devTargetUser" onchange="updateDevPlayerPreview()" style="padding:5px 10px;font-size:13px;font-weight:700;">
+          <option value="dimas">👑 Димас</option>
+          <option value="leha">🧻 Лёха</option>
+        </select>
+      </div>
+      <div id="devPlayerPreview" class="muted" style="font-size:12px;text-align:center;"></div>
+
+      <div class="slider-box col" style="gap:8px;">
+        <b>🪙 Коррекция монет и опыта (пишется в Ленту)</b>
+        <div class="row">
+          <input type="number" id="devCustomCoins" placeholder="Свои монеты (напр. 50 или -25)" style="flex:1;padding:6px 10px;font-size:13px;">
+          <button class="small primary" onclick="devApplyCustomCoins()">Применить</button>
+        </div>
+        <div class="row">
+          <button class="small" onclick="devModStats(50, 0)">+50 🪙</button>
+          <button class="small" onclick="devModStats(150, 0)">+150 🪙</button>
+          <button class="small" onclick="devModStats(500, 0)">+500 🪙</button>
+          <button class="small danger" onclick="devModStats(-25, 0)">-25 🪙</button>
+          <button class="small danger" onclick="devModStats(0, 0, true, false)">Обнулить 🪙</button>
+        </div>
+        <div class="row">
+          <button class="small" onclick="devModStats(0, 500)">+500 XP</button>
+          <button class="small" onclick="devModStats(0, 5000)">+5000 XP</button>
+          <button class="small danger" onclick="devModStats(0, 0, false, true)">Обнулить XP</button>
+        </div>
+      </div>
+
+      <div class="slider-box col" style="gap:8px;">
+        <b>🎡 Фикс и откат колеса / эффектов (пишется в Ленту)</b>
+        <div class="row">
+          <button class="small" onclick="devRemoveCondition()">🃏 Убрать карточку условия</button>
+          <button class="small" onclick="devRollbackSpin()">↩️ Откатить последний прокрут</button>
+        </div>
+        <div class="row">
+          <button class="small" onclick="devResetRerolls()">🔄 Вернуть недельный реролл</button>
+          <button class="small" onclick="devClearContracts()">🔓 Освободить контракты</button>
+        </div>
+      </div>
+
+      <div class="slider-box col" style="gap:8px;">
+        <b>⏪ Точка отката всей базы (перед тестами)</b>
+        <div id="devSnapInfo" class="muted" style="font-size:12px;">Бэкап пока не создан</div>
+        <div class="row">
+          <button class="small primary" onclick="devSaveSnapshot()">💾 Сохранить точку отката</button>
+          <button class="small danger" onclick="devRestoreSnapshot()">⏪ Откатить всё назад</button>
+        </div>
+      </div>
+
+      <div class="slider-box col" style="gap:8px;">
+        <b>🧪 Проверка эффектов (только на твоём экране)</b>
+        <div class="row">
+          <button class="small" onclick="devTestScreamer()">👻 Тест скримера</button>
+          <button class="small" onclick="devTestImage()">🖼️ Тест картинки</button>
+        </div>
+      </div>
+
+      <div class="slider-box col" style="gap:8px;border-color:var(--danger);">
+        <b style="color:#ff8a80;">🧹 Чистый старт сезона</b>
+        <div class="muted" style="font-size:12px;">Обнуляет монеты, опыт, ставки, ленту, колёса и контракты у обоих. Дневник, Steam и API-ключи остаются.</div>
+        <button class="small danger" onclick="devWipeEconomy()">🧹 Обнулить всю экономику</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -1285,6 +1353,8 @@ function applyActiveUserUI() {
   badge.textContent = `${u.emoji} ${u.name}`;
   document.getElementById('friendNameTarget').textContent = activeUser === 'dimas' ? 'Лёхе' : 'Димасу';
   document.getElementById('btnViewFriendWheel').textContent = `👀 Колесо ${activeUser === 'dimas' ? 'Лёхи' : 'Димаса'}`;
+  const devBtn = document.getElementById('devBtn');
+  if (devBtn) devBtn.style.display = activeUser === 'dimas' ? 'inline-flex' : 'none';
 }
 
 /* ===================== REALTIME SYNC & MIGRATION ===================== */
@@ -1310,7 +1380,6 @@ function getCurrentWeekId() {
 function ensureStateShape(raw) {
   if (!state.apiKeys) state.apiKeys = { tmdb:'', rawg:'', steamKey:'', steamProxy:'' };
   if (raw && raw.steamProxy && !state.apiKeys.steamProxy) state.apiKeys.steamProxy = raw.steamProxy;
-  // fallback to localStorage if cloud keys empty
   if (!state.apiKeys.tmdb) state.apiKeys.tmdb = localStorage.getItem('kakaha_tmdb') || '';
   if (!state.apiKeys.rawg) state.apiKeys.rawg = localStorage.getItem('kakaha_rawg') || '';
   if (!state.apiKeys.steamKey) state.apiKeys.steamKey = localStorage.getItem('kakaha_steam_key') || '';
@@ -1472,7 +1541,6 @@ function calcBaseReward(type, hours, episodes) {
     const eps = Math.max(1, Number(episodes) || 1);
     return { base: eps * 5, dropBonus: 5 };
   }
-  // game
   const h = Number(hours) || 0;
   if (h < 3) return { base: 25, dropBonus: 5 };
   if (h < 8) return { base: 55, dropBonus: 5 };
@@ -1519,7 +1587,6 @@ function rollConditionCard(slot) {
   if (r < 0.35) {
     card = { id: 'clean', cat: 'clean', name: '🧻 Чистый ролл', desc: 'Никаких ограничений. Крути по своим фильтрам или Steam.', mult: 1 };
   } else if (r < 0.75) {
-    // Filter challenges
     const pool = [];
     if (slot === 'movie') {
       const mGenre = shuffle([{id:27,n:'Ужасы'},{id:35,n:'Комедия'},{id:53,n:'Триллер'},{id:878,n:'Фантастика'},{id:80,n:'Криминал'},{id:16,n:'Мультфильм'}])[0];
@@ -1553,7 +1620,6 @@ function rollConditionCard(slot) {
     }
     card = pool[Math.floor(Math.random() * pool.length)];
   } else if (r < 0.90) {
-    // Chaos
     const pool = [
       { id:'blind', cat:'chaos', name:'🙈 Слепое колесо', desc:'Названия на секторах скрыты под ??? до остановки (+30% 🪙).', mult:1.30, chaos:'blind' },
       { id:'elim_only', cat:'chaos', name:'💀 Только на выбывание', desc:'Режим лочится «На выбывание» до последнего выжившего (+20% 🪙).', mult:1.20, chaos:'elim_only' },
@@ -1565,7 +1631,6 @@ function rollConditionCard(slot) {
     ];
     card = pool[Math.floor(Math.random() * pool.length)];
   } else {
-    // Buffs
     const pool = [
       { id:'gold_toilet', cat:'buff', name:'🚽 Золотой унитаз', desc:'Джекпот! ×1.5 монет за прохождение выпавшего тайтла.', mult:1.50, buff:'gold_toilet' },
       { id:'double_drop', cat:'buff', name:'💎 Двойной выхлоп', desc:'Мега-джекпот! ×2 монет за прохождение выпавшего тайтла.', mult:2.0, buff:'double_drop' },
@@ -1660,7 +1725,6 @@ function renderWheelArea() {
   const isMe = !viewingFriendWheel;
   const fName = USERS[friendKey()].name;
 
-  // Weekly reroll badge
   const wrEl = document.getElementById('weeklyRerollTag');
   if (isMe) {
     wrEl.style.display = 'inline-block';
@@ -1670,7 +1734,6 @@ function renderWheelArea() {
     wrEl.style.display = 'none';
   }
 
-  // Contracts bar
   const cBar = document.getElementById('contractsBar');
   cBar.innerHTML = ['movie', 'game', 'series_anime'].map(slot => {
     const c = p.contracts?.[slot];
@@ -1687,7 +1750,6 @@ function renderWheelArea() {
       </div>`;
   }).join('');
 
-  // Pending winner box
   const pwBox = document.getElementById('pendingWinnerBox');
   if (isMe && p.pendingWinner) {
     const pw = p.pendingWinner;
@@ -1721,7 +1783,6 @@ function renderWheelArea() {
     pwBox.innerHTML = '';
   }
 
-  // Condition card box
   const ccBox = document.getElementById('conditionCardBox');
   const slotBusy = Boolean(p.contracts?.[p.wheelSlot]);
   if (!p.activeCard) {
@@ -1749,7 +1810,6 @@ function renderWheelArea() {
       </div>`;
   }
 
-  // Wheel controls visibility
   document.getElementById('wheelCardTitle').textContent = isMe ? '🎡 Твоё колесо' : `👀 Колесо ${fName}`;
   document.getElementById('wheelMode').value = p.wheelMode || 'normal';
   document.getElementById('wheelMode').disabled = !isMe || p.activeCard?.chaos === 'elim_only';
@@ -1835,7 +1895,6 @@ function confirmTechReroll() {
   const fullReason = note ? `${baseReason} (${note})` : baseReason;
   const it = p.pendingWinner.item;
 
-  // Remove from wheel
   p.wheel = p.wheel.filter(x => x.id !== it.id && normTitle(x.title) !== normTitle(it.title));
   if (scope === 'global') {
     if (!state.globalTrash.some(x => x.id === it.id)) {
@@ -2395,7 +2454,6 @@ async function loadPoolForActiveRound() {
       } catch(e) {}
     }
   } else {
-    // game
     if (steamOnly) {
       const lib = state.steam[activeUser] || [];
       if (!lib.length) { toast('Сначала загрузи Steam в настройках!'); return; }
@@ -2828,17 +2886,15 @@ function settleDiaryEconomy(d, uKey) {
   const eps = Number(u.episodes || d.episodes) || 1;
   const card = u.conditionCard || null;
 
-  // Release contract if completed or dropped
   if ((u.status === 'done' || u.status === 'dropped') && p.contracts?.[slot]?.diaryId === d.id) {
     p.contracts[slot] = null;
   }
 
-  // Completed reward
   if (u.status === 'done' && !u.rewarded) {
     const { base, dropBonus } = calcBaseReward(d.type, hrs, eps);
     let total = u.fromEvent ? base : Math.round(base * 0.5);
     if (u.fromEvent && card?.mult && card.mult > 1) total = Math.round(total * card.mult);
-    if (d.type === 'game' && u.platinum) total += base; // +100% of base for platinum
+    if (d.type === 'game' && u.platinum) total += base;
     if (u.fromDrop) total += dropBonus;
     u.rewarded = true;
     u.rewardAmount = total;
@@ -2846,18 +2902,15 @@ function settleDiaryEconomy(d, uKey) {
     toast(`🪙 +${total} какашек за «${d.title}»!`);
   }
 
-  // Platinum upgraded later
   if (u.status === 'done' && d.type === 'game' && u.platinum && u.rewarded && !u.platinumRewarded) {
     const { base } = calcBaseReward(d.type, hrs, eps);
     u.platinumRewarded = true;
-    // Avoid double-paying if platinum was already checked on first completion
     if (!u._hadPlatAtFirstReward) {
       addCoins(uKey, base, base);
       toast(`🏆 +${base} 🪙 за Платину!`);
     }
   }
 
-  // Review reward
   if (u.review && u.review.trim().length >= 5 && !u.reviewRewarded) {
     const isLongCard = card?.chaos === 'long_review';
     if (!isLongCard || u.review.trim().length >= 100) {
@@ -2868,7 +2921,6 @@ function settleDiaryEconomy(d, uKey) {
     }
   }
 
-  // Drop penalty (only for event/mandatory)
   if (u.status === 'dropped' && u.fromEvent && !u.dropPenalized && !u.rewarded) {
     const pen = calcDropPenalty(d.type, card);
     u.dropPenalized = true;
@@ -3295,7 +3347,7 @@ function renderFeed() {
       else if (f.user !== activeUser) fineHtml = `<div style="margin-top:5px;"><button class="small danger" onclick="fineFriendTechReroll('${esc(f.id)}')">⚖️ Оштрафовать (-25 🪙)</button></div>`;
     }
     return `
-      <div class="feed-item">
+      <div class="feed-item ${f.isDev ? 'dev-log' : ''}">
         <div class="feed-icon">${f.icon}</div>
         <div style="min-width:0;flex:1;">
           <div><b style="color:${u.color}">${u.emoji} ${u.name}</b> ${esc(f.text)}</div>
@@ -3304,6 +3356,188 @@ function renderFeed() {
         </div>
       </div>`;
   }).join('');
+}
+
+/* ===================== DEV PANEL (TRANSPARENT LOGGING) ===================== */
+function devLog(text) {
+  state.feed.unshift({
+    id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
+    user: activeUser,
+    icon: '🚨',
+    text: '[DEV] ' + text,
+    ts: Date.now(),
+    isDev: true
+  });
+  if (state.feed.length > 60) state.feed.length = 60;
+}
+
+function updateDevPlayerPreview() {
+  const u = document.getElementById('devTargetUser').value;
+  const p = state.players[u];
+  const el = document.getElementById('devPlayerPreview');
+  if (!el || !p) return;
+  el.textContent = `Сейчас у ${USERS[u].name}: 🪙 ${p.coins || 0} • XP ${p.xp || 0} • Условие: ${p.activeCard ? p.activeCard.name : 'нет'} • Выпавший: ${p.pendingWinner ? p.pendingWinner.item.title : 'нет'}`;
+}
+
+function openDevModal() {
+  if (activeUser !== 'dimas') return;
+  const raw = localStorage.getItem('kakaha_dev_snapshot');
+  const info = document.getElementById('devSnapInfo');
+  if (raw) {
+    try { info.textContent = 'Сохранён: ' + new Date(JSON.parse(raw).ts).toLocaleString('ru-RU'); }
+    catch(e) { info.textContent = 'Бэкап повреждён'; }
+  } else {
+    info.textContent = 'Бэкап пока не создан — нажми «Сохранить» перед тестом';
+  }
+  updateDevPlayerPreview();
+  openModal('devModal');
+}
+
+function devSaveSnapshot() {
+  if (activeUser !== 'dimas') return;
+  localStorage.setItem('kakaha_dev_snapshot', JSON.stringify({ ts: Date.now(), state }));
+  openDevModal();
+  toast('💾 Точка отката сохранена локально!');
+}
+
+function devRestoreSnapshot() {
+  if (activeUser !== 'dimas') return;
+  const raw = localStorage.getItem('kakaha_dev_snapshot');
+  if (!raw) { toast('Нет сохранённой точки отката!'); return; }
+  if (!confirm('Откатить всю базу Firebase к сохранённой точке?')) return;
+  try {
+    const snap = JSON.parse(raw);
+    state = snap.state;
+    ensureStateShape();
+    devLog('откатил базу к сохранённой точке бэкапа');
+    saveAllState();
+    renderAll();
+    closeModal('devModal');
+    toast('⏪ Всё откатилось к точке перед тестом!');
+  } catch(e) { toast('Ошибка восстановления бэкапа'); }
+}
+
+function devApplyCustomCoins() {
+  if (activeUser !== 'dimas') return;
+  const inp = document.getElementById('devCustomCoins');
+  const val = parseInt(inp.value, 10);
+  if (!val || isNaN(val)) { toast('Введи число, например 50 или -25'); return; }
+  inp.value = '';
+  devModStats(val, 0);
+}
+
+function devModStats(dCoins, dXp, zeroCoins = false, zeroXp = false) {
+  if (activeUser !== 'dimas') return;
+  const u = document.getElementById('devTargetUser').value;
+  const p = state.players[u];
+  const parts = [];
+  if (zeroCoins) { p.coins = 0; parts.push('обнулил 🪙'); }
+  else if (dCoins !== 0) { p.coins = Math.max(0, Math.round((p.coins || 0) + dCoins)); parts.push(`${dCoins > 0 ? '+' : ''}${dCoins} 🪙`); }
+  if (zeroXp) { p.xp = 0; parts.push('обнулил XP'); }
+  else if (dXp !== 0) { p.xp = Math.max(0, Math.round((p.xp || 0) + dXp)); parts.push(`${dXp > 0 ? '+' : ''}${dXp} XP`); }
+  if (!parts.length) return;
+
+  devLog(`изменил баланс ${USERS[u].name}: ${parts.join(', ')}`);
+  savePaths({ ['players/' + u]: p, feed: state.feed });
+  renderAll();
+  updateDevPlayerPreview();
+  toast(`🛠️ ${USERS[u].name}: ${parts.join(', ')}`);
+}
+
+function devRemoveCondition() {
+  if (activeUser !== 'dimas') return;
+  const u = document.getElementById('devTargetUser').value;
+  const p = state.players[u];
+  if (!p.activeCard) { toast('У этого игрока нет активного условия'); return; }
+  const oldName = p.activeCard.name;
+  p.activeCard = null;
+  devLog(`снял условие «${oldName}» у ${USERS[u].name}`);
+  savePaths({ ['players/' + u]: p, feed: state.feed });
+  renderAll();
+  updateDevPlayerPreview();
+  toast('🃏 Карточка условия снята!');
+}
+
+function devRollbackSpin() {
+  if (activeUser !== 'dimas') return;
+  const u = document.getElementById('devTargetUser').value;
+  const p = state.players[u];
+  let did = [];
+  if (p.pendingWinner) {
+    did.push(`отменил выпавший «${p.pendingWinner.item.title}»`);
+    p.pendingWinner = null;
+  }
+  if (p.lastEliminated) {
+    p.wheel.splice(Math.min(p.lastEliminated.index, p.wheel.length), 0, p.lastEliminated.item);
+    did.push(`вернул вылетевший «${p.lastEliminated.item.title}»`);
+    p.lastEliminated = null;
+  }
+  if (!did.length) { toast('На колесе нечего откатывать'); return; }
+  devLog(`откат колеса ${USERS[u].name}: ${did.join(', ')}`);
+  savePaths({ ['players/' + u]: p, feed: state.feed });
+  renderAll();
+  updateDevPlayerPreview();
+  toast('↩️ Откат колеса выполнен!');
+}
+
+function devResetRerolls() {
+  if (activeUser !== 'dimas') return;
+  const u = document.getElementById('devTargetUser').value;
+  const p = state.players[u];
+  p.freeRerollUsed = false;
+  p.rerollStreak = 0;
+  devLog(`вернул бесплатный недельный реролл для ${USERS[u].name}`);
+  savePaths({ ['players/' + u]: p, feed: state.feed });
+  renderAll();
+  updateDevPlayerPreview();
+  toast('🔄 Реролл восстановлен!');
+}
+
+function devClearContracts() {
+  if (activeUser !== 'dimas') return;
+  const u = document.getElementById('devTargetUser').value;
+  const p = state.players[u];
+  p.contracts = { movie: null, game: null, series_anime: null };
+  devLog(`освободил все слоты контрактов у ${USERS[u].name}`);
+  savePaths({ ['players/' + u]: p, feed: state.feed });
+  renderAll();
+  updateDevPlayerPreview();
+  toast('🔓 Слоты контрактов освобождены!');
+}
+
+function devTestScreamer() {
+  closeModal('devModal');
+  document.getElementById('screamerImg').src = MEDIA_PRESETS.screamer[0].url;
+  document.getElementById('screamerText').textContent = 'ТЕСТ СКРИМЕРА! 👻';
+  document.getElementById('screamerOverlay').classList.add('show');
+  playSound('scream');
+}
+
+function devTestImage() {
+  closeModal('devModal');
+  document.getElementById('incImgFrom').textContent = '🖼️ Тест картинки';
+  document.getElementById('incImgEl').src = MEDIA_PRESETS.image[0].url;
+  document.getElementById('incImgCap').textContent = 'Вот так картинка вылетит у друга!';
+  openModal('incomingImgModal');
+}
+
+function devWipeEconomy() {
+  if (activeUser !== 'dimas') return;
+  if (!confirm('Обнулить монеты, опыт, ставки, ленту, колёса и контракты у обоих игроков?')) return;
+  ['dimas', 'leha'].forEach(u => {
+    const p = state.players[u];
+    p.coins = 0; p.xp = 0; p.wheel = []; p.activeCard = null;
+    p.pendingWinner = null; p.lastEliminated = null; p.rerollStreak = 0;
+    p.freeRerollUsed = false; p.inbox = [];
+    p.contracts = { movie: null, game: null, series_anime: null };
+  });
+  state.bets = [];
+  state.feed = [];
+  devLog('обнулил экономику — чистый старт сезона!');
+  saveAllState();
+  renderAll();
+  closeModal('devModal');
+  toast('🧹 Экономика обнулена — можно стартовать начисто!');
 }
 
 /* ===================== HELPERS, SETTINGS & INIT ===================== */
@@ -3367,7 +3601,7 @@ function exportJSON() { const a = document.createElement('a'); a.href = URL.crea
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) { e.preventDefault(); spinWheel(); }
-  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal'].forEach(closeModal); }
+  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal'].forEach(closeModal); }
 });
 
 function renderAll() {
