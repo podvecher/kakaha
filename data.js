@@ -1,0 +1,258 @@
+/* ===================== KAKAHA DATA & CONSTANTS (STAGE 3) ===================== */
+
+const USERS = {
+  dimas: { name: 'Димас', short: 'Д', emoji: '👑', color: '#4ade80' },
+  leha:  { name: 'Лёха',  short: 'Л', emoji: '🧻', color: '#38bdf8' }
+};
+
+const TYPE_META = {
+  movie:  { icon: '🎬', label: 'Кино' },
+  game:   { icon: '🎮', label: 'Игра' },
+  series: { icon: '📺', label: 'Сериал' },
+  anime:  { icon: '⛩️', label: 'Аниме' }
+};
+
+const SLOT_META = {
+  movie:        { icon: '🎬', label: 'Фильмы' },
+  game:         { icon: '🎮', label: 'Игры' },
+  series_anime: { icon: '📺', label: 'Сериалы / Аниме' }
+};
+
+const RANKS = [
+  { xp: 0,     name: 'Стерильный новичок' },
+  { xp: 100,   name: 'Заглянувший в толчок' },
+  { xp: 250,   name: 'Ценитель запашка' },
+  { xp: 500,   name: 'Ловец коричневых нот' },
+  { xp: 900,   name: 'Охотник за черкашами' },
+  { xp: 1400,  name: 'Разведчик выгребной ямы' },
+  { xp: 2100,  name: 'Мастер жёлтой струи' },
+  { xp: 3000,  name: 'Бариста из биотуалета' },
+  { xp: 4200,  name: 'Сборщик тёплого урожая' },
+  { xp: 5700,  name: 'Кандидат каловых наук' },
+  { xp: 7500,  name: 'Рыцарь Обоссанного Грааля' },
+  { xp: 10000, name: 'Паломник канализации' },
+  { xp: 13500, name: 'Гурман с ершиком' },
+  { xp: 17500, name: 'Инквизитор жидкого стула' },
+  { xp: 22000, name: 'Пожиратель тёплой классики' },
+  { xp: 27000, name: 'Дристающий Ангел' },
+  { xp: 32500, name: 'Император Выгребной Ямы' },
+  { xp: 38000, name: 'Повелитель Обоссанного Грааля' },
+  { xp: 44000, name: 'Абсолютный Калоед' },
+  { xp: 50000, name: 'Божество Вечного Дриста' }
+];
+
+const MOVIE_GENRES = [
+  {id:99,name:'Документалка'},{id:10402,name:'Мюзикл'},{id:10751,name:'Семейный'},
+  {id:10749,name:'Мелодрама'},{id:16,name:'Мультфильм'},{id:27,name:'Ужасы'},
+  {id:35,name:'Комедия'},{id:18,name:'Драма'},{id:28,name:'Боевик'},{id:878,name:'Фантастика'}
+];
+
+const COUNTRIES = [
+  {id:'IN',name:'Индия'},{id:'TR',name:'Турция'},{id:'CN',name:'Китай'},
+  {id:'RU',name:'Россия'},{id:'KR',name:'Корея'},{id:'JP',name:'Япония'}
+];
+
+const GAME_GENRES = [
+  {id:'sports',name:'Спорт'},{id:'racing',name:'Гонки'},{id:'puzzle',name:'Головоломки'},
+  {id:'casual',name:'Казуальные'},{id:'fighting',name:'Файтинги'},{id:'strategy',name:'Стратегии'}
+];
+
+const DEFAULT_PRESETS = [
+  { name: '🎬 Кино на вечер (6.5+)', slots:8, yFrom:1995, yTo:2026, minR:6.5, minV:1000, exG:[99,10402,10751], exC:['IN','TR'] },
+  { name: '💩 Трэш-рулетка (5.0+)', slots:10, yFrom:1985, yTo:2026, minR:5.0, minV:200, exG:[99,10402], exC:['IN'] },
+  { name: '🎮 Классика ПК (70+ MC)', slots:8, yFrom:2004, yTo:2025, minMeta:70, platform:'4', exGG:['sports','racing'] }
+];
+
+const LOCAL_DB = [
+  {id:'m1',type:'movie',title:'Бойцовский клуб',year:1999,extRating:8.4,runtime:139,genres:['Драма','Триллер'],countries:['US'],desc:'Страховой работник и продавец мыла создают подпольный клуб.'},
+  {id:'m2',type:'movie',title:'Славные парни',year:1990,extRating:8.5,runtime:146,genres:['Криминал','Драма'],countries:['US'],desc:'История взлёта и падения гангстера Генри Хилла.'},
+  {id:'m3',type:'movie',title:'Большой куш',year:2000,extRating:7.8,runtime:104,genres:['Криминал','Комедия'],countries:['GB'],desc:'Бриллиант, подпольные бои и цыгане в Лондоне.'},
+  {id:'m4',type:'movie',title:'Остров проклятых',year:2010,extRating:8.2,runtime:138,genres:['Триллер','Детектив'],countries:['US'],desc:'Расследование исчезновения пациентки в клинике на острове.'},
+  {id:'m5',type:'movie',title:'Нечто',year:1982,extRating:8.1,runtime:109,genres:['Ужасы','Фантастика'],countries:['US'],desc:'Инопланетный организм на полярной станции в Антарктиде.'},
+  {id:'g1',type:'game',title:'Red Dead Redemption 2',year:2018,extRating:97,hours:50,genres:['Экшен','Приключения'],publisher:'Rockstar Games',desc:'Эпическая история банды Датча на закате Дикого Запада.'},
+  {id:'g2',type:'game',title:'Mafia II',year:2010,extRating:77,hours:12,genres:['Экшен','Криминал'],publisher:'2K Games',desc:'Вито Скалетта пытается подняться в криминальном мире.'},
+  {id:'g3',type:'game',title:'Disco Elysium',year:2019,extRating:91,hours:25,genres:['RPG'],publisher:'ZA/UM',desc:'Детектив с амнезией и голосами в собственной голове.'},
+  {id:'g4',type:'game',title:'Hotline Miami',year:2012,extRating:85,hours:5,genres:['Инди','Экшен'],publisher:'Devolver Digital',desc:'Кислотный ультрадинамичный экшен в Майами 1989 года.'},
+  {id:'s1',type:'series',title:'Во все тяжкие',year:2008,extRating:8.9,episodes:62,genres:['Драма','Криминал'],countries:['US'],desc:'Учитель химии начинает варить мет ради семьи.'},
+  {id:'s2',type:'series',title:'Настоящий детектив',year:2014,extRating:8.3,episodes:24,genres:['Драма','Детектив'],countries:['US'],desc:'Мрачное расследование в Луизиане.'},
+  {id:'a1',type:'anime',title:'Тетрадь смерти',year:2006,extRating:8.6,episodes:37,genres:['Аниме','Триллер'],countries:['JP'],desc:'Школьник находит тетрадь бога смерти.'},
+  {id:'a2',type:'anime',title:'Ковбой Бибоп',year:1998,extRating:8.5,episodes:26,genres:['Аниме','Фантастика'],countries:['JP'],desc:'Космические охотники за головами в 2071 году.'}
+];
+
+const SLICE_PALETTE = [
+  '#a16207','#65a30d','#0f766e','#b45309','#4d7c0f','#0369a1',
+  '#9a3412','#3f6212','#7c2d12','#15803d','#0e7490','#854d0e'
+];
+
+const MEDIA_PRESETS = {
+  screamer: [
+    { label: '💀 Череп', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Skull_and_crossbones.svg/512px-Skull_and_crossbones.svg.png' },
+    { label: '🤡 Клоун', url: 'https://em-content.zobj.net/source/apple/391/clown-face_1f921.png' }
+  ],
+  image: [
+    { label: '💩 Какаха', url: 'https://em-content.zobj.net/source/apple/391/pile-of-poo_1f4a9.png' },
+    { label: '🧻 Рулон', url: 'https://em-content.zobj.net/source/apple/391/roll-of-paper_1f9fb.png' }
+  ]
+};
+
+/* ===================== 44 ACHIEVEMENTS ===================== */
+function hasGenreMatch(d, words) {
+  const gs = (d.genres || []).map(x => String(x).toLowerCase());
+  const ts = (d.tags || []).map(x => String(x).toLowerCase());
+  const all = [...gs, ...ts];
+  return words.some(w => all.some(g => g.includes(w)));
+}
+
+function hasCountryMatch(d, codes) {
+  const cs = (d.countries || []).map(x => String(x).toUpperCase());
+  return codes.some(c => cs.includes(c));
+}
+
+function sameCalendarDay(ts1, ts2) {
+  if (!ts1 || !ts2) return false;
+  const a = new Date(ts1), b = new Date(ts2);
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+const ACHIEVEMENTS = [
+  // 1-4: Movies count
+  { id:'mov_1', icon:'🎬', name:'Первый билетик', desc:'Посмотреть 1 фильм', reward:25, target:1,
+    calc: c => c.movies.length },
+  { id:'mov_10', icon:'🍿', name:'Попкорновый наркоман', desc:'Посмотреть 10 фильмов', reward:25, target:10,
+    calc: c => c.movies.length },
+  { id:'mov_30', icon:'📽️', name:'Киномеханик со стажем', desc:'Посмотреть 30 фильмов', reward:25, target:30,
+    calc: c => c.movies.length },
+  { id:'mov_100', icon:'🏛️', name:'Бог Кинопоиска', desc:'Посмотреть 100 фильмов', reward:50, target:100,
+    calc: c => c.movies.length },
+
+  // 5-8: Games count
+  { id:'gam_1', icon:'🎮', name:'Нажал Start', desc:'Пройти 1 игру', reward:25, target:1,
+    calc: c => c.games.length },
+  { id:'gam_5', icon:'🕹️', name:'Потные ладошки', desc:'Пройти 5 игр', reward:25, target:5,
+    calc: c => c.games.length },
+  { id:'gam_15', icon:'⚔️', name:'Геймер без личной жизни', desc:'Пройти 15 игр', reward:25, target:15,
+    calc: c => c.games.length },
+  { id:'gam_40', icon:'👑', name:'Повелитель титров', desc:'Пройти 40 игр', reward:50, target:40,
+    calc: c => c.games.length },
+
+  // 9-11: Series count
+  { id:'ser_1', icon:'📺', name:'Только одну серию', desc:'Посмотреть 1 сериал', reward:25, target:1,
+    calc: c => c.series.length },
+  { id:'ser_5', icon:'🛋️', name:'Диванный марафонец', desc:'Посмотреть 5 сериалов', reward:25, target:5,
+    calc: c => c.series.length },
+  { id:'ser_15', icon:'📡', name:'Заложник клиффхэнгера', desc:'Посмотреть 15 сериалов', reward:50, target:15,
+    calc: c => c.series.length },
+
+  // 12-14: Anime count
+  { id:'ani_1', icon:'⛩️', name:'Семпай заметил', desc:'Посмотреть 1 аниме', reward:25, target:1,
+    calc: c => c.anime.length },
+  { id:'ani_5', icon:'🍜', name:'Нарутотерапия', desc:'Посмотреть 5 аниме', reward:25, target:5,
+    calc: c => c.anime.length },
+  { id:'ani_15', icon:'🌸', name:'Хранитель дакимакуры', desc:'Посмотреть 15 аниме', reward:50, target:15,
+    calc: c => c.anime.length },
+
+  // 15-17: Platinums
+  { id:'plat_1', icon:'🏆', name:'Пылесос ачивок', desc:'Выбить 1 Платину в игре', reward:25, target:1,
+    calc: c => c.platinums },
+  { id:'plat_3', icon:'🥇', name:'Тройной пот', desc:'Выбить 3 Платины в играх', reward:25, target:3,
+    calc: c => c.platinums },
+  { id:'plat_10', icon:'💎', name:'Платиновый маньяк', desc:'Выбить 10 Платин в играх', reward:50, target:10,
+    calc: c => c.platinums },
+
+  // 18-20: Total hours
+  { id:'hrs_50', icon:'⏱️', name:'Двое суток в мониторе', desc:'Набрать 50 часов в завершённых тайтлах', reward:25, target:50,
+    calc: c => Math.floor(c.totalHours) },
+  { id:'hrs_200', icon:'⌛', name:'Прожжённый стул', desc:'Набрать 200 часов в завершённых тайтлах', reward:25, target:200,
+    calc: c => Math.floor(c.totalHours) },
+  { id:'hrs_500', icon:'🕰️', name:'Властелин потраченного времени', desc:'Набрать 500 часов в завершённых тайтлах', reward:50, target:500,
+    calc: c => Math.floor(c.totalHours) },
+
+  // 21-23: Endurance singles
+  { id:'long_game', icon:'🐉', name:'Вторая работа', desc:'Пройти игру длительностью 50+ часов', reward:25, target:1,
+    calc: c => c.games.filter(x => x.hrs >= 50).length },
+  { id:'long_mov', icon:'🪑', name:'Затекшая жопа', desc:'Посмотреть фильм длиннее 3 часов (180+ мин)', reward:25, target:1,
+    calc: c => c.movies.filter(x => (x.d.runtime >= 180) || x.hrs >= 3).length },
+  { id:'long_ser', icon:'📼', name:'Санта-Барбара', desc:'Досмотреть сериал или аниме на 50+ серий', reward:25, target:1,
+    calc: c => [...c.series, ...c.anime].filter(x => (Number(x.u.episodes || x.d.episodes) || 0) >= 50).length },
+
+  // 24-28: Countries & Eras
+  { id:'country_in', icon:'🐘', name:'Джимми, ача-ача!', desc:'Посмотреть индийский фильм', reward:25, target:1,
+    calc: c => c.movies.filter(x => hasCountryMatch(x.d, ['IN'])).length },
+  { id:'country_ru', icon:'🐻', name:'Скрепоносный сеанс', desc:'Посмотреть российский или советский фильм', reward:25, target:1,
+    calc: c => c.movies.filter(x => hasCountryMatch(x.d, ['RU', 'SU'])).length },
+  { id:'country_asia', icon:'🥢', name:'Восточный экспресс', desc:'Посмотреть 3 азиатских фильма (Япония, Корея, Китай)', reward:25, target:3,
+    calc: c => c.movies.filter(x => hasCountryMatch(x.d, ['JP', 'KR', 'CN', 'HK', 'TW'])).length },
+  { id:'old_mov', icon:'🎞️', name:'Археолог плёнки', desc:'Посмотреть фильм, вышедший до 1980 года', reward:25, target:1,
+    calc: c => c.movies.filter(x => Number(x.d.year) > 0 && Number(x.d.year) < 1980).length },
+  { id:'old_game', icon:'💾', name:'Диск с рынка', desc:'Пройти игру, вышедшую до 2010 года', reward:25, target:1,
+    calc: c => c.games.filter(x => Number(x.d.year) > 0 && Number(x.d.year) < 2010).length },
+
+  // 29: All decades
+  { id:'decades_6', icon:'🗓️', name:'Путешественник во времени', desc:'Посмотреть фильмы всех 6 десятилетий (1970-е — 2020-е)', reward:50, target:6,
+    calc: c => {
+      const decs = new Set();
+      c.movies.forEach(x => {
+        const y = Number(x.d.year);
+        if (y >= 1970 && y <= 2029) decs.add(Math.floor(y / 10) * 10);
+      });
+      return decs.size;
+    }},
+
+  // 30-35: Genres & Publishers
+  { id:'gen_comedy', icon:'😂', name:'Ржака-обоссака', desc:'Посмотреть 10 комедий', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['комеди', 'comedy'])).length },
+  { id:'gen_horror', icon:'👻', name:'Коричневый код', desc:'Посмотреть 10 ужастиков', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['ужас', 'horror'])).length },
+  { id:'gen_drama', icon:'😢', name:'Платочек в студию', desc:'Посмотреть 10 драм', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['драм', 'drama'])).length },
+  { id:'gen_rogue', icon:'🎲', name:'День сурка', desc:'Пройти 3 рогалика (roguelike)', reward:25, target:3,
+    calc: c => c.games.filter(x => x.u.roguelike || hasGenreMatch(x.d, ['roguelike', 'roguelite', 'рогалик'])).length },
+  { id:'gen_inter', icon:'🎭', name:'Пресс Икс ту Вин', desc:'Пройти 3 игры в жанре интерактивного кино', reward:25, target:3,
+    calc: c => c.games.filter(x => x.u.interactive || hasGenreMatch(x.d, ['interactive', 'choices-matter', 'choose-your-own', 'интерактив'])).length },
+  { id:'same_pub', icon:'🏢', name:'Верный фанат корпорации', desc:'Пройти 3 игры от одного издателя', reward:25, target:3,
+    calc: c => {
+      const map = {};
+      c.games.forEach(x => {
+        const pub = (x.d.publisher || '').trim().toLowerCase();
+        if (pub) map[pub] = (map[pub] || 0) + 1;
+      });
+      return Math.max(0, ...Object.values(map));
+    }},
+
+  // 36-41: Ratings & Reviews
+  { id:'rate_10', icon:'🌟', name:'Абсолютный шедевр', desc:'Поставить первую оценку 10/10', reward:25, target:1,
+    calc: c => c.allDone.filter(x => Number(x.u.rating) === 10).length },
+  { id:'rate_1', icon:'💩', name:'Эталонное говнище', desc:'Поставить оценку 1/10', reward:25, target:1,
+    calc: c => c.allEntries.filter(x => Number(x.u.rating) === 1).length },
+  { id:'high_ext', icon:'🎩', name:'Эстет с моноклем', desc:'Закрыть 5 тайтлов с рейтингом базы 8.0+ (или 80+ MC)', reward:25, target:5,
+    calc: c => c.allDone.filter(x => {
+      const r = Number(x.d.extRating);
+      if (!r) return false;
+      return x.d.type === 'game' ? r >= 80 : r >= 8.0;
+    }).length },
+  { id:'contrarian', icon:'🤡', name:'Не такой как все', desc:'Оценка отличается от среднего рейтинга базы на 5+ баллов', reward:25, target:1,
+    calc: c => c.allEntries.filter(x => {
+      const myR = Number(x.u.rating);
+      const ext = Number(x.d.extRating);
+      if (!myR || !ext) return false;
+      const normExt = x.d.type === 'game' && ext > 10 ? ext / 10 : ext;
+      return Math.abs(myR - normExt) >= 5;
+    }).length },
+  { id:'rev_5', icon:'✍️', name:'Начинающий душнила', desc:'Написать 5 отзывов в дневнике', reward:25, target:5,
+    calc: c => c.allEntries.filter(x => (x.u.review || '').trim().length >= 5).length },
+  { id:'rev_20', icon:'📚', name:'Лев Толстой на минималках', desc:'Написать 20 отзывов в дневнике', reward:50, target:20,
+    calc: c => c.allEntries.filter(x => (x.u.review || '').trim().length >= 5).length },
+
+  // 42-44: Social, Wheel & Night Owl
+  { id:'wheel_5', icon:'🎡', name:'Раб колеса', desc:'Завершить 5 контрактов, выпавших с колеса', reward:25, target:5,
+    calc: c => c.allDone.filter(x => x.u.fromEvent).length },
+  { id:'coop_day', icon:'🤝', name:'Брат за брата', desc:'Пройти кооп-игру в один день с другом', reward:25, target:1,
+    calc: c => c.coopSameDay },
+  { id:'night_5', icon:'🦉', name:'Сова на энергетиках', desc:'Отметить 5 завершений ночью (с 02:00 до 05:00)', reward:25, target:5,
+    calc: c => c.allDone.filter(x => {
+      const ts = x.u.completedAt || x.u.updatedAt;
+      if (!ts) return false;
+      const h = new Date(ts).getHours();
+      return h >= 2 && h < 5;
+    }).length }
+];
