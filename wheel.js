@@ -777,7 +777,13 @@ async function loadPoolForActiveRound() {
   toast('🎲 Собираем пул...');
   const bannedIds = new Set([...p.banList.map(b => b.id), ...state.globalTrash.map(b => b.id)]);
   const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => normTitle(d.title)));
-  const allow = it => !bannedIds.has(it.id) && (!spec.antiRepeat || !diaryTitles.has(normTitle(it.title)));
+  const allow = it => {
+    if (bannedIds.has(it.id)) return false;
+    if (!spec.antiRepeat) return true;
+    if (diaryTitles.has(normTitle(it.title))) return false;
+    if (it.type !== 'game' && findKpArchiveItem(activeUser, it)) return false;
+    return true;
+  };
 
   let pool = [];
 
@@ -802,13 +808,20 @@ async function loadPoolForActiveRound() {
 
         const d1 = await tmdbFetchJson(q + '&page=1');
         if (d1) {
-          const rp = Math.floor(Math.random() * Math.min(d1.total_pages || 1, 120)) + 1;
-          const d2 = await tmdbFetchJson(q + '&page=' + rp) || d1;
-          pool = shuffle((d2.results || []).map(m => ({
-            id:'tmdb_'+m.id, tmdbId:m.id, type:'movie', title:m.title||m.original_title,
+          const maxP = Math.min(d1.total_pages || 1, 120);
+          const mapMov = m => ({
+            id:'tmdb_'+m.id, tmdbId:m.id, type:'movie', title:m.title||m.original_title, origTitle:m.original_title||'',
             year:(m.release_date||'').slice(0,4), poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:'',
             desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'', genres:[], countries:[], url:`https://www.themoviedb.org/movie/${m.id}`
-          })).filter(allow)).slice(0, spec.slots);
+          });
+          const seenIds = new Set();
+          for (let attempt = 0; attempt < 3 && pool.length < spec.slots; attempt++) {
+            const rp = Math.floor(Math.random() * maxP) + 1;
+            const d2 = (attempt === 0 && maxP === 1) ? d1 : (await tmdbFetchJson(q + '&page=' + rp) || d1);
+            shuffle((d2.results || []).map(mapMov).filter(allow)).forEach(item => {
+              if (pool.length < spec.slots && !seenIds.has(item.id)) { seenIds.add(item.id); pool.push(item); }
+            });
+          }
         }
       } catch(e) {}
     }
@@ -824,16 +837,23 @@ async function loadPoolForActiveRound() {
 
         const d1 = await tmdbFetchJson(q + '&page=1');
         if (d1) {
-          const rp = Math.floor(Math.random() * Math.min(d1.total_pages || 1, 90)) + 1;
-          const d2 = await tmdbFetchJson(q + '&page=' + rp) || d1;
-          pool = shuffle((d2.results || []).map(m => {
+          const maxP = Math.min(d1.total_pages || 1, 90);
+          const mapTv = m => {
             const isAn = sub === 'anime' || ((m.genre_ids||[]).includes(16) && m.original_language === 'ja');
             return {
-              id:'tmdb_tv_'+m.id, tmdbId:m.id, type: isAn ? 'anime' : 'series', title:m.name||m.original_name,
+              id:'tmdb_tv_'+m.id, tmdbId:m.id, type: isAn ? 'anime' : 'series', title:m.name||m.original_name, origTitle:m.original_name||'',
               year:(m.first_air_date||'').slice(0,4), poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:'',
               desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'', genres:[], countries:m.origin_country||[], url:`https://www.themoviedb.org/tv/${m.id}`
             };
-          }).filter(allow)).slice(0, spec.slots);
+          };
+          const seenIds = new Set();
+          for (let attempt = 0; attempt < 3 && pool.length < spec.slots; attempt++) {
+            const rp = Math.floor(Math.random() * maxP) + 1;
+            const d2 = (attempt === 0 && maxP === 1) ? d1 : (await tmdbFetchJson(q + '&page=' + rp) || d1);
+            shuffle((d2.results || []).map(mapTv).filter(allow)).forEach(item => {
+              if (pool.length < spec.slots && !seenIds.has(item.id)) { seenIds.add(item.id); pool.push(item); }
+            });
+          }
         }
       } catch(e) {}
     }

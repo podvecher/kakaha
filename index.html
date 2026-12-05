@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=3.3">
+<link rel="stylesheet" href="style.css?v=3.4">
 </head>
 <body data-theme="kakaha">
 
@@ -322,7 +322,7 @@
 
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
             <input type="checkbox" id="fAntiRepeat" checked style="width:auto;">
-            Скрывать мои записи из Дневника, мой Бан-лист и общий мусор
+            Скрывать мои записи из Дневника, Архива КП, мой Бан-лист и общий мусор
           </label>
 
           <div class="col" style="border-top:1px solid var(--border);padding-top:10px;">
@@ -795,6 +795,22 @@
           <button type="button" id="btnSyncSteam" class="small primary" onclick="syncSteamLibraries(false)">🔄 Обновить сейчас</button>
         </div>
       </div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;" class="col">
+        <b style="color:var(--gold);">🎬 Архив Кинопоиска (анти-повтор + подсказки при вбросах)</b>
+        <div id="kpStatusText" class="muted" style="font-size:12px;">Архивы КП не загружены</div>
+        <div class="grid-even" style="gap:8px;">
+          <div class="row" style="gap:5px;">
+            <input type="file" id="kpFileDimas" accept=".json,.csv" style="display:none;" onchange="importKpArchive('dimas',this)">
+            <button type="button" class="small" style="flex:1;border-color:rgba(74,222,128,.45);color:var(--dimas);" onclick="document.getElementById('kpFileDimas').click()">👑 Загрузить КП Димаса</button>
+            <button type="button" class="small danger" onclick="clearKpArchive('dimas')" title="Очистить архив Димаса">🗑️</button>
+          </div>
+          <div class="row" style="gap:5px;">
+            <input type="file" id="kpFileLeha" accept=".json,.csv" style="display:none;" onchange="importKpArchive('leha',this)">
+            <button type="button" class="small" style="flex:1;border-color:rgba(56,189,248,.45);color:var(--leha);" onclick="document.getElementById('kpFileLeha').click()">🧻 Загрузить КП Лёхи</button>
+            <button type="button" class="small danger" onclick="clearKpArchive('leha')" title="Очистить архив Лёхи">🗑️</button>
+          </div>
+        </div>
+      </div>
       <div class="row" style="justify-content:flex-end;margin-top:8px;">
         <button onclick="closeModal('settingsModal')">Отмена</button>
         <button class="primary" onclick="saveSettings()">💾 Сохранить</button>
@@ -884,10 +900,10 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=3.3"></script>
-<script src="profile.js?v=3.3"></script>
-<script src="wheel.js?v=3.3"></script>
-<script src="diary.js?v=3.3"></script>
-<script src="app.js?v=3.3"></script>
+<script src="data.js?v=3.4"></script>
+<script src="profile.js?v=3.4"></script>
+<script src="wheel.js?v=3.4"></script>
+<script src="diary.js?v=3.4"></script>
+<script src="app.js?v=3.4"></script>
 </body>
 </html>

@@ -68,6 +68,7 @@ let state = {
   steamAvatars: { dimas: '', leha: '' },
   steamLastSync: 0,
   steam: { dimas: [], leha: [] },
+  kpArchive: { dimas: [], leha: [] },
   diary: [],
   backlog: [],
   globalTrash: [],
@@ -227,6 +228,9 @@ function ensureStateShape(raw) {
   if (!state.steam) state.steam = { dimas:[], leha:[] };
   state.steam.dimas = toArr(state.steam.dimas);
   state.steam.leha = toArr(state.steam.leha);
+  if (!state.kpArchive || typeof state.kpArchive !== 'object') state.kpArchive = { dimas: [], leha: [] };
+  state.kpArchive.dimas = toArr(state.kpArchive.dimas);
+  state.kpArchive.leha = toArr(state.kpArchive.leha);
   state.diary = toArr(state.diary);
   state.diary.forEach(d => { if (!d.users || typeof d.users !== 'object') d.users = {}; });
   state.backlog = toArr(state.backlog);
@@ -776,6 +780,103 @@ function syncSteamOnlyCheckbox(checked) {
   document.getElementById('fSteamOnly').checked = checked;
 }
 
+function findKpArchiveItem(userKey, itemOrTitle) {
+  const list = state.kpArchive?.[userKey] || [];
+  if (!list.length) return null;
+  let nTitles = [], yTarget = 0;
+  if (typeof itemOrTitle === 'object' && itemOrTitle) {
+    const t1 = normTitle(itemOrTitle.title);
+    const t2 = normTitle(itemOrTitle.origTitle);
+    if (t1) nTitles.push(t1);
+    if (t2 && t2 !== t1) nTitles.push(t2);
+    yTarget = Number(itemOrTitle.year) || 0;
+  } else if (typeof itemOrTitle === 'string') {
+    const t1 = normTitle(itemOrTitle);
+    if (t1) nTitles.push(t1);
+  }
+  if (!nTitles.length) return null;
+  return list.find(x => {
+    const xRu = normTitle(x.ru);
+    const xEn = normTitle(x.en);
+    const titleHit = nTitles.some(t => (xRu && xRu === t) || (xEn && xEn === t));
+    if (!titleHit) return false;
+    const xY = Number(x.y) || 0;
+    if (yTarget && xY && Math.abs(yTarget - xY) > 2) return false;
+    return true;
+  }) || null;
+}
+
+function searchKpArchive(userKey, query, limit = 3) {
+  const list = state.kpArchive?.[userKey] || [];
+  const nq = normTitle(query);
+  if (nq.length < 2 || !list.length) return [];
+  const exact = [], starts = [], includes = [];
+  for (const x of list) {
+    const r = normTitle(x.ru), e = normTitle(x.en);
+    if (r === nq || e === nq) exact.push(x);
+    else if (r.startsWith(nq) || (e && e.startsWith(nq))) starts.push(x);
+    else if (r.includes(nq) || (e && e.includes(nq))) includes.push(x);
+  }
+  return [...exact, ...starts, ...includes].slice(0, limit);
+}
+
+function importKpArchive(userKey, inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const text = String(reader.result || '').trim();
+      let raw = [];
+      if (text.startsWith('[') || text.startsWith('{')) {
+        const parsed = JSON.parse(text);
+        raw = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+      } else {
+        // Basic CSV fallback: title,origTitle,year,rating
+        const lines = text.split(/?
+/).filter(Boolean);
+        lines.slice(1).forEach(line => {
+          const cols = line.split(/[;,]/).map(s => s.replace(/^"|"$/g, '').trim());
+          if (cols[0]) raw.push({ ru: cols[0], en: cols[1] || '', y: parseInt(cols[2], 10) || '', r: parseInt(cols[3], 10) || '' });
+        });
+      }
+      const seen = new Set();
+      const clean = [];
+      raw.forEach(x => {
+        const ru = String(x.ru || x.title || x.name || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+        const en = String(x.en || x.origTitle || x.original_title || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+        if (!ru && !en) return;
+        const id = String(x.id || '').trim();
+        const y = Number(x.y || x.year) || '';
+        const r = Number(x.r || x.rating) || '';
+        const key = id || `${normTitle(ru || en)}_${y}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        clean.push({ id, ru, en, y, r });
+      });
+      if (!clean.length) { toast('⚠️ В файле не нашлось фильмов!'); return; }
+      state.kpArchive[userKey] = clean;
+      savePaths({ ['kpArchive/' + userKey]: clean });
+      updateSteamUI();
+      toast(`🎬 Загружено ${clean.length} тайтлов КП для ${USERS[userKey].name}!`);
+    } catch (e) {
+      toast('⚠️ Ошибка чтения файла: ' + (e.message || 'неверный формат'));
+    } finally {
+      inputEl.value = '';
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function clearKpArchive(userKey) {
+  if (!(state.kpArchive?.[userKey] || []).length) { toast('Архив уже пуст'); return; }
+  if (!confirm(`Очистить Архив Кинопоиска для ${USERS[userKey].name}?`)) return;
+  state.kpArchive[userKey] = [];
+  savePaths({ ['kpArchive/' + userKey]: [] });
+  updateSteamUI();
+  toast('🗑️ Архив КП очищен');
+}
+
 function updateSteamUI() {
   const myCnt = (state.steam[activeUser] || []).length;
   const wEl = document.getElementById('wheelSteamCnt');
@@ -787,6 +888,11 @@ function updateSteamUI() {
     const dCnt = state.steam.dimas.length, lCnt = state.steam.leha.length;
     stEl.innerHTML = (dCnt || lCnt) ? `Загружено: <b style="color:var(--dimas)">👑 ${dCnt}</b> • <b style="color:var(--leha)">🧻 ${lCnt}</b>` : 'Не загружены';
   }
+  const kpEl = document.getElementById('kpStatusText');
+  if (kpEl) {
+    const dKp = (state.kpArchive?.dimas || []).length, lKp = (state.kpArchive?.leha || []).length;
+    kpEl.innerHTML = (dKp || lKp) ? `Загружено: <b style="color:var(--dimas)">👑 ${dKp}</b> • <b style="color:var(--leha)">🧻 ${lKp}</b>` : 'Архивы КП не загружены';
+  }
   updateFriendSteamHint();
 }
 
@@ -794,14 +900,45 @@ function updateFriendSteamHint() {
   const box = document.getElementById('recSteamHint'); if (!box) return;
   const type = document.getElementById('recType').value;
   const val = document.getElementById('recInput').value.trim();
-  if (type !== 'game' || val.length < 2) { box.className = 'steam-hint'; box.innerHTML = ''; return; }
+  if (val.length < 2) { box.className = 'steam-hint'; box.innerHTML = ''; return; }
   const fk = friendKey(), fName = fk === 'leha' ? 'Лёхи' : 'Димаса';
-  if (!(state.steam[fk] || []).length) { box.className = 'steam-hint show miss'; box.textContent = `ℹ️ Steam у ${fName} не привязан`; return; }
-  const exact = selectedAcItem.rec ? findSteamGame(fk, selectedAcItem.rec) : findSteamGame(fk, val);
-  if (exact) { box.className = 'steam-hint show has'; box.innerHTML = `✅ Есть в Steam у ${fName}: <b>${esc(exact.title)}</b> (${fmtHours(exact.mins)})`; return; }
-  const matches = searchSteamGames(fk, val, 3);
-  if (matches.length) { box.className = 'steam-hint show has'; box.innerHTML = `✅ Найдено в Steam у ${fName}: ` + matches.map(g => `<b>${esc(g.title)}</b>`).join(', '); }
-  else { box.className = 'steam-hint show miss'; box.textContent = `❌ В Steam у ${fName} не найдено`; }
+  const fNom = USERS[fk].name;
+
+  if (type === 'game') {
+    if (!(state.steam[fk] || []).length) { box.className = 'steam-hint show miss'; box.textContent = `ℹ️ Steam у ${fName} не привязан`; return; }
+    const exact = selectedAcItem.rec ? findSteamGame(fk, selectedAcItem.rec) : findSteamGame(fk, val);
+    if (exact) { box.className = 'steam-hint show has'; box.innerHTML = `✅ Есть в Steam у ${fName}: <b>${esc(exact.title)}</b> (${fmtHours(exact.mins)})`; return; }
+    const matches = searchSteamGames(fk, val, 3);
+    if (matches.length) { box.className = 'steam-hint show has'; box.innerHTML = `✅ Найдено в Steam у ${fName}: ` + matches.map(g => `<b>${esc(g.title)}</b>`).join(', '); }
+    else { box.className = 'steam-hint show miss'; box.textContent = `❌ В Steam у ${fName} не найдено`; }
+    return;
+  }
+
+  // Movie / Series / Anime: check friend's Diary + KP Archive
+  const cand = selectedAcItem.rec || val;
+  const nVal = normTitle(typeof cand === 'object' ? cand.title : cand);
+  const inDiary = state.diary.find(d => d.type !== 'game' && d.users?.[fk] && normTitle(d.title) === nVal);
+  if (inDiary) {
+    const uRec = inDiary.users[fk];
+    box.className = 'steam-hint show has';
+    box.innerHTML = `⚠️ ${fNom} уже отметил в Дневнике: <b>${esc(inDiary.title)}</b> (${statusEmoji(uRec.status)}${uRec.rating ? ' ★' + uRec.rating : ''})`;
+    return;
+  }
+  if (!(state.kpArchive?.[fk] || []).length) { box.className = 'steam-hint'; box.innerHTML = ''; return; }
+  const exactKp = findKpArchiveItem(fk, cand);
+  if (exactKp) {
+    box.className = 'steam-hint show has';
+    box.innerHTML = `⚠️ ${fNom} уже видел на КП: <b>${esc(exactKp.ru || exactKp.en)}</b>${exactKp.y ? ` (${exactKp.y})` : ''}${exactKp.r ? ` • ★ ${exactKp.r}` : ''}`;
+    return;
+  }
+  const kpMatches = searchKpArchive(fk, val, 3);
+  if (kpMatches.length) {
+    box.className = 'steam-hint show miss';
+    box.innerHTML = `🔎 Похожее на КП у ${fName}: ` + kpMatches.map(x => `<b>${esc(x.ru || x.en)}</b>${x.y ? ` (${x.y})` : ''}${x.r ? ` ★${x.r}` : ''}`).join(', ');
+  } else {
+    box.className = 'steam-hint show miss';
+    box.textContent = `✅ В Архиве КП у ${fName} не найдено`;
+  }
 }
 
 /* ===================== AUDIO ENGINE ===================== */
@@ -860,7 +997,7 @@ async function searchMedia(query, type) {
     try {
       const d = await tmdbFetchJson(`/search/movie?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&query=${encodeURIComponent(query)}`);
       d?.results?.slice(0,6).forEach(m => results.push({
-        id:'tmdb_'+m.id, tmdbId:m.id, type:'movie', title:m.title||m.original_title, year:(m.release_date||'').slice(0,4),
+        id:'tmdb_'+m.id, tmdbId:m.id, type:'movie', title:m.title||m.original_title, origTitle:m.original_title||'', year:(m.release_date||'').slice(0,4),
         poster:m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:'', desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'',
         genres:[], countries:[], url:`https://www.themoviedb.org/movie/${m.id}`
       }));
@@ -873,7 +1010,7 @@ async function searchMedia(query, type) {
         let list = d.results;
         if (type === 'anime') { const a = list.filter(x => (x.genre_ids||[]).includes(16)); if (a.length) list = a; }
         list.slice(0,6).forEach(m => results.push({
-          id:'tmdb_tv_'+m.id, tmdbId:m.id, type, title:m.name||m.original_name, year:(m.first_air_date||'').slice(0,4),
+          id:'tmdb_tv_'+m.id, tmdbId:m.id, type, title:m.name||m.original_name, origTitle:m.original_name||'', year:(m.first_air_date||'').slice(0,4),
           poster:m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:'', desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'',
           genres:[], countries:m.origin_country||[], url:`https://www.themoviedb.org/tv/${m.id}`
         }));
