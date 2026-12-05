@@ -81,6 +81,7 @@ function rollConditionCard(slot) {
   ss.activeCard = card;
   ss.wheel = [];
   ss.lastEliminated = null;
+  ss.hasSpun = false;
   if (card.chaos === 'elim_only') ss.wheelMode = 'elim';
 
   playSound(card.cat === 'buff' ? 'win' : (card.cat === 'chaos' ? 'fart' : 'tick'));
@@ -370,7 +371,7 @@ function renderWheelArea() {
 
   const canSpin = isMe && ss.activeCard && !ss.pendingWinner && !slotBusy && ss.wheel.length >= 2;
   document.getElementById('spinBtn').disabled = !canSpin;
-  document.getElementById('btnLoadWheel').disabled = !isMe || !ss.activeCard || Boolean(ss.pendingWinner) || slotBusy;
+  document.getElementById('btnLoadWheel').disabled = !isMe || !ss.activeCard || Boolean(ss.pendingWinner) || slotBusy || (Boolean(ss.hasSpun) && ss.wheel.length >= 2);
 
   const restBtn = document.getElementById('btnRestoreSector');
   restBtn.style.display = (isMe && ss.lastEliminated && !ss.pendingWinner) ? 'inline-flex' : 'none';
@@ -405,6 +406,7 @@ async function acceptPendingWinner() {
   ss.activeCard = null;
   ss.lastEliminated = null;
   ss.wheel = [];
+  ss.hasSpun = false;
   p.rerollStreak = 0;
 
   logEvent('✅', `принял контракт по колесу: «${entry.title}»`);
@@ -438,9 +440,10 @@ function rerollPendingWinner() {
   toast('🔄 Можно крутить заново!');
 }
 
-function confirmTechReroll() {
+async function confirmTechReroll() {
   const p = me();
-  const ss = activeSlotState(p);
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
   if (!ss.pendingWinner) return;
   const rawType = document.getElementById('techReasonType').value;
   const [scope, baseReason] = rawType.split(':');
@@ -463,6 +466,19 @@ function confirmTechReroll() {
   document.getElementById('techReasonNote').value = '';
   closeModal('techRerollModal');
 
+  let addedMsg = '';
+  if (ss.wheel.length < 2 && ss.activeCard) {
+    const need = 2 - ss.wheel.length;
+    const extra = await fetchPoolCandidates(curSlot, ss, need, new Set(ss.wheel.map(x => x.id)));
+    if (extra.length) {
+      extra.forEach(x => {
+        const w = ss.activeCard?.chaos === 'crooked' ? +(0.4 + Math.random() * 4.5).toFixed(1) : 1;
+        ss.wheel.push({ ...x, weight: w, addedBy: 'auto' });
+      });
+      addedMsg = ` Автодобор: +${extra.length} сектор(а)!`;
+    }
+  }
+
   state.feed.unshift({
     id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
     user: activeUser,
@@ -475,7 +491,7 @@ function confirmTechReroll() {
 
   saveMyPlayer({ globalTrash: state.globalTrash, feed: state.feed });
   renderAll();
-  toast('🛠️ Техреролл выполнен! Условие сохранено.');
+  toast('🛠️ Техреролл выполнен!' + addedMsg);
 }
 
 function fineFriendTechReroll(feedId) {
@@ -590,6 +606,7 @@ function spinWheel() {
   if (isSpinning || !ss.activeCard || ss.pendingWinner || p.contracts?.[curSlot] || ss.wheel.length < 2) return;
 
   isSpinning = true;
+  ss.hasSpun = true;
   ss.lastEliminated = null;
   const dur = (+document.getElementById('spinSec').value || 6) * 1000;
   const startA = wheelAngle;
@@ -755,37 +772,36 @@ async function tmdbFetchJson(pathWithQuery) {
   return await fetchViaCorsProxy(directUrl);
 }
 
-async function loadPoolForActiveRound() {
+function hasRussianOverview(text) {
+  return /[а-яёА-ЯЁ]/.test(String(text || '').trim());
+}
+
+async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new Set()) {
   const p = me();
-  const curSlot = p.wheelSlot || 'movie';
-  const ss = getSlotState(p, curSlot);
-  if (!ss.activeCard) { toast('Сначала вытяни карточку условия!'); return; }
-
   const spec = getEffectiveFilterSpec(curSlot, ss.activeCard);
-
-  if (spec.friendDropsOnly) {
-    const recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
-    if (recs.length >= 2) {
-      ss.wheel = recs.map(x => ({ ...x, weight: 1, addedBy: x.recommendedBy }));
-      applyChaosToWheel(ss);
-      saveMyPlayer(); renderWheelArea();
-      toast(`📨 Загружено ${ss.wheel.length} вбросов от друга!`);
-      return;
-    }
-  }
-
-  toast('🎲 Собираем пул...');
-  const bannedIds = new Set([...p.banList.map(b => b.id), ...state.globalTrash.map(b => b.id)]);
+  const bannedIds = new Set([...p.banList.map(b => b.id), ...state.globalTrash.map(b => b.id), ...extraSkipIds]);
+  const bannedTitles = new Set([...p.banList.map(b => normTitle(b.title)), ...state.globalTrash.map(b => normTitle(b.title))]);
   const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => normTitle(d.title)));
+  const wheelTitles = new Set((ss.wheel || []).map(x => normTitle(x.title)));
+
   const allow = it => {
-    if (bannedIds.has(it.id)) return false;
+    const nt = normTitle(it.title);
+    if (bannedIds.has(it.id) || (nt && bannedTitles.has(nt))) return false;
+    if (extraSkipIds.size && nt && wheelTitles.has(nt)) return false;
     if (!spec.antiRepeat) return true;
-    if (diaryTitles.has(normTitle(it.title))) return false;
+    if (diaryTitles.has(nt)) return false;
     if (it.type !== 'game' && findKpArchiveItem(activeUser, it)) return false;
     return true;
   };
 
   let pool = [];
+  const seenIds = new Set();
+  const pushUnique = item => {
+    if (pool.length < targetCount && !seenIds.has(item.id)) {
+      seenIds.add(item.id);
+      pool.push(item);
+    }
+  };
 
   if (curSlot === 'movie') {
     if (state.apiKeys.tmdb) {
@@ -800,7 +816,7 @@ async function loadPoolForActiveRound() {
         if (spec.mode === 'clean' && spec.incCountry) {
           q += `&with_origin_country=${encodeURIComponent(spec.incCountry)}`;
         } else {
-          const exC = new Set(spec.mode === 'clean' ? spec.exclCountries : []);
+          const exC = new Set(spec.mode === 'clean' ? spec.exclCountries : DEFAULT_EXCL_COUNTRIES);
           if (spec.noUS) exC.add('US');
           if (exC.size) q += `&without_origin_country=${[...exC].join(',')}`;
         }
@@ -814,26 +830,35 @@ async function loadPoolForActiveRound() {
             year:(m.release_date||'').slice(0,4), poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:'',
             desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'', genres:[], countries:[], url:`https://www.themoviedb.org/movie/${m.id}`
           });
-          const seenIds = new Set();
-          for (let attempt = 0; attempt < 3 && pool.length < spec.slots; attempt++) {
+          for (let attempt = 0; attempt < 4 && pool.length < targetCount; attempt++) {
             const rp = Math.floor(Math.random() * maxP) + 1;
             const d2 = (attempt === 0 && maxP === 1) ? d1 : (await tmdbFetchJson(q + '&page=' + rp) || d1);
-            shuffle((d2.results || []).map(mapMov).filter(allow)).forEach(item => {
-              if (pool.length < spec.slots && !seenIds.has(item.id)) { seenIds.add(item.id); pool.push(item); }
-            });
+            shuffle((d2.results || []).filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow)).forEach(pushUnique);
           }
         }
       } catch(e) {}
     }
-    if (!pool.length) pool = shuffle(LOCAL_DB.filter(x => x.type==='movie' && allow(x))).slice(0, spec.slots);
+    if (!pool.length) shuffle(LOCAL_DB.filter(x => x.type==='movie' && allow(x))).forEach(pushUnique);
   } else if (curSlot === 'series_anime') {
     const sub = getSlotState(p, 'series_anime').wheelSubType || 'mix';
     if (state.apiKeys.tmdb) {
       try {
-        let q = `/discover/tv?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&vote_average.gte=${spec.minR}&vote_average.lte=${spec.maxR}&vote_count.gte=60&first_air_date.gte=${spec.yFrom}-01-01&first_air_date.lte=${spec.yTo}-12-31`;
-        if (sub === 'anime') q += `&with_genres=16&with_original_language=ja`;
-        else if (sub === 'series') q += `&without_genres=16`;
-        if (spec.mode === 'clean' && spec.incCountry) q += `&with_origin_country=${encodeURIComponent(spec.incCountry)}`;
+        const tvVotes = sub === 'anime' ? Math.max(180, Math.round((spec.minV || 500) * 0.35)) : Math.max(250, Math.round((spec.minV || 500) * 0.5));
+        let q = `/discover/tv?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&vote_average.gte=${spec.minR}&vote_average.lte=${spec.maxR}&vote_count.gte=${tvVotes}&first_air_date.gte=${spec.yFrom}-01-01&first_air_date.lte=${spec.yTo}-12-31`;
+        const withoutG = new Set(TV_JUNK_GENRES);
+        if (sub === 'anime') {
+          q += `&with_genres=16&with_original_language=ja`;
+        } else if (sub === 'series') {
+          withoutG.add(16);
+        }
+        q += `&without_genres=${[...withoutG].join(',')}`;
+
+        if (spec.mode === 'clean' && spec.incCountry) {
+          q += `&with_origin_country=${encodeURIComponent(spec.incCountry)}`;
+        } else if (sub !== 'anime') {
+          const exC = new Set(spec.mode === 'clean' ? spec.exclCountries : DEFAULT_EXCL_COUNTRIES);
+          if (exC.size) q += `&without_origin_country=${[...exC].join(',')}`;
+        }
 
         const d1 = await tmdbFetchJson(q + '&page=1');
         if (d1) {
@@ -846,25 +871,22 @@ async function loadPoolForActiveRound() {
               desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'', genres:[], countries:m.origin_country||[], url:`https://www.themoviedb.org/tv/${m.id}`
             };
           };
-          const seenIds = new Set();
-          for (let attempt = 0; attempt < 3 && pool.length < spec.slots; attempt++) {
+          for (let attempt = 0; attempt < 4 && pool.length < targetCount; attempt++) {
             const rp = Math.floor(Math.random() * maxP) + 1;
             const d2 = (attempt === 0 && maxP === 1) ? d1 : (await tmdbFetchJson(q + '&page=' + rp) || d1);
-            shuffle((d2.results || []).map(mapTv).filter(allow)).forEach(item => {
-              if (pool.length < spec.slots && !seenIds.has(item.id)) { seenIds.add(item.id); pool.push(item); }
-            });
+            shuffle((d2.results || []).filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow)).forEach(pushUnique);
           }
         }
       } catch(e) {}
     }
     if (!pool.length) {
-      pool = shuffle(LOCAL_DB.filter(x => (x.type==='series' || x.type==='anime') && (sub==='mix' || x.type===sub) && allow(x))).slice(0, spec.slots);
+      shuffle(LOCAL_DB.filter(x => (x.type==='series' || x.type==='anime') && (sub==='mix' || x.type===sub) && allow(x))).forEach(pushUnique);
     }
   } else {
     if (spec.steamOnly) {
       const lib = state.steam[activeUser] || [];
-      if (!lib.length) { toast('Сначала загрузи Steam в настройках!'); return; }
-      pool = shuffle(lib.map(steamGameToMedia).filter(allow)).slice(0, spec.slots);
+      if (!lib.length) return [];
+      shuffle(lib.map(steamGameToMedia).filter(allow)).forEach(pushUnique);
     } else if (state.apiKeys.rawg) {
       try {
         const rp = Math.floor(Math.random() * 20) + 1;
@@ -877,16 +899,45 @@ async function loadPoolForActiveRound() {
         if (r.ok) {
           const d = await r.json();
           const exSet = new Set(spec.mode === 'clean' ? spec.exclGameGenres : []);
-          pool = shuffle((d.results || []).filter(g => (spec.withGenre || (spec.mode==='clean' && spec.incGameGenre)) || !(g.genres||[]).some(gg => exSet.has(gg.slug))).map(g => ({
+          shuffle((d.results || []).filter(g => (spec.withGenre || (spec.mode==='clean' && spec.incGameGenre)) || !(g.genres||[]).some(gg => exSet.has(gg.slug))).map(g => ({
             id:'rawg_'+g.id, rawgId:g.id, type:'game', title:g.name, year:(g.released||'').slice(0,4),
             poster:g.background_image||'', desc:'', extRating:g.metacritic||'', hours:g.playtime||'',
             genres:(g.genres||[]).map(x=>x.name), url:`https://rawg.io/games/${g.slug}`
-          })).filter(allow)).slice(0, spec.slots);
+          })).filter(allow)).forEach(pushUnique);
         }
       } catch(e) {}
     }
-    if (!pool.length) pool = shuffle(LOCAL_DB.filter(x => x.type==='game' && allow(x))).slice(0, spec.slots);
+    if (!pool.length) shuffle(LOCAL_DB.filter(x => x.type==='game' && allow(x))).forEach(pushUnique);
   }
+  return pool;
+}
+
+async function loadPoolForActiveRound() {
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  if (!ss.activeCard) { toast('Сначала вытяни карточку условия!'); return; }
+  if (ss.hasSpun && ss.wheel.length >= 2) { toast('Колесо уже крутили! Для чистки жми ℹ️ → «В мусор и заменить».'); return; }
+
+  const spec = getEffectiveFilterSpec(curSlot, ss.activeCard);
+
+  if (spec.friendDropsOnly) {
+    const recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
+    if (recs.length >= 2) {
+      ss.wheel = recs.map(x => ({ ...x, weight: 1, addedBy: x.recommendedBy }));
+      applyChaosToWheel(ss);
+      saveMySlot(curSlot); renderWheelArea();
+      toast(`📨 Загружено ${ss.wheel.length} вбросов от друга!`);
+      return;
+    }
+  }
+
+  if (curSlot === 'game' && spec.steamOnly && !(state.steam[activeUser] || []).length) {
+    toast('Сначала загрузи Steam в настройках!'); return;
+  }
+
+  toast('🎲 Собираем пул...');
+  const pool = await fetchPoolCandidates(curSlot, ss, spec.slots);
 
   if (!pool.length) { toast('Ничего не нашлось — попробуй чуть ослабить фильтры!'); return; }
   ss.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
@@ -905,6 +956,7 @@ function applyChaosToWheel(ss) {
 function loadWheelFromRecommendations() {
   const p = me(), ss = activeSlotState(p);
   if (!ss.activeCard) { toast('Сначала вытяни карточку условия!'); return; }
+  if (ss.hasSpun && ss.wheel.length >= 2) { toast('Колесо уже крутили в этом раунде!'); return; }
   const recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
   if (!recs.length) { toast('От друга пока нет вбросов!'); return; }
   ss.wheel = recs.map(x => ({ ...x, weight: 1, addedBy: x.recommendedBy }));
@@ -913,6 +965,7 @@ function loadWheelFromRecommendations() {
 function loadWheelFromBacklog() {
   const p = me(), ss = activeSlotState(p);
   if (!ss.activeCard) { toast('Сначала вытяни карточку условия!'); return; }
+  if (ss.hasSpun && ss.wheel.length >= 2) { toast('Колесо уже крутили в этом раунде!'); return; }
   const mine = state.backlog.filter(b => b.owner === activeUser);
   if (!mine.length) { toast('Твой бэклог пуст!'); return; }
   ss.wheel = mine.map(x => ({ ...x, weight: 1, addedBy: activeUser }));
@@ -920,7 +973,7 @@ function loadWheelFromBacklog() {
 }
 function clearWheel() {
   const p = me(), ss = activeSlotState(p);
-  if (ss.pendingWinner) return;
+  if (ss.pendingWinner || (ss.hasSpun && ss.wheel.length >= 2)) { toast('После прокрутки очищать колесо нельзя!'); return; }
   ss.wheel = []; playSound('fart'); saveMySlot(p.wheelSlot || 'movie'); renderWheelArea();
 }
 
@@ -944,13 +997,17 @@ function addManualToWheel() {
 }
 
 function openItemInfo(i) {
-  const it = activeSlotState(viewedPlayer()).wheel[i]; if (!it) return;
+  const ss = activeSlotState(viewedPlayer());
+  const it = ss.wheel[i]; if (!it) return;
+  const isMe = !viewingFriendWheel;
+  const blind = ss.activeCard?.chaos === 'blind' && !ss.pendingWinner;
+  const canTrash = isMe && !ss.pendingWinner && !blind;
   const gLink = `https://www.google.com/search?q=${encodeURIComponent(it.title + ' ' + (TYPE_META[it.type]?.label||''))}`;
   document.getElementById('infoModalContent').innerHTML = `
     <h3><span>ℹ️ Карточка</span><button class="small" onclick="closeModal('infoModal')">✕</button></h3>
     <div class="row" style="align-items:flex-start;flex-wrap:nowrap;">
       ${it.poster ? `<img src="${esc(it.poster)}" style="width:100px;border-radius:10px;flex-shrink:0;">` : `<div style="width:80px;height:110px;background:var(--bg2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;">${typeIcon(it.type)}</div>`}
-      <div class="col" style="gap:6px;">
+      <div class="col" style="gap:6px;flex:1;min-width:0;">
         <div style="font-size:17px;font-weight:800;">${esc(it.title)}</div>
         <div class="muted">${typeIcon(it.type)} ${it.year || ''} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
         <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось.')}</p>
@@ -958,8 +1015,58 @@ function openItemInfo(i) {
           ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
           <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
         </div>
+        ${canTrash ? `
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+            <button type="button" id="btnTrashReplace" class="small danger" onclick="trashAndReplaceWheelItem(${i})">🗑️ В общий мусор и заменить (0 🪙)</button>
+            <div class="muted" style="font-size:11px;margin-top:4px;">Для неигровых/несмотрибельных позиций и шоу. Улетит в Ленту (друг может оштрафовать -25 🪙 за абуз).</div>
+          </div>` : ''}
       </div>
     </div>`;
   openModal('infoModal');
+}
+
+async function trashAndReplaceWheelItem(idx) {
+  if (viewingFriendWheel) return;
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  if (ss.pendingWinner) return;
+  const it = ss.wheel[idx];
+  if (!it) return;
+
+  const btn = document.getElementById('btnTrashReplace');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Подбираю замену...'; }
+
+  if (!state.globalTrash.some(x => x.id === it.id)) {
+    state.globalTrash.unshift({ id: it.id, title: it.title, type: it.type, reason: 'Слив мусора с колеса', by: activeUser, ts: Date.now() });
+  }
+
+  const skipIds = new Set(ss.wheel.map(x => x.id));
+  skipIds.add(it.id);
+  const repl = await fetchPoolCandidates(curSlot, ss, 1, skipIds);
+
+  if (repl.length) {
+    const w = ss.activeCard?.chaos === 'crooked' ? +(0.4 + Math.random() * 4.5).toFixed(1) : (it.weight || 1);
+    ss.wheel.splice(idx, 1, { ...repl[0], weight: w, addedBy: 'auto' });
+  } else {
+    ss.wheel.splice(idx, 1);
+  }
+
+  state.feed.unshift({
+    id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
+    user: activeUser,
+    icon: '🗑️',
+    text: `отправил «${it.title}» в мусор с колеса${repl.length ? ` (замена: «${repl[0].title}»)` : ''}`,
+    ts: Date.now(),
+    techReroll: { title: it.title, reason: 'Слив мусора с колеса', fined: false }
+  });
+  if (state.feed.length > 60) state.feed.length = 60;
+
+  saveMySlot(curSlot, { globalTrash: state.globalTrash, feed: state.feed });
+  closeModal('infoModal');
+  renderWheelArea();
+  renderBanLists();
+  playSound('fart');
+  toast(repl.length ? `🗑️ «${it.title}» → в мусор! Заменено на «${repl[0].title}»` : `🗑️ «${it.title}» отправлен в мусор!`);
 }
 

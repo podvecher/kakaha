@@ -24,7 +24,8 @@ function makeDefaultSlotState(slot) {
     wheelMode: 'normal',
     activeCard: null,
     pendingWinner: null,
-    lastEliminated: null
+    lastEliminated: null,
+    hasSpun: false
   };
 }
 
@@ -81,7 +82,7 @@ let state = {
 };
 
 let excludedMovieGenres = new Set([99, 10402]);
-let excludedCountries = new Set(['IN']);
+let excludedCountries = new Set(DEFAULT_EXCL_COUNTRIES);
 let excludedGameGenres = new Set(['sports']);
 let diaryFilter = 'all';
 let expandedDiaryId = null;
@@ -1181,10 +1182,16 @@ async function moveBacklogToDiary(idx) {
 function removeBacklog(idx) { state.backlog.splice(idx, 1); playSound('fart'); savePaths({ backlog: state.backlog }); renderBacklog(); }
 
 function renderFilterChips() {
-  const draw = (id, list, set) => { document.getElementById(id).innerHTML = list.map(x => `<span class="chip ${set.has(x.id)?'on':''}" onclick="toggleChip('${id}','${x.id}')">${x.name}</span>`).join(''); };
+  const draw = (id, list, set) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = list.map(x => `<span class="chip ${set.has(x.id)?'on':''}" onclick="toggleChip('${id}','${x.id}')">${esc(x.name)}</span>`).join('');
+  };
   draw('movieExclGenres', MOVIE_GENRES, excludedMovieGenres);
   draw('movieExclCountries', COUNTRIES, excludedCountries);
   draw('gameExclGenres', GAME_GENRES, excludedGameGenres);
+  const cEl = document.getElementById('exclCountriesCount');
+  if (cEl) cEl.textContent = excludedCountries.size;
 }
 
 /* ===================== LOCAL FILTER PERSISTENCE ===================== */
@@ -1204,6 +1211,7 @@ function saveLocalFilters() {
       fPlatform: document.getElementById('fPlatform')?.value,
       fIncludeGameGenre: document.getElementById('fIncludeGameGenre')?.value,
       spinSec: document.getElementById('spinSec')?.value,
+      _v: 35,
       exG: [...excludedMovieGenres],
       exC: [...excludedCountries],
       exGG: [...excludedGameGenres]
@@ -1236,7 +1244,12 @@ function loadLocalFilters() {
     setVal('spinSec', d.spinSec);
     if (d.spinSec) document.getElementById('spinSecVal').textContent = d.spinSec + 'с';
     if (Array.isArray(d.exG)) excludedMovieGenres = new Set(d.exG);
-    if (Array.isArray(d.exC)) excludedCountries = new Set(d.exC);
+    if (Array.isArray(d.exC)) {
+      excludedCountries = new Set(d.exC);
+      if ((d._v || 0) < 35) {
+        DEFAULT_EXCL_COUNTRIES.forEach(c => excludedCountries.add(c));
+      }
+    }
     if (Array.isArray(d.exGG)) excludedGameGenres = new Set(d.exGG);
   } catch (e) {}
 }
@@ -1291,15 +1304,139 @@ function saveCurrentPreset() {
   });
   savePaths({ ['players/' + activeUser + '/presets']: me().presets }); renderPresets();
 }
+let banSearchKind = 'trash';
+let steamCleanerFilter = 'zero';
+let steamCleanerLimit = 60;
+
 function renderBanLists() {
-  document.getElementById('banListBox').innerHTML = me().banList.map((b, i) => `
-    <div class="wheel-item"><span>${typeIcon(b.type)} ${esc(b.title)}</span>
-      <button class="small" onclick="me().banList.splice(${i},1);saveMyPlayer();renderBanLists();">Вернуть</button>
-    </div>`).join('') || '<p class="muted">Личный бан-лист пуст</p>';
-  document.getElementById('globalTrashBox').innerHTML = state.globalTrash.map((b, i) => `
-    <div class="wheel-item"><span>${typeIcon(b.type)} ${esc(b.title)} <span class="muted">(${esc(b.reason||'')})</span></span>
-      <button class="small" onclick="state.globalTrash.splice(${i},1);savePaths({globalTrash:state.globalTrash});renderBanLists();">Вернуть</button>
-    </div>`).join('') || '<p class="muted">Общий мусор чист 🧻</p>';
+  const bEl = document.getElementById('banListSummary');
+  const tEl = document.getElementById('globalTrashSummary');
+  const bCnt = (me()?.banList || []).length;
+  const tCnt = (state.globalTrash || []).length;
+  if (bEl) bEl.textContent = bCnt ? `${bCnt} скрытых тайтлов` : 'Личный бан-лист пуст';
+  if (tEl) tEl.textContent = tCnt ? `${tCnt} тайтлов в мусорке` : 'Общий мусор чист 🧻';
+  if (document.getElementById('banSearchModal')?.classList.contains('open')) renderBanSearchModal();
+  if (document.getElementById('steamCleanerModal')?.classList.contains('open')) renderSteamCleanerModal(false);
+}
+
+function openBanSearchModal(kind) {
+  banSearchKind = kind === 'ban' ? 'ban' : 'trash';
+  document.getElementById('banSearchTitle').textContent = banSearchKind === 'ban' ? '🚫 Мой личный бан-лист' : '🗑️ Общий мусор клуба';
+  document.getElementById('banSearchInput').value = '';
+  renderBanSearchModal();
+  openModal('banSearchModal');
+}
+
+function renderBanSearchModal() {
+  const q = (document.getElementById('banSearchInput')?.value || '').trim().toLowerCase();
+  const src = banSearchKind === 'ban' ? (me().banList || []) : (state.globalTrash || []);
+  const filtered = src.map((b, i) => ({ b, i })).filter(({ b }) =>
+    !q || String(b.title || '').toLowerCase().includes(q) || String(b.reason || '').toLowerCase().includes(q)
+  );
+  const cntEl = document.getElementById('banSearchCount');
+  if (cntEl) cntEl.textContent = `Показано: ${filtered.length} из ${src.length}`;
+  const listEl = document.getElementById('banSearchList');
+  if (!filtered.length) {
+    listEl.innerHTML = `<p class="muted" style="text-align:center;padding:20px;">${src.length ? 'Ничего не найдено по запросу.' : 'Список пуст 🧻'}</p>`;
+    return;
+  }
+  listEl.innerHTML = filtered.slice(0, 150).map(({ b, i }) => `
+    <div class="cleaner-row">
+      <div class="cleaner-row-info">
+        <div class="cleaner-row-title">${typeIcon(b.type)} ${esc(b.title)}</div>
+        ${b.reason || b.ts ? `<div class="cleaner-row-sub">${esc(b.reason || '')}${b.by ? ` · ${USERS[b.by]?.name || ''}` : ''}${b.ts ? ` · ${fmtDate(b.ts)}` : ''}</div>` : ''}
+      </div>
+      <button type="button" class="small" onclick="restoreBanItem('${banSearchKind}',${i})">↩️ Вернуть</button>
+    </div>`).join('');
+}
+
+function restoreBanItem(kind, idx) {
+  if (kind === 'ban') {
+    const rm = me().banList.splice(idx, 1)[0];
+    savePaths({ ['players/' + activeUser + '/banList']: me().banList });
+    if (rm) toast(`↩️ «${rm.title}» возвращён из бан-листа`);
+  } else {
+    const rm = state.globalTrash.splice(idx, 1)[0];
+    savePaths({ globalTrash: state.globalTrash });
+    if (rm) toast(`↩️ «${rm.title}» возвращён из мусорки`);
+  }
+  renderBanLists();
+}
+
+function openSteamCleanerModal() {
+  const lib = state.steam?.[activeUser] || [];
+  if (!lib.length) { toast('Сначала синхронизируй Steam в «🔌 API & Steam»!'); return; }
+  steamCleanerFilter = 'zero';
+  steamCleanerLimit = 60;
+  document.getElementById('steamCleanerSearch').value = '';
+  document.getElementById('scFilterZero')?.classList.add('active');
+  document.getElementById('scFilterAll')?.classList.remove('active');
+  renderSteamCleanerModal(true);
+  openModal('steamCleanerModal');
+}
+
+function setSteamCleanerFilter(mode, btn) {
+  steamCleanerFilter = mode;
+  document.getElementById('scFilterZero')?.classList.toggle('active', mode === 'zero');
+  document.getElementById('scFilterAll')?.classList.toggle('active', mode === 'all');
+  renderSteamCleanerModal(true);
+}
+
+function showMoreSteamCleaner() {
+  steamCleanerLimit += 80;
+  renderSteamCleanerModal(false);
+}
+
+function renderSteamCleanerModal(resetLimit = false) {
+  if (resetLimit) steamCleanerLimit = 60;
+  const q = (document.getElementById('steamCleanerSearch')?.value || '').trim().toLowerCase();
+  const trashIds = new Set([...(state.globalTrash || []).map(x => x.id), ...(me()?.banList || []).map(x => x.id)]);
+  const lib = (state.steam?.[activeUser] || [])
+    .filter(g => !trashIds.has('steam_' + g.id))
+    .sort((a, b) => (a.mins || 0) - (b.mins || 0) || String(a.title || '').localeCompare(String(b.title || '')));
+
+  const zeroCnt = lib.filter(g => (g.mins || 0) === 0).length;
+  let filtered = steamCleanerFilter === 'zero' ? lib.filter(g => (g.mins || 0) === 0) : lib;
+  if (q) filtered = filtered.filter(g => String(g.title || '').toLowerCase().includes(q));
+
+  const cntEl = document.getElementById('steamCleanerCount');
+  if (cntEl) cntEl.textContent = `В пуле: ${lib.length} игр (с 0 ч.: ${zeroCnt}) • Показано: ${Math.min(filtered.length, steamCleanerLimit)} из ${filtered.length}`;
+
+  const listEl = document.getElementById('steamCleanerList');
+  const moreBtn = document.getElementById('steamCleanerMoreBtn');
+  if (!filtered.length) {
+    listEl.innerHTML = '<p class="muted" style="text-align:center;padding:20px;">Ничего не найдено — библиотека чиста! ✨</p>';
+    if (moreBtn) moreBtn.style.display = 'none';
+    return;
+  }
+
+  const slice = filtered.slice(0, steamCleanerLimit);
+  listEl.innerHTML = slice.map(g => `
+    <div class="cleaner-row">
+      <div class="cleaner-row-info">
+        <div class="cleaner-row-title">🎮 ${esc(g.title)}</div>
+        <div class="cleaner-row-sub">${fmtHours(g.mins)} • <a href="https://store.steampowered.com/app/${g.id}" target="_blank" style="color:var(--accent);">Steam ↗</a></div>
+      </div>
+      <button type="button" class="small danger" onclick="trashSteamGame(${g.id})">🗑️ В мусор</button>
+    </div>`).join('');
+
+  if (moreBtn) {
+    moreBtn.style.display = filtered.length > steamCleanerLimit ? 'block' : 'none';
+    moreBtn.textContent = `Показать ещё (осталось ${filtered.length - steamCleanerLimit})...`;
+  }
+}
+
+function trashSteamGame(appid) {
+  const g = (state.steam?.[activeUser] || []).find(x => x.id === appid);
+  if (!g) return;
+  const sid = 'steam_' + g.id;
+  if (!state.globalTrash.some(x => x.id === sid)) {
+    state.globalTrash.unshift({ id: sid, title: g.title, type: 'game', reason: 'Чистка Steam', by: activeUser, ts: Date.now() });
+  }
+  savePaths({ globalTrash: state.globalTrash });
+  renderBanLists();
+  playSound('fart');
+  toast(`🗑️ «${g.title}» улетела в Общий мусор`);
 }
 
 function renderStats() {
@@ -1664,7 +1801,7 @@ function exportJSON() { const a = document.createElement('a'); a.href = URL.crea
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) { e.preventDefault(); spinWheel(); }
-  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal'].forEach(closeModal); }
+  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal'].forEach(closeModal); }
 });
 
 function renderAll() {

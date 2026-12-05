@@ -48,9 +48,14 @@ const MOVIE_GENRES = [
 ];
 
 const COUNTRIES = [
-  {id:'IN',name:'Индия'},{id:'TR',name:'Турция'},{id:'CN',name:'Китай'},
-  {id:'RU',name:'Россия'},{id:'KR',name:'Корея'},{id:'JP',name:'Япония'}
+  {id:'IN',name:'Индия'},{id:'TR',name:'Турция'},{id:'BR',name:'Бразилия'},
+  {id:'MX',name:'Мексика'},{id:'CO',name:'Колумбия'},{id:'AR',name:'Аргентина'},
+  {id:'PH',name:'Филиппины'},{id:'TH',name:'Таиланд'},{id:'TW',name:'Тайвань'},
+  {id:'ES',name:'Испания'},{id:'CN',name:'Китай'},{id:'RU',name:'Россия'},
+  {id:'KR',name:'Корея'},{id:'JP',name:'Япония'}
 ];
+const DEFAULT_EXCL_COUNTRIES = ['IN','TR','BR','MX','CO','AR','PH','TH'];
+const TV_JUNK_GENRES = [10766, 10764, 10767, 10763]; // Soap, Reality, Talk, News
 
 const GAME_GENRES = [
   {id:'sports',name:'Спорт'},{id:'racing',name:'Гонки'},{id:'puzzle',name:'Головоломки'},
@@ -58,8 +63,8 @@ const GAME_GENRES = [
 ];
 
 const DEFAULT_PRESETS = [
-  { name: '🎬 Кино на вечер (6.5+)', slots:8, yFrom:1995, yTo:2026, minR:6.5, minV:1000, exG:[99,10402,10751], exC:['IN','TR'] },
-  { name: '💩 Трэш-рулетка (5.0+)', slots:10, yFrom:1985, yTo:2026, minR:5.0, minV:200, exG:[99,10402], exC:['IN'] },
+  { name: '🎬 Кино на вечер (6.5+)', slots:8, yFrom:1995, yTo:2026, minR:6.5, minV:1000, exG:[99,10402,10751], exC:[...DEFAULT_EXCL_COUNTRIES] },
+  { name: '💩 Трэш-рулетка (5.0+)', slots:10, yFrom:1985, yTo:2026, minR:5.0, minV:200, exG:[99,10402], exC:[...DEFAULT_EXCL_COUNTRIES] },
   { name: '🎮 Классика ПК (70+ MC)', slots:8, yFrom:2004, yTo:2025, minMeta:70, platform:'4', exGG:['sports','racing'] }
 ];
 

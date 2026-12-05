@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=3.4.1">
+<link rel="stylesheet" href="style.css?v=3.5">
 </head>
 <body data-theme="kakaha">
 
@@ -374,15 +374,24 @@
               </div>
             </div>
             <div><div class="muted">Исключить жанры:</div><div id="movieExclGenres" class="chips"></div></div>
-            <div><div class="muted">Исключить страны:</div><div id="movieExclCountries" class="chips"></div></div>
+            <details class="filter-collapse">
+              <summary>
+                <span>🌍 Исключённые страны (<b id="exclCountriesCount">8</b>)</span>
+                <span class="muted" style="font-size:11.5px;font-weight:400;">нажми, чтобы изменить</span>
+              </summary>
+              <div id="movieExclCountries" class="chips"></div>
+            </details>
           </div>
 
           <div class="col" style="border-top:1px solid var(--border);padding-top:10px;">
             <b>🎮 Игры (RAWG / Steam)</b>
-            <label class="steam-toggle-pill" style="padding:8px 12px;font-size:13px;">
-              <input type="checkbox" id="fSteamOnly" onchange="syncSteamOnlyCheckbox(this.checked)">
-              <span>Только игры из моей библиотеки Steam <b id="filterSteamCnt"></b></span>
-            </label>
+            <div class="row" style="gap:8px;align-items:stretch;">
+              <label class="steam-toggle-pill" style="flex:1;padding:8px 12px;font-size:13px;">
+                <input type="checkbox" id="fSteamOnly" onchange="syncSteamOnlyCheckbox(this.checked)">
+                <span>Только игры из моей библиотеки Steam <b id="filterSteamCnt"></b></span>
+              </label>
+              <button type="button" class="small" onclick="openSteamCleanerModal()" title="Быстро выкинуть мусорные игры с раздач в общий мусор">🧹 Почистить Steam</button>
+            </div>
             <div class="slider-box">
               <div class="slider-head"><span>Минимальный Metacritic</span><span id="fMinMetaVal" class="slider-val">60+</span></div>
               <input type="range" id="fMinMeta" min="0" max="95" step="5" value="60" style="width:100%;" oninput="document.getElementById('fMinMetaVal').textContent=this.value+'+'">
@@ -428,12 +437,23 @@
           <div id="presetsList" class="col"></div>
         </div>
         <div class="card">
-          <h2>🚫 Мой личный бан-лист</h2>
-          <div id="banListBox" class="col" style="max-height:200px;overflow-y:auto;"></div>
-        </div>
-        <div class="card">
-          <h2>🗑️ Общий мусор (техрероллы)</h2>
-          <div id="globalTrashBox" class="col" style="max-height:200px;overflow-y:auto;"></div>
+          <h2>🚫 Бан-лист и 🗑️ Общий мусор</h2>
+          <div class="col" style="gap:8px;">
+            <div class="compact-list-bar">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;">🚫 Мой личный бан-лист</div>
+                <div id="banListSummary" class="muted" style="font-size:12px;">0 тайтлов</div>
+              </div>
+              <button type="button" class="small" onclick="openBanSearchModal('ban')">🔍 Открыть / Поиск</button>
+            </div>
+            <div class="compact-list-bar">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;">🗑️ Общий мусор клуба</div>
+                <div id="globalTrashSummary" class="muted" style="font-size:12px;">0 тайтлов</div>
+              </div>
+              <button type="button" class="small" onclick="openBanSearchModal('trash')">🔍 Открыть / Поиск</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -792,7 +812,10 @@
         </div>
         <div class="row" style="justify-content:space-between;background:var(--bg2);padding:8px 10px;border-radius:10px;border:1px solid var(--border);">
           <div id="steamStatusText" class="muted" style="font-size:12px;">Библиотеки не загружены</div>
-          <button type="button" id="btnSyncSteam" class="small primary" onclick="syncSteamLibraries(false)">🔄 Обновить сейчас</button>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="small" onclick="closeModal('settingsModal');openSteamCleanerModal()">🧹 Почистить</button>
+            <button type="button" id="btnSyncSteam" class="small primary" onclick="syncSteamLibraries(false)">🔄 Обновить сейчас</button>
+          </div>
         </div>
       </div>
       <div style="border-top:1px solid var(--border);padding-top:10px;" class="col">
@@ -898,12 +921,48 @@
   </div>
 </div>
 
+<!-- BAN / TRASH SEARCH MODAL -->
+<div id="banSearchModal" class="modal-bg" onclick="if(event.target===this)closeModal('banSearchModal')">
+  <div class="modal" style="max-width:560px;">
+    <h3>
+      <span id="banSearchTitle">🗑️ Общий мусор</span>
+      <button class="small" onclick="closeModal('banSearchModal')">✕</button>
+    </h3>
+    <div class="col" style="gap:10px;">
+      <input id="banSearchInput" placeholder="🔍 Поиск по названию или причине..." oninput="renderBanSearchModal()" style="width:100%;">
+      <div id="banSearchCount" class="muted" style="font-size:12px;"></div>
+      <div id="banSearchList" class="cleaner-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- STEAM CLEANER MODAL -->
+<div id="steamCleanerModal" class="modal-bg" onclick="if(event.target===this)closeModal('steamCleanerModal')">
+  <div class="modal" style="max-width:600px;">
+    <h3>
+      <span>🧹 Чистка библиотеки Steam</span>
+      <button class="small" onclick="closeModal('steamCleanerModal')">✕</button>
+    </h3>
+    <div class="col" style="gap:10px;">
+      <div class="muted" style="font-size:12px;">Игры отсортированы от <b>0 часов</b> вверх — здесь обычно лежит весь мусор с раздач. Выкинутые игры улетают в Общий мусор и больше не выпадут на колесе.</div>
+      <div class="row" style="gap:6px;">
+        <input id="steamCleanerSearch" placeholder="🔍 Поиск игры в твоём Steam..." oninput="renderSteamCleanerModal(true)" style="flex:1;">
+        <button type="button" id="scFilterZero" class="small active" onclick="setSteamCleanerFilter('zero',this)">0 ч.</button>
+        <button type="button" id="scFilterAll" class="small" onclick="setSteamCleanerFilter('all',this)">Все</button>
+      </div>
+      <div id="steamCleanerCount" class="muted" style="font-size:12px;"></div>
+      <div id="steamCleanerList" class="cleaner-list"></div>
+      <button type="button" id="steamCleanerMoreBtn" class="small" style="display:none;width:100%;" onclick="showMoreSteamCleaner()">Показать ещё...</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=3.4.1"></script>
-<script src="profile.js?v=3.4.1"></script>
-<script src="wheel.js?v=3.4.1"></script>
-<script src="diary.js?v=3.4.1"></script>
-<script src="app.js?v=3.4.1"></script>
+<script src="data.js?v=3.5"></script>
+<script src="profile.js?v=3.5"></script>
+<script src="wheel.js?v=3.5"></script>
+<script src="diary.js?v=3.5"></script>
+<script src="app.js?v=3.5"></script>
 </body>
 </html>
