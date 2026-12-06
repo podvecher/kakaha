@@ -1218,7 +1218,7 @@ function openItemInfo(i) {
       <div class="col" style="gap:6px;flex:1;min-width:0;">
         <div style="font-size:17px;font-weight:800;">${esc(it.title)}</div>
         <div class="muted">${typeIcon(it.type)} ${it.year || ''} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
-        ${getMarathonBadgeHtmlForItem(viewedUserKey(), it)}
+        ${getMarathonBadgeHtmlForItem(viewingFriendWheel ? friendKey() : activeUser, it)}
         <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось.')}</p>
         <div class="row">
           ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
