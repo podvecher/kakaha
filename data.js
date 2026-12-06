@@ -261,3 +261,45 @@ const ACHIEVEMENTS = [
       return h >= 2 && h < 5;
     }).length }
 ];
+
+const PRESET_MARATHONS = [
+  {
+    id: 'preset_pirates',
+    title: '🏴‍☠️ Пираты Карибского моря (Пенталогия)',
+    items: [
+      { id: 'tmdb_22', tmdbId: 22, type: 'movie', title: 'Пираты Карибского моря: Проклятие Чёрной жемчужины', origTitle: 'Pirates of the Caribbean: The Curse of the Black Pearl', year: '2003' },
+      { id: 'tmdb_58', tmdbId: 58, type: 'movie', title: 'Пираты Карибского моря: Сундук мертвеца', origTitle: "Pirates of the Caribbean: Dead Man's Chest", year: '2006' },
+      { id: 'tmdb_285', tmdbId: 285, type: 'movie', title: 'Пираты Карибского моря: На краю Света', origTitle: "Pirates of the Caribbean: At World's End", year: '2007' },
+      { id: 'tmdb_1865', tmdbId: 1865, type: 'movie', title: 'Пираты Карибского моря: На странных берегах', origTitle: 'Pirates of the Caribbean: On Stranger Tides', year: '2011' },
+      { id: 'tmdb_166426', tmdbId: 166426, type: 'movie', title: 'Пираты Карибского моря: Мертвецы не рассказывают сказки', origTitle: 'Pirates of the Caribbean: Dead Men Tell No Tales', year: '2017' }
+    ]
+  },
+  {
+    id: 'preset_cornetto',
+    title: '🍦 Трилогия «Кровь и мороженое» (Эдгар Райт)',
+    items: [
+      { id: 'tmdb_747', tmdbId: 747, type: 'movie', title: 'Зомби по имени Шон', origTitle: 'Shaun of the Dead', year: '2004' },
+      { id: 'tmdb_4638', tmdbId: 4638, type: 'movie', title: 'Типа крутые легавые', origTitle: 'Hot Fuzz', year: '2007' },
+      { id: 'tmdb_107985', tmdbId: 107985, type: 'movie', title: 'Армагеддец', origTitle: "The World's End", year: '2013' }
+    ]
+  },
+  {
+    id: 'preset_lotr',
+    title: '💍 Властелин колец (Трилогия)',
+    items: [
+      { id: 'tmdb_120', tmdbId: 120, type: 'movie', title: 'Властелин колец: Братство Кольца', origTitle: 'The Lord of the Rings: The Fellowship of the Ring', year: '2001' },
+      { id: 'tmdb_121', tmdbId: 121, type: 'movie', title: 'Властелин колец: Две крепости', origTitle: 'The Lord of the Rings: The Two Towers', year: '2002' },
+      { id: 'tmdb_122', tmdbId: 122, type: 'movie', title: 'Властелин колец: Возвращение короля', origTitle: 'The Lord of the Rings: The Return of the King', year: '2003' }
+    ]
+  },
+  {
+    id: 'preset_taxi',
+    title: '🚕 Такси (Классическая тетралогия)',
+    items: [
+      { id: 'tmdb_2330', tmdbId: 2330, type: 'movie', title: 'Такси', origTitle: 'Taxi', year: '1998' },
+      { id: 'tmdb_2332', tmdbId: 2332, type: 'movie', title: 'Такси 2', origTitle: 'Taxi 2', year: '2000' },
+      { id: 'tmdb_2334', tmdbId: 2334, type: 'movie', title: 'Такси 3', origTitle: 'Taxi 3', year: '2003' },
+      { id: 'tmdb_2335', tmdbId: 2335, type: 'movie', title: 'Такси 4', origTitle: 'Taxi 4', year: '2007' }
+    ]
+  }
+];

@@ -47,7 +47,8 @@ function makeDefaultPlayer() {
     presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)),
     inbox: [],
     achievements: {},
-    profile: { favGames: [], mediaMode: 'recent', favMedia: [] }
+    marathons: [],
+    profile: { favGames: [], mediaMode: 'recent', favMedia: [], extraGames: 0, extraMovies: 0 }
   };
 }
 
@@ -274,7 +275,10 @@ function ensureStateShape(raw) {
     if (!p.presets.length) p.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
     p.inbox = toArr(p.inbox);
     if (!p.achievements || typeof p.achievements !== 'object') p.achievements = {};
-    if (!p.profile || typeof p.profile !== 'object') p.profile = { favGames: [], mediaMode: 'recent', favMedia: [] };
+    p.marathons = toArr(p.marathons);
+    if (!p.profile || typeof p.profile !== 'object') p.profile = { favGames: [], mediaMode: 'recent', favMedia: [], extraGames: 0, extraMovies: 0 };
+    p.profile.extraGames = Math.min(3, Math.max(0, Number(p.profile.extraGames) || 0));
+    p.profile.extraMovies = Math.min(3, Math.max(0, Number(p.profile.extraMovies) || 0));
     p.contracts = { movie: null, game: null, series_anime: null, ...(p.contracts && typeof p.contracts === 'object' ? p.contracts : {}) };
     if (typeof p.coins !== 'number') p.coins = 0;
     if (typeof p.xp !== 'number') p.xp = 0;
@@ -538,6 +542,7 @@ function closeIncomingImg() { closeModal('incomingImgModal'); checkInbox(); }
 /* ===================== BETS ===================== */
 function renderShopAndBets() {
   renderHUD();
+  updateShowcaseShopCard();
   const fk = friendKey();
   const fName = USERS[fk].name;
   const openTitles = state.diary.filter(d => d.users[fk] && !d.users[fk].rating && d.users[fk].status !== 'dropped');
@@ -1161,6 +1166,7 @@ function renderBacklog() {
     const recBadge = it.recommendedBy ? `<span class="u-pill ${it.recommendedBy}">${it.mandatory ? '📌 ПРИКАЗ' : '📨 От ' + USERS[it.recommendedBy].name}</span>` : '';
     const stOwner = it.type === 'game' ? findSteamGame(it.owner, it) : null;
     const steamBadge = stOwner ? `<span class="steam-hrs-tag">🎮 ${fmtHours(stOwner.mins)}</span>` : '';
+    const seenBadge = isMediaAlreadySeenByUser(it.owner, it) ? `<span class="tag" style="color:var(--gold);border-color:var(--gold);">👁️ Уже видел</span>` : '';
     return `
       <div class="wheel-item" style="flex-direction:column;align-items:stretch;gap:6px;">
         <div class="row" style="justify-content:space-between;">
@@ -1168,7 +1174,7 @@ function renderBacklog() {
             ${it.poster ? `<img src="${esc(it.poster)}" class="poster-sm">` : `<div class="poster-sm">${typeIcon(it.type)}</div>`}
             <div style="min-width:0;flex:1;">
               <div style="font-weight:700;">${esc(it.title)} <span class="muted">${it.year||''}</span></div>
-              <div class="row" style="margin-top:3px;">${recBadge}${steamBadge}</div>
+              <div class="row" style="margin-top:3px;">${recBadge}${steamBadge}${seenBadge}</div>
             </div>
           </div>
           ${canEdit ? `<div class="row">
@@ -1499,6 +1505,11 @@ function renderFeed() {
       if (f.techReroll.fined) fineHtml = `<div style="margin-top:4px;"><span class="tag" style="color:var(--danger);border-color:var(--danger);">⚖️ Оштрафован (-25 🪙)</span></div>`;
       else if (f.user !== activeUser) fineHtml = `<div style="margin-top:5px;"><button class="small danger" onclick="fineFriendTechReroll('${esc(f.id)}')">⚖️ Оштрафовать (-25 🪙)</button></div>`;
     }
+    if (f.techDrop) {
+      const pen = f.techDrop.penalty || 20;
+      if (f.techDrop.fined) fineHtml = `<div style="margin-top:4px;"><span class="tag" style="color:var(--danger);border-color:var(--danger);">⚖️ Оспорено: штраф -${pen} 🪙</span></div>`;
+      else if (f.user !== activeUser) fineHtml = `<div style="margin-top:5px;"><button class="small danger" onclick="disputeFriendTechDrop('${esc(f.id)}')">⚖️ Оспорить техдроп (-${pen} 🪙)</button></div>`;
+    }
     return `
       <div class="feed-item ${f.isDev ? 'dev-log' : ''}">
         <div class="feed-icon">${f.icon}</div>
@@ -1799,6 +1810,8 @@ function updateBadges() {
   document.getElementById('badgeAch').textContent = `${achCnt}/${ACHIEVEMENTS.length}`;
   document.getElementById('badgeDrops').textContent = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy).length;
   document.getElementById('badgeDiary').textContent = state.diary.length;
+  const mEl = document.getElementById('badgeMarathons');
+  if (mEl) mEl.textContent = (me()?.marathons || []).filter(m => m.status === 'active').length;
   document.getElementById('badgeBets').textContent = state.bets.filter(b => b.status === 'open').length;
   document.getElementById('feedBadge').textContent = state.feed.length;
 }
@@ -1812,7 +1825,7 @@ function exportJSON() { const a = document.createElement('a'); a.href = URL.crea
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) { e.preventDefault(); spinWheel(); }
-  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal'].forEach(closeModal); }
+  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal'].forEach(closeModal); }
 });
 
 function renderAll() {
@@ -1828,6 +1841,620 @@ setupAutocomplete('wheelAddInput', 'wheelAcList', 'wheelAddType', 'wheel');
 setupAutocomplete('daTitle', 'daAcList', 'daType', 'diaryModal');
 setupAutocomplete('recInput', 'recAcList', 'recType', 'rec');
 setupAutocomplete('mdInput', 'mdAcList', 'mdType', 'md');
+  setupCustomMarathonAutocomplete();
 loadLocalFilters();
 bindFilterPersistence();
 renderAll();
+
+/* ===================== v3.6: TECH DROP OF ACTIVE CONTRACT ===================== */
+let currentTechDropDiaryId = null;
+
+function openTechDropModal(diaryId) {
+  const entry = state.diary.find(d => d.id === diaryId);
+  if (!entry || !entry.users?.[activeUser]) return;
+  currentTechDropDiaryId = diaryId;
+  document.getElementById('tdTargetTitle').textContent = `${typeIcon(entry.type)} ${entry.title}`;
+  document.getElementById('tdReasonNote').value = '';
+  document.getElementById('tdSendToTrash').checked = true;
+  openModal('techDropModal');
+}
+
+function confirmTechDrop() {
+  const entry = state.diary.find(d => d.id === currentTechDropDiaryId);
+  if (!entry || !entry.users?.[activeUser]) return;
+  const uRec = entry.users[activeUser];
+  const baseReason = document.getElementById('tdReasonType').value;
+  const note = document.getElementById('tdReasonNote').value.trim();
+  const fullReason = note ? `${baseReason} (${note})` : baseReason;
+  const sendTrash = document.getElementById('tdSendToTrash').checked;
+
+  uRec.status = 'techdrop';
+  uRec.techDropReason = fullReason;
+  uRec.updatedAt = Date.now();
+
+  const p = me();
+  if (p.contracts) {
+    ['movie', 'game', 'series_anime'].forEach(s => {
+      if (p.contracts[s]?.diaryId === entry.id) p.contracts[s] = null;
+    });
+  }
+
+  if (sendTrash && !state.globalTrash.some(x => x.id === entry.id || normTitle(x.title) === normTitle(entry.title))) {
+    state.globalTrash.unshift({ id: entry.id, title: entry.title, type: entry.type, reason: `Техдроп: ${fullReason}`, by: activeUser, ts: Date.now() });
+  }
+
+  const basePen = uRec.conditionCard?.chaos === 'hardcore' ? 40 : 20;
+  state.feed.unshift({
+    id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
+    user: activeUser,
+    icon: '🛠️',
+    text: `оформил техдроп контракта «${entry.title}» (0 🪙) — ${fullReason}`,
+    ts: Date.now(),
+    techDrop: { diaryId: entry.id, title: entry.title, reason: fullReason, penalty: basePen, fined: false }
+  });
+  if (state.feed.length > 60) state.feed.length = 60;
+
+  saveMyPlayer({ diary: state.diary, globalTrash: state.globalTrash, feed: state.feed });
+  closeModal('techDropModal');
+  renderAll();
+  toast(`🛠️ Техдроп оформлен (0 🪙). Контракт закрыт без штрафа.`);
+}
+
+function disputeFriendTechDrop(feedId) {
+  const item = state.feed.find(f => f.id === feedId);
+  if (!item || !item.techDrop || item.techDrop.fined || item.user === activeUser) return;
+  const pen = item.techDrop.penalty || 20;
+  if (!confirm(`Оспорить техдроп ${USERS[item.user].name} по «${item.techDrop.title}» и выписать стандартный штраф за слив (-${pen} 🪙)?`)) return;
+  item.techDrop.fined = true;
+  addCoins(item.user, -pen, 0);
+  logEvent('⚖️', `оспорил техдроп ${USERS[item.user].name} по «${item.techDrop.title}» (-${pen} 🪙)`);
+  savePaths({
+    ['players/' + item.user + '/coins']: state.players[item.user].coins,
+    feed: state.feed
+  });
+  renderAll();
+  toast(`⚖️ Штраф -${pen} 🪙 выписан!`);
+}
+
+/* ===================== v3.6: SHOWCASE EXPANSION (+4 SLOTS, UP TO 3x PER BLOCK) ===================== */
+function getShowcaseUpgradeCost(tier) {
+  if (tier >= 3) return null;
+  return 750 + tier * 250; // 750 -> 1000 -> 1250
+}
+
+function updateShowcaseShopCard() {
+  const prof = me()?.profile || {};
+  const mTier = Math.min(3, Number(prof.extraMovies) || 0);
+  const gTier = Math.min(3, Number(prof.extraGames) || 0);
+  const mCost = getShowcaseUpgradeCost(mTier);
+  const gCost = getShowcaseUpgradeCost(gTier);
+
+  const infoEl = document.getElementById('showcaseUpgradeInfo');
+  if (infoEl) {
+    infoEl.textContent = `🎬 Кино: ${mTier}/3 (${mCost ? mCost + ' 🪙' : 'МАКС'}) • 🎮 Игры: ${gTier}/3 (${gCost ? gCost + ' 🪙' : 'МАКС'})`;
+  }
+  const priceEl = document.getElementById('showcaseUpgradePriceLbl');
+  const btnEl = document.getElementById('btnBuyShowcaseUpgrade');
+  const minCost = [mCost, gCost].filter(Boolean).sort((a,b) => a - b)[0];
+  if (priceEl) priceEl.textContent = minCost ? `от ${minCost} 🪙` : 'МАКС (3/3)';
+  if (btnEl) {
+    btnEl.disabled = !minCost;
+    btnEl.textContent = minCost ? 'Выбрать' : 'Максимум';
+  }
+}
+
+function openShowcaseUpgradeModal() {
+  const p = me();
+  const prof = p.profile || {};
+  const mTier = Math.min(3, Number(prof.extraMovies) || 0);
+  const gTier = Math.min(3, Number(prof.extraGames) || 0);
+  const mCost = getShowcaseUpgradeCost(mTier);
+  const gCost = getShowcaseUpgradeCost(gTier);
+
+  document.getElementById('showcaseUpgradeChoices').innerHTML = `
+    <div class="compact-list-bar">
+      <div>
+        <div style="font-weight:800;font-size:14px;">🎬 Любимые фильмы / сериалы</div>
+        <div class="muted" style="font-size:12px;">Сейчас: ${4 + mTier * 4} слотов (уровень ${mTier}/3)</div>
+      </div>
+      ${mCost
+        ? `<button type="button" class="small primary" ${p.coins < mCost ? 'disabled' : ''} onclick="buyShowcaseUpgrade('movies')">+4 слота (${mCost} 🪙)</button>`
+        : `<span class="tag" style="color:var(--dimas);">✅ Максимум (16)</span>`}
+    </div>
+    <div class="compact-list-bar">
+      <div>
+        <div style="font-weight:800;font-size:14px;">🎮 Любимые игры</div>
+        <div class="muted" style="font-size:12px;">Сейчас: ${4 + gTier * 4} слотов (уровень ${gTier}/3)</div>
+      </div>
+      ${gCost
+        ? `<button type="button" class="small primary" ${p.coins < gCost ? 'disabled' : ''} onclick="buyShowcaseUpgrade('games')">+4 слота (${gCost} 🪙)</button>`
+        : `<span class="tag" style="color:var(--dimas);">✅ Максимум (16)</span>`}
+    </div>`;
+  openModal('showcaseUpgradeModal');
+}
+
+function buyShowcaseUpgrade(target) {
+  const p = me();
+  if (!p.profile) p.profile = { favGames: [], mediaMode: 'recent', favMedia: [], extraGames: 0, extraMovies: 0 };
+  const key = target === 'movies' ? 'extraMovies' : 'extraGames';
+  const tier = Math.min(3, Number(p.profile[key]) || 0);
+  const cost = getShowcaseUpgradeCost(tier);
+  if (!cost) { toast('Уже достигнут максимум (3/3)!'); return; }
+  if (p.coins < cost) { toast(`Не хватает монет! Нужно ${cost} 🪙.`); return; }
+
+  addCoins(activeUser, -cost, 0);
+  p.profile[key] = tier + 1;
+  if (target === 'movies') p.profile.mediaMode = 'fav';
+  const totalSlots = 4 + (tier + 1) * 4;
+  const label = target === 'movies' ? 'любимых фильмов' : 'любимых игр';
+  logEvent('🖼️', `расширил витрину ${label} до ${totalSlots} слотов (-${cost} 🪙)`);
+  saveMyPlayer({ feed: state.feed });
+  closeModal('showcaseUpgradeModal');
+  renderAll();
+  playSound('win');
+  toast(`🖼️ Витрина ${label} расширена до ${totalSlots} слотов!`);
+}
+
+/* ===================== v3.6: FRANCHISES, DIRECTORS & MARATHONS ===================== */
+let activeMarathonTab = 'active';
+let customMarathonDraft = [];
+const tmdbCollectionCache = {};
+
+function isMediaAlreadySeenByUser(userKey, item) {
+  if (!item) return false;
+  const nt = normTitle(item.title);
+  const no = normTitle(item.origTitle);
+  const inDiary = (state.diary || []).some(d => {
+    const uRec = d.users?.[userKey];
+    if (!uRec || uRec.status === 'techdrop') return false;
+    if (d.id === item.id) return true;
+    const dt = normTitle(d.title);
+    const do_ = normTitle(d.origTitle);
+    return (nt && (dt === nt || do_ === nt)) || (no && (dt === no || do_ === no));
+  });
+  if (inDiary) return true;
+  if (item.type !== 'game' && findKpArchiveItem(userKey, item)) return true;
+  return false;
+}
+
+function isMediaClosedInDiaryForMarathon(userKey, item, startedAt = 0) {
+  const nt = normTitle(item.title);
+  const no = normTitle(item.origTitle);
+  return (state.diary || []).some(d => {
+    const uRec = d.users?.[userKey];
+    if (!uRec || uRec.status !== 'done') return false;
+    if (startedAt && (uRec.updatedAt || d.createdAt || 0) < startedAt) return false;
+    if (d.id === item.id) return true;
+    const dt = normTitle(d.title);
+    const do_ = normTitle(d.origTitle);
+    return (nt && (dt === nt || do_ === nt)) || (no && (dt === no || do_ === no));
+  });
+}
+
+async function inspectMovieFranchiseForUser(item, userKey) {
+  if (!item || item.type !== 'movie' || !state.apiKeys?.tmdb) return null;
+  const tid = item.tmdbId || (String(item.id).startsWith('tmdb_') ? String(item.id).replace('tmdb_', '') : '');
+  if (!tid) return null;
+  try {
+    const det = await tmdbFetchJson(`/movie/${tid}?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU`);
+    const col = det?.belongs_to_collection;
+    if (!col || !col.id) return null;
+
+    let colData = tmdbCollectionCache[col.id];
+    if (!colData) {
+      colData = await tmdbFetchJson(`/collection/${col.id}?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU`);
+      if (colData) tmdbCollectionCache[col.id] = colData;
+    }
+    const rawParts = (colData?.parts || []).filter(x => x.release_date);
+    if (rawParts.length < 2) return null;
+
+    rawParts.sort((a, b) => String(a.release_date).localeCompare(String(b.release_date)));
+    const parts = rawParts.map(x => ({
+      id: 'tmdb_' + x.id,
+      tmdbId: x.id,
+      type: 'movie',
+      title: x.title || x.original_title,
+      origTitle: x.original_title || '',
+      year: (x.release_date || '').slice(0, 4),
+      poster: x.poster_path ? 'https://image.tmdb.org/t/p/w342' + x.poster_path : '',
+      desc: x.overview || '',
+      extRating: x.vote_average ? +x.vote_average.toFixed(1) : ''
+    }));
+
+    const seenFlags = parts.map(pt => isMediaAlreadySeenByUser(userKey, pt));
+    const doneCount = seenFlags.filter(Boolean).length;
+    const firstIdx = seenFlags.findIndex(v => !v);
+    return {
+      colId: col.id,
+      name: col.name || colData.name || 'Серия фильмов',
+      parts,
+      doneCount,
+      allDone: firstIdx === -1,
+      firstUnseen: firstIdx === -1 ? null : parts[firstIdx]
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function getMarathonRewardSpec(totalCount) {
+  const coins = Math.min(300, Math.max(60, totalCount * 25));
+  const xp = Math.min(180, Math.max(30, totalCount * 15));
+  return { coins, xp };
+}
+
+function evaluateMarathonProgress(userKey, m) {
+  const items = Array.isArray(m.items) ? m.items : [];
+  const startedAt = Number(m.startedAt) || 0;
+  let liveDone = 0;
+  let archiveDone = 0;
+  let nextItem = null;
+
+  const states = items.map(it => {
+    const live = isMediaClosedInDiaryForMarathon(userKey, it, startedAt);
+    const seen = live || isMediaAlreadySeenByUser(userKey, it);
+    if (live) liveDone++;
+    else if (seen) archiveDone++;
+    else if (!nextItem) nextItem = it;
+    return { item: it, live, seen };
+  });
+
+  const totalDone = liveDone + archiveDone;
+  const allClosed = items.length > 0 && totalDone >= items.length;
+  return { states, liveDone, archiveDone, totalDone, total: items.length, allClosed, nextItem };
+}
+
+function createOrActivateMarathon(userKey, payload) {
+  const p = state.players[userKey];
+  if (!p) return null;
+  if (!Array.isArray(p.marathons)) p.marathons = [];
+
+  if (payload.colId && p.marathons.some(m => m.colId === payload.colId)) {
+    toast('Эта франшиза уже есть в твоих марафонах!');
+    return null;
+  }
+  if (payload.presetId && p.marathons.some(m => m.presetId === payload.presetId)) {
+    toast('Этот марафон уже добавлен!');
+    return null;
+  }
+
+  const probe = { items: payload.items, startedAt: Date.now() };
+  const ev = evaluateMarathonProgress(userKey, probe);
+  const rew = getMarathonRewardSpec(payload.items.length);
+
+  if (ev.allClosed) {
+    const archM = {
+      id: 'mar_' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+      kind: payload.kind || 'custom',
+      colId: payload.colId || null,
+      presetId: payload.presetId || null,
+      title: payload.title,
+      items: payload.items,
+      status: 'archive',
+      startedAt: Date.now(),
+      rewardCoins: 0,
+      rewardXp: 0,
+      rewarded: true
+    };
+    p.marathons.unshift(archM);
+    savePaths({ ['players/' + userKey + '/marathons']: p.marathons });
+    renderMarathonsModal();
+    updateBadges();
+    toast('📜 Все части уже закрыты ранее — добавлено в архив без награды (0 🪙).');
+    return archM;
+  }
+
+  const m = {
+    id: 'mar_' + Date.now() + '_' + Math.random().toString(36).slice(2,5),
+    kind: payload.kind || 'custom',
+    colId: payload.colId || null,
+    presetId: payload.presetId || null,
+    title: payload.title,
+    items: payload.items,
+    status: 'active',
+    startedAt: Date.now(),
+    rewardCoins: rew.coins,
+    rewardXp: rew.xp,
+    rewarded: false
+  };
+  p.marathons.unshift(m);
+  logEvent('🎬', `начал марафон «${m.title}» (${ev.totalDone}/${ev.total}, награда: +${rew.coins} 🪙)`);
+  savePaths({ ['players/' + userKey + '/marathons']: p.marathons, feed: state.feed });
+  renderMarathonsModal();
+  updateBadges();
+  toast(`🎬 Марафон «${m.title}» запущен! Награда за закрытие: +${rew.coins} 🪙`);
+  return m;
+}
+
+function checkMarathonsOnDiaryDone(userKey, diaryEntry) {
+  const p = state.players[userKey];
+  if (!p || !Array.isArray(p.marathons)) return false;
+  let changed = false;
+
+  p.marathons.forEach(m => {
+    if (m.status !== 'active' || m.rewarded) return;
+    const ev = evaluateMarathonProgress(userKey, m);
+    if (ev.allClosed && ev.liveDone >= 1) {
+      m.status = 'done';
+      m.rewarded = true;
+      m.completedAt = Date.now();
+      const c = Number(m.rewardCoins) || 80;
+      const x = Number(m.rewardXp) || 40;
+      addCoins(userKey, c, x);
+      logEvent('🏆', `закрыл марафон «${m.title}» (+${c} 🪙, +${x} XP)!`);
+      if (userKey === activeUser) toast(`🏆 Марафон «${m.title}» завершён! +${c} 🪙`);
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function getMarathonBadgeHtmlForItem(userKey, item) {
+  const p = state.players[userKey];
+  if (!p || !Array.isArray(p.marathons) || !item) return '';
+  const nt = normTitle(item.title);
+  const no = normTitle(item.origTitle);
+  for (const m of p.marathons) {
+    if (m.status !== 'active') continue;
+    const idx = (m.items || []).findIndex(x => x.id === item.id || (nt && normTitle(x.title) === nt) || (no && normTitle(x.origTitle) === no));
+    if (idx !== -1) {
+      const ev = evaluateMarathonProgress(userKey, m);
+      return `<div style="margin-top:4px;"><span class="tag" style="color:var(--accent);border-color:var(--accent);">🎬 Марафон «${esc(m.title)}» • ${ev.totalDone}/${ev.total}</span></div>`;
+    }
+  }
+  return '';
+}
+
+function openMarathonsModal() {
+  renderMarathonsModal();
+  renderPresetMarathons();
+  renderCustomMarathonDraft();
+  openModal('marathonsModal');
+}
+
+function setMarathonTab(tab, btn) {
+  activeMarathonTab = tab;
+  document.querySelectorAll('#marathonsModal .pill-filter').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('marathonTabActive').style.display = tab === 'active' ? 'block' : 'none';
+  document.getElementById('marathonTabDirector').style.display = tab === 'director' ? 'block' : 'none';
+  document.getElementById('marathonTabCustom').style.display = tab === 'custom' ? 'block' : 'none';
+}
+
+function renderMarathonsModal() {
+  const box = document.getElementById('marathonsListBox');
+  if (!box) return;
+  const list = me()?.marathons || [];
+  if (!list.length) {
+    box.innerHTML = `<p class="muted" style="text-align:center;padding:24px;">У тебя пока нет марафонов. Они появляются при выпадении франшизы на колесе, через поиск режиссёра или в конструкторе паков!</p>`;
+    return;
+  }
+
+  box.innerHTML = list.map((m, idx) => {
+    const ev = evaluateMarathonProgress(activeUser, m);
+    const pct = ev.total ? Math.round((ev.totalDone / ev.total) * 100) : 0;
+    const statusTag = m.status === 'done'
+      ? `<span class="tag" style="color:var(--dimas);border-color:var(--dimas);">✅ Завершён (+${m.rewardCoins} 🪙)</span>`
+      : (m.status === 'archive'
+        ? `<span class="tag">📜 Архив КП (0 🪙)</span>`
+        : `<span class="tag" style="color:var(--gold);border-color:var(--gold);">🔥 ${ev.totalDone}/${ev.total} • Бонус +${m.rewardCoins} 🪙</span>`);
+
+    const chips = ev.states.map(st => {
+      const cls = st.live ? 'done' : (st.seen ? 'arch' : (ev.nextItem?.id === st.item.id ? 'next' : ''));
+      const ico = st.live ? '✅' : (st.seen ? '📜' : '⬜');
+      return `<span class="marathon-chip ${cls}">${ico} ${esc(st.item.title)}${st.item.year ? ` (${st.item.year})` : ''}</span>`;
+    }).join('');
+
+    return `
+      <div class="marathon-card ${m.status}">
+        <div class="row" style="justify-content:space-between;">
+          <b style="font-size:14.5px;">${esc(m.title)}</b>
+          <div class="row" style="gap:6px;">
+            ${statusTag}
+            <button type="button" class="small danger" onclick="deleteMarathon(${idx})" title="Удалить марафон">✕</button>
+          </div>
+        </div>
+        <div class="marathon-prog-bar"><div class="marathon-prog-fill" style="width:${pct}%;"></div></div>
+        <div class="row" style="gap:5px;flex-wrap:wrap;">${chips}</div>
+        ${m.status === 'active' && ev.nextItem ? `
+          <div class="row" style="justify-content:space-between;margin-top:2px;">
+            <span class="muted" style="font-size:12px;">Следующий по очереди: <b>${esc(ev.nextItem.title)}</b></span>
+            <button type="button" class="small primary" onclick="takeNextMarathonItemToDiary(${idx})">📖 Взять в Дневник</button>
+          </div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function deleteMarathon(idx) {
+  if (!confirm('Удалить этот марафон из списка?')) return;
+  me().marathons.splice(idx, 1);
+  savePaths({ ['players/' + activeUser + '/marathons']: me().marathons });
+  renderMarathonsModal();
+  updateBadges();
+}
+
+async function takeNextMarathonItemToDiary(idx) {
+  const m = me()?.marathons?.[idx];
+  if (!m) return;
+  const ev = evaluateMarathonProgress(activeUser, m);
+  if (!ev.nextItem) return;
+  const rich = await enrichMediaDetails(ev.nextItem);
+  upsertDiaryUser(rich, activeUser, {
+    status: 'playing', rating: '', review: '',
+    hours: rich.hours || '', episodes: rich.episodes || '',
+    fromEvent: true
+  });
+  logEvent('🎬', `взял следующий тайтл марафона «${m.title}»: «${rich.title}»`);
+  savePaths({ diary: state.diary, feed: state.feed });
+  renderAll();
+  renderMarathonsModal();
+  toast(`📖 «${rich.title}» добавлен в Дневник!`);
+}
+
+async function searchDirectorTMDB() {
+  const q = (document.getElementById('dirSearchInput')?.value || '').trim();
+  const box = document.getElementById('dirSearchResults');
+  if (q.length < 2) return;
+  if (!state.apiKeys?.tmdb) { box.innerHTML = '<p class="muted">Нужен TMDB API ключ в настройках.</p>'; return; }
+  box.innerHTML = '<p class="muted">⏳ Ищу режиссёра в TMDB...</p>';
+  try {
+    const pData = await tmdbFetchJson(`/search/person?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&query=${encodeURIComponent(q)}`);
+    const person = (pData?.results || []).find(x => x.known_for_department === 'Directing') || pData?.results?.[0];
+    if (!person) { box.innerHTML = '<p class="muted">Режиссёр не найден.</p>'; return; }
+
+    const cr = await tmdbFetchJson(`/person/${person.id}/movie_credits?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU`);
+    const seenIds = new Set();
+    const directed = (cr?.crew || [])
+      .filter(x => x.job === 'Director' && x.release_date && (x.vote_count || 0) >= 80)
+      .filter(x => { if (seenIds.has(x.id)) return false; seenIds.add(x.id); return true; })
+      .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+      .slice(0, 12)
+      .sort((a, b) => String(a.release_date).localeCompare(String(b.release_date)));
+
+    if (!directed.length) { box.innerHTML = '<p class="muted">Не нашлось полнометражных фильмов этого режиссёра.</p>'; return; }
+
+    const items = directed.map(m => ({
+      id: 'tmdb_' + m.id,
+      tmdbId: m.id,
+      type: 'movie',
+      title: m.title || m.original_title,
+      origTitle: m.original_title || '',
+      year: (m.release_date || '').slice(0, 4),
+      poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342' + m.poster_path : '',
+      desc: m.overview || '',
+      extRating: m.vote_average ? +m.vote_average.toFixed(1) : ''
+    }));
+
+    window._lastDirectorSearch = { name: person.name, items };
+    const seenCnt = items.filter(it => isMediaAlreadySeenByUser(activeUser, it)).length;
+    const rew = getMarathonRewardSpec(items.length);
+
+    box.innerHTML = `
+      <div class="marathon-card">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <b style="font-size:15px;">🎥 ${esc(person.name)}</b>
+            <div class="muted" style="font-size:12px;">Фильмов: ${items.length} • Уже закрыто: ${seenCnt}/${items.length} • Награда: ${seenCnt >= items.length ? '0 🪙 (архив)' : `+${rew.coins} 🪙`}</div>
+          </div>
+          <button type="button" class="small primary" onclick="startLastDirectorMarathon()">🚀 Запустить</button>
+        </div>
+        <div class="row" style="gap:5px;flex-wrap:wrap;">
+          ${items.map(it => {
+            const s = isMediaAlreadySeenByUser(activeUser, it);
+            return `<span class="marathon-chip ${s ? 'arch' : ''}">${s ? '📜' : '⬜'} ${esc(it.title)} (${it.year})</span>`;
+          }).join('')}
+        </div>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = '<p class="muted">Ошибка запроса TMDB.</p>';
+  }
+}
+
+function startLastDirectorMarathon() {
+  const d = window._lastDirectorSearch;
+  if (!d || !d.items?.length) return;
+  createOrActivateMarathon(activeUser, {
+    kind: 'director',
+    title: `🎥 Режиссёр: ${d.name}`,
+    items: d.items
+  });
+  setMarathonTab('active', document.getElementById('mTabActive'));
+}
+
+function renderPresetMarathons() {
+  const box = document.getElementById('presetMarathonsBox');
+  if (!box) return;
+  box.innerHTML = PRESET_MARATHONS.map(pm => {
+    const added = (me()?.marathons || []).some(m => m.presetId === pm.id);
+    const seenCnt = pm.items.filter(it => isMediaAlreadySeenByUser(activeUser, it)).length;
+    const rew = getMarathonRewardSpec(pm.items.length);
+    return `
+      <div class="compact-list-bar">
+        <div>
+          <div style="font-weight:700;font-size:13.5px;">${esc(pm.title)}</div>
+          <div class="muted" style="font-size:12px;">Частей: ${pm.items.length} • Уже закрыто: ${seenCnt}/${pm.items.length} • Бонус: +${rew.coins} 🪙</div>
+        </div>
+        <button type="button" class="small primary" ${added ? 'disabled' : ''} onclick="startPresetMarathon('${pm.id}')">${added ? 'Уже добавлен' : '+ Взять'}</button>
+      </div>`;
+  }).join('');
+}
+
+function startPresetMarathon(presetId) {
+  const pm = PRESET_MARATHONS.find(x => x.id === presetId);
+  if (!pm) return;
+  createOrActivateMarathon(activeUser, {
+    kind: 'preset',
+    presetId: pm.id,
+    title: pm.title,
+    items: pm.items
+  });
+  renderPresetMarathons();
+  setMarathonTab('active', document.getElementById('mTabActive'));
+}
+
+function renderCustomMarathonDraft() {
+  const box = document.getElementById('cmDraftItems');
+  if (!box) return;
+  if (!customMarathonDraft.length) {
+    box.innerHTML = '<div class="muted" style="font-size:12px;">Список пока пуст — найди и добавь от 3 до 10 тайтлов выше.</div>';
+    return;
+  }
+  box.innerHTML = customMarathonDraft.map((it, i) => `
+    <div class="cleaner-row">
+      <div class="cleaner-row-title">${i + 1}. ${typeIcon(it.type)} ${esc(it.title)} ${it.year ? `(${it.year})` : ''}</div>
+      <button type="button" class="small danger" onclick="customMarathonDraft.splice(${i},1);renderCustomMarathonDraft();">✕</button>
+    </div>`).join('');
+}
+
+function saveCustomMarathon() {
+  const title = (document.getElementById('cmTitleInput')?.value || '').trim();
+  if (!title) { toast('Введи название марафона!'); return; }
+  if (customMarathonDraft.length < 3) { toast('Добавь хотя бы 3 тайтла в марафон!'); return; }
+  createOrActivateMarathon(activeUser, {
+    kind: 'custom',
+    title: `✍️ ${title}`,
+    items: [...customMarathonDraft]
+  });
+  customMarathonDraft = [];
+  document.getElementById('cmTitleInput').value = '';
+  renderCustomMarathonDraft();
+  setMarathonTab('active', document.getElementById('mTabActive'));
+}
+
+function setupCustomMarathonAutocomplete() {
+  const inp = document.getElementById('cmItemSearch');
+  const box = document.getElementById('cmAcList');
+  if (!inp || !box) return;
+  let timer = null;
+  inp.addEventListener('input', () => {
+    clearTimeout(timer);
+    const val = inp.value.trim();
+    if (val.length < 2) { box.classList.remove('open'); return; }
+    timer = setTimeout(async () => {
+      const items = await searchMedia(val, document.getElementById('cmItemType').value);
+      if (!items.length) { box.classList.remove('open'); return; }
+      box.innerHTML = items.map((it, idx) => `
+        <div class="ac-item" data-idx="${idx}">
+          ${it.poster ? `<img src="${esc(it.poster)}">` : `<div class="poster-sm">${typeIcon(it.type)}</div>`}
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:700;font-size:13px;">${esc(it.title)}</div>
+            <div class="muted" style="font-size:11px;">${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+          </div>
+        </div>`).join('');
+      box.querySelectorAll('.ac-item').forEach(el => {
+        el.onclick = () => {
+          const picked = items[+el.dataset.idx];
+          if (customMarathonDraft.length >= 10) { toast('Максимум 10 тайтлов в одном марафоне!'); return; }
+          if (!customMarathonDraft.some(x => x.id === picked.id || normTitle(x.title) === normTitle(picked.title))) {
+            customMarathonDraft.push(picked);
+            renderCustomMarathonDraft();
+          }
+          inp.value = '';
+          box.classList.remove('open');
+        };
+      });
+      box.classList.add('open');
+    }, 300);
+  });
+  document.addEventListener('click', e => { if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.remove('open'); });
+}

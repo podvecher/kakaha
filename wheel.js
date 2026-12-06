@@ -316,13 +316,36 @@ function renderWheelArea() {
     const pw = ss.pendingWinner;
     const it = pw.item;
     const nextCost = getNextRerollCost(p, ss);
+    let forkHtml = '';
+    if (it.type === 'movie' && pw.franchiseChecked && pw.franchise && !pw.franchise.allDone) {
+      const fr = pw.franchise;
+      const firstUnseen = fr.firstUnseen;
+      const isNotFirst = firstUnseen && firstUnseen.id !== it.id;
+      const alreadyActiveM = (p.marathons || []).some(m => m.colId === fr.colId && m.status === 'active');
+      forkHtml = `
+        <div class="franchise-fork-box">
+          <div style="font-weight:800;font-size:13px;color:var(--accent);">🎞️ Франшиза: «${esc(fr.name)}» (закрыто ${fr.doneCount} из ${fr.parts.length})</div>
+          <div class="muted" style="font-size:12px;margin-top:3px;">
+            ${isNotFirst ? `Это не первая непросмотренная часть (по хронологии впереди: <b>«${esc(firstUnseen.title)}»</b>${firstUnseen.year ? ` (${firstUnseen.year})` : ''}).` : `Это первая непросмотренная часть серии!`}
+          </div>
+          <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="small primary" onclick="acceptPendingWinner()">1️⃣ Взять как есть («${esc(it.title)}»)</button>
+            ${isNotFirst ? `<button type="button" class="small" onclick="switchPendingToFirstFranchisePart()">2️⃣ Откатиться на «${esc(firstUnseen.title)}»</button>` : ''}
+            ${!alreadyActiveM ? `<button type="button" class="small" onclick="startFranchiseMarathonFromPending()">3️⃣ Запустить марафон серии (+бонус 🪙)</button>` : `<span class="tag">🔥 Марафон этой серии уже активен</span>`}
+          </div>
+        </div>`;
+    } else if (it.type === 'movie' && !pw.franchiseChecked && state.apiKeys?.tmdb && (it.tmdbId || String(it.id).startsWith('tmdb_'))) {
+      forkHtml = `<div class="muted" style="font-size:11.5px;margin-top:6px;">🎞️ Проверяю, входит ли фильм во франшизу TMDB...</div>`;
+      setTimeout(() => checkPendingWinnerFranchise(), 20);
+    }
+
     pwBox.style.display = 'block';
     pwBox.innerHTML = `
       <div class="pending-box">
         <div class="row" style="justify-content:space-between;align-items:flex-start;">
-          <div class="row" style="align-items:flex-start;">
+          <div class="row" style="align-items:flex-start;flex:1;min-width:0;">
             ${it.poster ? `<img src="${esc(it.poster)}" style="width:72px;border-radius:10px;">` : `<div style="width:64px;height:90px;background:var(--bg2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:28px;">${typeIcon(it.type)}</div>`}
-            <div class="col" style="gap:4px;">
+            <div class="col" style="gap:4px;flex:1;min-width:0;">
               <div style="font-size:12px;color:var(--gold);font-weight:800;">🏆 ВЫПАЛ КОНТРАКТ (${SLOT_META[pw.slot].label.toUpperCase()})</div>
               <div style="font-size:20px;font-weight:900;">${esc(it.title)} ${it.year ? `<span class="muted">(${it.year})</span>` : ''}</div>
               <div class="muted">${pw.card ? `Условие: <b>${esc(pw.card.name)}</b>` : ''} ${it.extRating ? `• ★ ${it.extRating}` : ''}</div>
@@ -330,6 +353,7 @@ function renderWheelArea() {
                 ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
                 <a href="https://www.google.com/search?q=${encodeURIComponent(it.title + ' ' + (TYPE_META[it.type]?.label||''))}" target="_blank" class="tag">🔍 Google</a>
               </div>
+              ${forkHtml}
             </div>
           </div>
           <div class="col" style="gap:6px;min-width:200px;">
@@ -402,6 +426,66 @@ function getNextRerollCost(p, ss) {
   if (!p.freeRerollUsed) return 0;
   const costs = [25, 50, 100];
   return costs[Math.min(p.rerollStreak || 0, costs.length - 1)];
+}
+
+let checkingFranchiseLock = false;
+async function checkPendingWinnerFranchise() {
+  if (checkingFranchiseLock) return;
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  const pw = ss.pendingWinner;
+  if (!pw || pw.franchiseChecked || pw.item?.type !== 'movie') return;
+  checkingFranchiseLock = true;
+  try {
+    const info = await inspectMovieFranchiseForUser(pw.item, activeUser);
+    pw.franchiseChecked = true;
+    pw.franchise = info;
+    saveMySlot(curSlot);
+    renderWheelArea();
+  } finally {
+    checkingFranchiseLock = false;
+  }
+}
+
+async function switchPendingToFirstFranchisePart() {
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  const pw = ss.pendingWinner;
+  const first = pw?.franchise?.firstUnseen;
+  if (!first) return;
+  pw.item = {
+    id: first.id, tmdbId: first.tmdbId, type: 'movie', title: first.title, origTitle: first.origTitle || '',
+    year: first.year || '', poster: first.poster || '', desc: first.desc || '', extRating: first.extRating || '',
+    genres: [], countries: [], url: `https://www.themoviedb.org/movie/${first.tmdbId}`
+  };
+  toast(`🎞️ Цель контракта изменена на «${first.title}»!`);
+  await acceptPendingWinner();
+}
+
+async function startFranchiseMarathonFromPending() {
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  const pw = ss.pendingWinner;
+  const fr = pw?.franchise;
+  if (!fr || fr.allDone) return;
+  createOrActivateMarathon(activeUser, {
+    kind: 'franchise',
+    colId: fr.colId,
+    title: `🎞️ ${fr.name}`,
+    items: fr.parts
+  });
+  if (fr.firstUnseen && fr.firstUnseen.id !== pw.item.id && confirm(`Начать марафон с первой непросмотренной части «${fr.firstUnseen.title}»? (Отмена — начать с выпавшей «${pw.item.title}»)`)) {
+    const first = fr.firstUnseen;
+    pw.item = {
+      id: first.id, tmdbId: first.tmdbId, type: 'movie', title: first.title, origTitle: first.origTitle || '',
+      year: first.year || '', poster: first.poster || '', desc: first.desc || '', extRating: first.extRating || '',
+      genres: [], countries: [], url: `https://www.themoviedb.org/movie/${first.tmdbId}`
+    };
+  }
+  await acceptPendingWinner();
 }
 
 async function acceptPendingWinner() {
@@ -1073,10 +1157,18 @@ function loadWheelFromRecommendations() {
   const p = me(), ss = activeSlotState(p);
   if (!ss.activeCard) { toast('Сначала вытяни карточку условия!'); return; }
   if (ss.hasSpun && ss.wheel.length >= 2) { toast('Колесо уже крутили в этом раунде!'); return; }
-  const recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
+  let recs = state.backlog.filter(b => b.owner === activeUser && b.recommendedBy);
   if (!recs.length) { toast('От друга пока нет вбросов!'); return; }
+  let skipped = 0;
+  if (document.getElementById('fAntiRepeat')?.checked) {
+    const filtered = recs.filter(x => !isMediaAlreadySeenByUser(activeUser, x));
+    skipped = recs.length - filtered.length;
+    if (filtered.length >= 2) recs = filtered;
+    else if (skipped > 0) toast('⚠️ Среди вбросов есть уже просмотренные (оставлены, т.к. меньше 2 новых).');
+  }
   ss.wheel = recs.map(x => ({ ...x, weight: 1, addedBy: x.recommendedBy }));
   saveMyPlayer(); renderWheelArea();
+  if (skipped > 0 && recs.length >= 2) toast(`📨 Загружено ${ss.wheel.length} вбросов (скрыто ${skipped} уже виденных)`);
 }
 function loadWheelFromBacklog() {
   const p = me(), ss = activeSlotState(p);
@@ -1126,6 +1218,7 @@ function openItemInfo(i) {
       <div class="col" style="gap:6px;flex:1;min-width:0;">
         <div style="font-size:17px;font-weight:800;">${esc(it.title)}</div>
         <div class="muted">${typeIcon(it.type)} ${it.year || ''} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+        ${getMarathonBadgeHtmlForItem(viewedUserKey(), it)}
         <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось.')}</p>
         <div class="row">
           ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
