@@ -174,7 +174,7 @@ function renderProfile() {
         <div class="xp-bar-wrap">
           <div class="xp-bar-head">
             <span>🪙 ${p.coins || 0} • ${rank.curXp} XP</span>
-            <span>${nextRank ? `До «${esc(nextRank.name)}»: ${nextRank.xp - rank.curXp} XP` : 'MAX ранг 👑'}</span>
+            <span>${nextRank ? `До ???: ${nextRank.xp - rank.curXp} XP` : 'MAX ранг 👑'}</span>
           </div>
           <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${rankPct}%;"></div></div>
         </div>
