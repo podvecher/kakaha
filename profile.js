@@ -1,6 +1,8 @@
-/* ===================== KAKAHA PROFILE & ACHIEVEMENTS MODULE (v3.6) ===================== */
+/* ===================== KAKAHA PROFILE & ACHIEVEMENTS MODULE (v3.6.1) ===================== */
 
+let viewingFriendProfile = false;
 let achFilter = 'all';
+let achTargetUserKey = null;
 
 function viewedUserKey() {
   return viewingFriendProfile ? friendKey() : activeUser;
@@ -28,33 +30,55 @@ function setProfileViewer(isFriend) {
 }
 
 function computeUserStats(userKey) {
-  const entries = state.diary.filter(d => d.users && d.users[userKey]);
-  const movies = entries.filter(d => d.type === 'movie');
-  const games = entries.filter(d => d.type === 'game');
-  const series = entries.filter(d => d.type === 'series');
-  const anime = entries.filter(d => d.type === 'anime');
-  const doneAll = entries.filter(d => d.users[userKey].status === 'done');
-  const droppedAll = entries.filter(d => d.users[userKey].status === 'dropped');
-  const ratedAll = entries.filter(d => d.users[userKey].rating);
-
   const fk = userKey === 'dimas' ? 'leha' : 'dimas';
-  const sharedDone = state.diary.filter(d => d.users?.[userKey]?.status === 'done' && d.users?.[fk]?.status === 'done');
-  const sharedRated = state.diary.filter(d => d.users?.[userKey]?.rating && d.users?.[fk]?.rating);
-  const wonBets = (state.bets || []).filter(b => b.bettor === userKey && b.status === 'won');
+  const allEntries = [];
+  const allDone = [];
+  const movies = [];
+  const games = [];
+  const series = [];
+  const anime = [];
+  let platinums = 0;
+  let totalHours = 0;
+  let coopSameDay = 0;
+  let droppedCnt = 0;
 
-  const totalHours = entries.reduce((s, d) => s + (Number(d.users[userKey].hours) || 0), 0);
-  const longestGame = games.filter(d => d.users[userKey].status === 'done').reduce((mx, d) => Math.max(mx, Number(d.users[userKey].hours) || 0), 0);
-  const longestSeries = entries.filter(d => (d.type === 'series' || d.type === 'anime') && d.users[userKey].status === 'done')
-    .reduce((mx, d) => Math.max(mx, Number(d.users[userKey].hours) || 0), 0);
+  (state.diary || []).forEach(d => {
+    const u = d.users?.[userKey];
+    if (!u || u.status === 'techdrop') return;
+    let hrs = Number(u.hours) || 0;
+    if (!hrs && d.type === 'movie') hrs = d.runtime ? +(d.runtime / 60).toFixed(1) : 2;
+    const item = { d, u, hrs };
+    allEntries.push(item);
 
-  return { entries, movies, games, series, anime, doneAll, droppedAll, ratedAll, sharedDone, sharedRated, wonBets, totalHours, longestGame, longestSeries };
+    if (u.status === 'dropped') droppedCnt++;
+    if (u.status === 'done') {
+      allDone.push(item);
+      totalHours += hrs;
+      if (d.type === 'movie') movies.push(item);
+      else if (d.type === 'game') {
+        games.push(item);
+        if (u.platinum) platinums++;
+        const fu = d.users?.[fk];
+        if (fu?.status === 'done' && (u.coop || hasGenreMatch(d, ['co-op', 'coop', 'кооп'])) && sameCalendarDay(u.completedAt || u.updatedAt, fu.completedAt || fu.updatedAt)) {
+          coopSameDay++;
+        }
+      }
+      else if (d.type === 'series') series.push(item);
+      else if (d.type === 'anime') anime.push(item);
+    }
+  });
+
+  const watchables = [...movies, ...series, ...anime];
+  const wonBets = (state.bets || []).filter(b => b.bettor === userKey && b.status === 'won').length;
+  return { allEntries, allDone, movies, games, series, anime, watchables, platinums, totalHours, coopSameDay, droppedCnt, wonBets };
 }
 
-function getAchProgressText(ach, ctx) {
-  const raw = ach.calc(ctx);
-  if (ach.bool) return raw >= 1 ? 'Выполнено ✅' : 'Не открыто';
-  const cur = Math.min(raw, ach.goal);
-  return `${cur} / ${ach.goal}`;
+function getAchProgress(ach, ctx) {
+  try {
+    return Math.max(0, Number(ach.calc(ctx)) || 0);
+  } catch (e) {
+    return 0;
+  }
 }
 
 function checkAchievementsForUser(userKey, silent = false) {
@@ -66,35 +90,32 @@ function checkAchievementsForUser(userKey, silent = false) {
 
   ACHIEVEMENTS.forEach(ach => {
     if (p.achievements[ach.id]) return;
-    const val = ach.calc(ctx);
-    const ok = ach.bool ? val >= 1 : val >= ach.goal;
-    if (ok) {
+    const val = getAchProgress(ach, ctx);
+    if (val >= ach.target) {
       p.achievements[ach.id] = Date.now();
-      p.xp = (p.xp || 0) + ach.xp;
+      addCoins(userKey, ach.reward, ach.reward);
       unlockedAny = true;
-      logEvent('🏆', `открыл достижение «${ach.title}» (+${ach.xp} XP)!`);
+      logEvent('🏆', `открыл достижение «${ach.name}» (+${ach.reward} 🪙, +${ach.reward} XP)!`);
       if (!silent && userKey === activeUser) {
         playSound('win');
-        toast(`🏆 Новая ачивка: ${ach.title} (+${ach.xp} XP)!`);
+        toast(`🏆 Ачивка: ${ach.name} (+${ach.reward} 🪙)!`);
       }
     }
   });
   return unlockedAny;
 }
 
-function renderShowcaseCard(item, emptyLabel) {
+function renderShowcaseSlot(item, emptyLabel, isGame, canEdit) {
   if (!item) {
-    return `<div class="showcase-slot empty"><span>＋</span><span style="font-size:11px;">${emptyLabel}</span></div>`;
+    return `<div class="showcase-slot empty" ${canEdit ? 'onclick="openProfileEditModal()"' : ''}><span>＋</span><span>${emptyLabel}</span></div>`;
   }
   const rating = item.userRating ? `★ ${item.userRating}/10` : (item.extRating ? `★ ${item.extRating}` : '');
-  const sub = [item.year, rating].filter(Boolean).join(' • ');
+  const posterCls = isGame ? 'showcase-poster game-wide' : 'showcase-poster';
   return `
     <div class="showcase-slot">
-      ${item.poster ? `<img src="${esc(item.poster)}" alt="">` : `<div class="sc-fallback">${typeIcon(item.type)}</div>`}
-      <div class="sc-overlay">
-        <div class="sc-title">${esc(item.title)}</div>
-        <div class="sc-sub">${sub || TYPE_META[item.type]?.label || ''}</div>
-      </div>
+      ${item.poster ? `<img src="${esc(item.poster)}" class="${posterCls}" alt="">` : `<div class="${posterCls}">${typeIcon(item.type)}</div>`}
+      <div class="showcase-caption" title="${esc(item.title)}">${esc(item.title)}</div>
+      <div class="showcase-meta"><span>${item.year || TYPE_META[item.type]?.label || ''}</span><span>${rating}</span></div>
     </div>`;
 }
 
@@ -105,6 +126,9 @@ function renderProfile() {
   const isMe = !viewingFriendProfile;
   const ctx = computeUserStats(uKey);
   const rank = getRankInfo(p.xp || 0);
+  const curRankMin = RANKS[rank.idx]?.xp || 0;
+  const nextRank = RANKS[rank.idx + 1] || null;
+  const rankPct = nextRank ? Math.min(100, Math.round(((rank.curXp - curRankMin) / Math.max(1, nextRank.xp - curRankMin)) * 100)) : 100;
   const achUnlocked = Object.keys(p.achievements || {}).length;
   const avatarUrl = state.steamAvatars?.[uKey] || '';
 
@@ -118,7 +142,7 @@ function renderProfile() {
   `;
 
   const favGames = (p.profile?.favGames || []).slice(0, gameMax);
-  const gameSlotsHtml = Array.from({ length: gameMax }, (_, i) => renderShowcaseCard(favGames[i], 'Любимая игра')).join('');
+  const gameSlotsHtml = Array.from({ length: gameMax }, (_, i) => renderShowcaseSlot(favGames[i], 'Любимая игра', true, isMe)).join('');
 
   const mediaMode = p.profile?.mediaMode || 'recent';
   let mediaItems = [];
@@ -134,69 +158,64 @@ function renderProfile() {
       }));
   }
   const mediaSlotsHtml = Array.from({ length: mediaMax }, (_, i) =>
-    renderShowcaseCard(mediaItems[i], mediaMode === 'fav' ? 'Любимый тайтл' : 'Пока пусто')
+    renderShowcaseSlot(mediaItems[i], mediaMode === 'fav' ? 'Любимый тайтл' : 'Пока пусто', false, isMe)
   ).join('');
 
   const recentFeed = state.feed.filter(f => f.user === uKey).slice(0, 6);
 
   document.getElementById('profileContent').innerHTML = `
-    <div class="col" style="gap:16px;">
-      <div class="profile-hero" style="border-color:${u.color}55;">
-        <div class="row" style="justify-content:space-between;align-items:flex-start;">
-          <div class="row" style="gap:16px;align-items:center;">
-            ${avatarUrl
-              ? `<img src="${esc(avatarUrl)}" class="profile-avatar" style="border-color:${u.color};">`
-              : `<div class="profile-avatar-fallback" style="border-color:${u.color};color:${u.color};">${u.emoji}</div>`}
-            <div class="col" style="gap:6px;">
-              <div class="row" style="gap:8px;">
-                <span style="font-size:24px;font-weight:900;color:${u.color};">${u.name}</span>
-                <span class="rank-pill">${esc(rank.name)}</span>
-              </div>
-              <div class="muted" style="font-size:13px;">
-                Баланс: <b style="color:var(--gold);">🪙 ${p.coins || 0}</b> •
-                Опыт: <b>${p.xp || 0} XP</b> •
-                Ачивки: <b style="color:var(--accent);">${achUnlocked}/${ACHIEVEMENTS.length}</b>
-              </div>
-              <div style="max-width:340px;">
-                <div class="xp-bar"><div class="xp-fill" style="width:${rank.pct}%;"></div></div>
-                <div class="muted" style="font-size:11px;margin-top:3px;">${rank.next ? `До ранга «${rank.next.name}»: ${rank.next.min - (p.xp || 0)} XP` : 'Максимальный ранг достигнут! 👑'}</div>
-              </div>
-            </div>
+    <div class="profile-hero">
+      <div class="profile-avatar ${uKey}">
+        ${avatarUrl ? `<img src="${esc(avatarUrl)}" alt="">` : u.emoji}
+      </div>
+      <div class="profile-identity">
+        <div class="profile-name" style="color:${u.color};">${u.emoji} ${u.name}</div>
+        <div class="profile-rank-title">💩 ${esc(rank.name)}</div>
+        <div class="xp-bar-wrap">
+          <div class="xp-bar-head">
+            <span>🪙 ${p.coins || 0} • ${rank.curXp} XP</span>
+            <span>${nextRank ? `До «${esc(nextRank.name)}»: ${nextRank.xp - rank.curXp} XP` : 'MAX ранг 👑'}</span>
           </div>
-
-          <div class="profile-kpis">
-            <div class="pkpi"><b>${ctx.doneAll.length}</b><span>Пройдено</span></div>
-            <div class="pkpi"><b>${ctx.droppedAll.length}</b><span>Слито</span></div>
-            <div class="pkpi"><b>${Math.round(ctx.totalHours)} ч.</b><span>Наиграно/насмотрено</span></div>
-            <div class="pkpi"><b>${ctx.wonBets.length}</b><span>Ставок зашло</span></div>
-          </div>
+          <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${rankPct}%;"></div></div>
         </div>
       </div>
+      <div class="profile-trophy-box" onclick="openAchievementsModal('${uKey}')">
+        <div class="t-icon">🏆</div>
+        <div class="t-count">${achUnlocked} / ${ACHIEVEMENTS.length}</div>
+        <div class="t-sub">Достижения →</div>
+      </div>
+    </div>
 
-      <div class="grid-even">
-        <div class="card">
-          <h2><span>🎮 Любимые игры (${gameMax})</span></h2>
-          <div class="showcase-grid">${gameSlotsHtml}</div>
-        </div>
+    <div class="profile-stats-4">
+      <div class="p-stat-card"><div class="ps-icon">✅</div><div class="ps-val">${ctx.allDone.length}</div><div class="ps-lbl">Закрыто</div></div>
+      <div class="p-stat-card"><div class="ps-icon">🚽</div><div class="ps-val">${ctx.droppedCnt}</div><div class="ps-lbl">Слито</div></div>
+      <div class="p-stat-card"><div class="ps-icon">⏱️</div><div class="ps-val">${Math.round(ctx.totalHours)} ч.</div><div class="ps-lbl">Наиграно / насмотрено</div></div>
+      <div class="p-stat-card"><div class="ps-icon">🎰</div><div class="ps-val">${ctx.wonBets}</div><div class="ps-lbl">Ставок зашло</div></div>
+    </div>
 
-        <div class="card">
-          <h2>
-            <span>${mediaMode === 'fav' ? `⭐ Любимое кино / сериалы (${mediaMax})` : `🕒 Последние завершённые (${mediaMax})`}</span>
-            ${isMe ? `<button class="small" onclick="toggleProfileMediaModeQuick()">${mediaMode === 'fav' ? '→ Последние' : '→ Любимые'}</button>` : ''}
-          </h2>
-          <div class="showcase-grid">${mediaSlotsHtml}</div>
-        </div>
+    <div class="grid-even" style="margin-bottom:16px;">
+      <div class="card">
+        <h2><span>🎮 Любимые игры (${gameMax})</span></h2>
+        <div class="showcase-grid-4">${gameSlotsHtml}</div>
       </div>
 
       <div class="card">
-        <h2><span>📜 Последняя активность ${u.name}</span></h2>
-        <div class="col" style="gap:6px;">
-          ${recentFeed.map(f => `
-            <div class="wheel-item">
-              <span>${f.icon} ${esc(f.text)}</span>
-              <span class="muted" style="font-size:11px;">${relTime(f.ts)}</span>
-            </div>`).join('') || '<p class="muted">Активности пока нет</p>'}
-        </div>
+        <h2>
+          <span>${mediaMode === 'fav' ? `⭐ Любимое кино / сериалы (${mediaMax})` : `🕒 Последние завершённые (${mediaMax})`}</span>
+          ${isMe ? `<button class="small" onclick="toggleProfileMediaModeQuick()">${mediaMode === 'fav' ? '→ Последние' : '→ Любимые'}</button>` : ''}
+        </h2>
+        <div class="showcase-grid-4">${mediaSlotsHtml}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span>📜 Последняя активность ${u.name}</span></h2>
+      <div class="col" style="gap:6px;">
+        ${recentFeed.map(f => `
+          <div class="wheel-item">
+            <span>${f.icon} ${esc(f.text)}</span>
+            <span class="muted" style="font-size:11px;">${relTime(f.ts)}</span>
+          </div>`).join('') || '<p class="muted">Активности пока нет</p>'}
       </div>
     </div>
   `;
@@ -210,7 +229,6 @@ function toggleProfileMediaModeQuick() {
   renderProfile();
 }
 
-let achTargetUserKey = null;
 function setAchFilter(f, btn) {
   achFilter = f;
   document.querySelectorAll('#achievementsModal .pill-filter').forEach(b => b.classList.remove('active'));
@@ -227,7 +245,7 @@ function openAchievementsModal(userKey, keepModalOpen = false) {
   const unlocked = p.achievements || {};
   const cnt = Object.keys(unlocked).length;
 
-  document.getElementById('achModalTitle').textContent = `🏆 Достижения ${u.name} (${cnt}/${ACHIEVEMENTS.length})`;
+  document.getElementById('achModalTitle').textContent = `🏆 Достижения ${u.name} (${cnt} / ${ACHIEVEMENTS.length})`;
   const list = ACHIEVEMENTS.filter(ach => {
     if (achFilter === 'unlocked') return Boolean(unlocked[ach.id]);
     if (achFilter === 'locked') return !unlocked[ach.id];
@@ -236,19 +254,19 @@ function openAchievementsModal(userKey, keepModalOpen = false) {
 
   document.getElementById('achModalGrid').innerHTML = list.map(ach => {
     const ts = unlocked[ach.id];
-    const prog = getAchProgressText(ach, ctx);
+    const cur = Math.min(getAchProgress(ach, ctx), ach.target);
     return `
-      <div class="ach-card ${ts ? 'unlocked' : 'locked'}">
-        <div class="ach-ico">${ach.icon}</div>
-        <div style="min-width:0;flex:1;">
-          <div class="row" style="justify-content:space-between;">
-            <b>${esc(ach.title)}</b>
-            <span class="tag" style="${ts ? 'color:var(--gold);border-color:var(--gold);' : ''}">+${ach.xp} XP</span>
+      <div class="ach-card ${ts ? 'unlocked' : ''}">
+        <div class="ach-head">
+          <div class="ach-icon">${ach.icon}</div>
+          <div style="min-width:0;flex:1;">
+            <div class="ach-title">${esc(ach.name)}</div>
+            <div class="ach-desc">${esc(ach.desc)}</div>
           </div>
-          <div class="muted" style="font-size:12px;margin-top:2px;">${esc(ach.desc)}</div>
-          <div style="font-size:11.5px;margin-top:4px;color:${ts ? 'var(--dimas)' : 'var(--muted)'};">
-            ${ts ? `Открыто ${fmtDate(ts)}` : `Прогресс: ${prog}`}
-          </div>
+        </div>
+        <div class="row" style="justify-content:space-between;font-size:11.5px;margin-top:auto;">
+          <span style="color:${ts ? 'var(--dimas)' : 'var(--muted)'};">${ts ? `✅ ${fmtDate(ts)}` : `${cur} / ${ach.target}`}</span>
+          <span class="tag" style="${ts ? 'color:var(--gold);border-color:var(--gold);' : ''}">+${ach.reward} 🪙 / XP</span>
         </div>
       </div>`;
   }).join('') || '<p class="muted" style="padding:16px;">В этой категории пока пусто.</p>';
