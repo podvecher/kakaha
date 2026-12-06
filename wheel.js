@@ -1062,25 +1062,46 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
         return pool;
       }
 
-      const maxScan = Math.min(allowedGames.length, 48);
-      const batchSize = 6;
-      const metaPatch = {};
-      for (let i = 0; i < maxScan && pool.length < targetCount; i += batchSize) {
-        const batch = allowedGames.slice(i, i + batchSize);
-        const results = await Promise.all(batch.map(async g => {
-          const res = await lookupSteamGameMeta(g);
-          return { g, ...res };
-        }));
-        results.forEach(({ g, meta, fetched }) => {
-          if (fetched && meta) metaPatch['steamMeta/' + g.appid] = meta;
-          if (pool.length < targetCount && matchesSteamGameMeta(meta, spec)) {
-            const rawObj = lib.find(x => x.id === g.appid);
-            pushUnique(rawObj ? steamGameToMedia(rawObj) : g);
-          }
-        });
+      const cached = [];
+      const uncached = [];
+      allowedGames.forEach(g => {
+        const key = String(g.appid || '');
+        if (key && state.steamMeta && state.steamMeta[key]) cached.push(g);
+        else uncached.push(g);
+      });
+
+      // 1. Instantly check ALL cached games first (0 RAWG API calls)
+      for (const g of cached) {
+        if (pool.length >= targetCount) break;
+        const meta = state.steamMeta[String(g.appid)];
+        if (matchesSteamGameMeta(meta, spec)) {
+          const rawObj = lib.find(x => x.id === g.appid);
+          pushUnique(rawObj ? steamGameToMedia(rawObj) : g);
+        }
       }
-      if (Object.keys(metaPatch).length) {
-        savePaths(metaPatch);
+
+      // 2. If still not enough, scan uncached games via RAWG (limit counts only real API requests)
+      if (pool.length < targetCount && uncached.length) {
+        const maxApiScan = Math.min(uncached.length, 60);
+        const batchSize = 6;
+        const metaPatch = {};
+        for (let i = 0; i < maxApiScan && pool.length < targetCount; i += batchSize) {
+          const batch = uncached.slice(i, i + batchSize);
+          const results = await Promise.all(batch.map(async g => {
+            const res = await lookupSteamGameMeta(g);
+            return { g, ...res };
+          }));
+          results.forEach(({ g, meta, fetched }) => {
+            if (fetched && meta) metaPatch['steamMeta/' + g.appid] = meta;
+            if (pool.length < targetCount && matchesSteamGameMeta(meta, spec)) {
+              const rawObj = lib.find(x => x.id === g.appid);
+              pushUnique(rawObj ? steamGameToMedia(rawObj) : g);
+            }
+          });
+        }
+        if (Object.keys(metaPatch).length) {
+          savePaths(metaPatch);
+        }
       }
       return pool;
     } else if (state.apiKeys.rawg) {
