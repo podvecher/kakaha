@@ -250,15 +250,41 @@ function renderDiary() {
     const estCoins = estimateDiaryReward(d, uKey, data);
     const estTag = estCoins ? `<span class="tag" style="color:var(--gold);border-color:rgba(251,191,36,.45);" title="Примерная награда при завершении">≈ +${estCoins} 🪙</span>` : '';
 
+    const renderFriendReactionBadge = rec => {
+      if (!rec || (!rec.reaction && !rec.reactionNote)) return '';
+      const byKey = rec.reactionBy || friendKey();
+      const byMeta = USERS[byKey] || { emoji: '💬', name: 'Друг', color: 'var(--accent)' };
+      const ico = rec.reaction === 'like' ? '👍' : (rec.reaction === 'dislike' ? '👎' : '💬');
+      const bdCol = rec.reaction === 'like' ? 'rgba(74,222,128,.45)' : (rec.reaction === 'dislike' ? 'rgba(239,83,80,.45)' : 'var(--border)');
+      const bgCol = rec.reaction === 'like' ? 'rgba(74,222,128,.08)' : (rec.reaction === 'dislike' ? 'rgba(239,83,80,.08)' : 'var(--bg2)');
+      return `
+        <div style="margin-top:8px;padding:6px 9px;border-radius:8px;border:1px solid ${bdCol};background:${bgCol};font-size:12px;">
+          <span style="font-weight:700;color:${byMeta.color};">${ico} ${byMeta.name}</span>${rec.reactionNote ? `: «${esc(rec.reactionNote)}»` : ' оценил твою запись'}
+        </div>`;
+    };
+
     if (!isMe) {
       const rCls = ratingColorClass(data?.rating);
+      const rKind = data?.reaction || '';
+      const rNote = data?.reactionNote || '';
+      const likeStyle = rKind === 'like' ? 'border-color:var(--dimas);background:rgba(74,222,128,.18);color:var(--dimas);' : '';
+      const disStyle = rKind === 'dislike' ? 'border-color:var(--danger);background:rgba(239,83,80,.18);color:var(--danger);' : '';
+      const reactControls = data ? `
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+          <div class="row" style="gap:5px;flex-wrap:nowrap;">
+            <button type="button" class="small" style="${likeStyle}" onclick="toggleDiaryReaction(${d._idx},'${uKey}','like')" title="Лайк">👍</button>
+            <button type="button" class="small" style="${disStyle}" onclick="toggleDiaryReaction(${d._idx},'${uKey}','dislike')" title="Дизлайк">👎</button>
+            <input id="reactNote_${d._idx}" value="${esc(rNote)}" maxlength="180" placeholder="Коммент другу (напр. респект!)" style="flex:1;min-width:0;padding:4px 8px;font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveDiaryReactionComment(${d._idx},'${uKey}');}">
+            <button type="button" class="small primary" onclick="saveDiaryReactionComment(${d._idx},'${uKey}')" title="Отправить комментарий">💬</button>
+          </div>
+        </div>` : '';
       return `
         <div class="rev-box ${uKey}">
           <div style="font-weight:700;color:${USERS[uKey].color};margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <span>${USERS[uKey].emoji} ${USERS[uKey].name}</span>
             <div class="row" style="gap:5px;">${evTag}${platTag}${hrsTag}</div>
           </div>
-          ${data ? `<div class="muted" style="margin-bottom:6px;font-size:12.5px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b class="r-badge ${rCls}">${data.rating ? '★ ' + data.rating + '/10' : '—'}</b></div>${data.techDropReason ? `<div class="muted" style="font-size:12px;margin-bottom:4px;">🛠️ Техдроп: <b>${esc(data.techDropReason)}</b></div>` : ''}<div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Без заметки.')}</div>` : `<div class="muted">Ещё не трогал.</div>`}
+          ${data ? `<div class="muted" style="margin-bottom:6px;font-size:12.5px;">Статус: <b>${statusEmoji(data.status)}</b> • Оценка: <b class="r-badge ${rCls}">${data.rating ? '★ ' + data.rating + '/10' : '—'}</b></div>${data.techDropReason ? `<div class="muted" style="font-size:12px;margin-bottom:4px;">🛠️ Техдроп: <b>${esc(data.techDropReason)}</b></div>` : ''}<div style="font-size:13px;white-space:pre-wrap;">${esc(data.review || 'Без заметки.')}</div>${reactControls}` : `<div class="muted">Ещё не трогал.</div>`}
         </div>`;
     }
     if (data?.status === 'techdrop') {
@@ -269,6 +295,7 @@ function renderDiary() {
             <span class="tag">🛠️ Техдроп (0 🪙)</span>
           </div>
           <div class="muted" style="font-size:12.5px;">Причина: <b>${esc(data.techDropReason || 'Технические проблемы')}</b></div>
+          ${renderFriendReactionBadge(data)}
         </div>`;
     }
     const st = data?.status || 'done', rt = data?.rating || '', rv = data?.review || '';
@@ -301,6 +328,7 @@ function renderDiary() {
           <label class="chk-pill" style="padding:3px 8px;font-size:11.5px;"><input type="checkbox" id="in_${d._idx}" ${data?.interactive?'checked':''}> 🎭 Интерактив</label>
         </div>` : ''}
         <textarea id="rv_${d._idx}" rows="2" style="width:100%;font-size:13px;" placeholder="Твои мысли...">${esc(rv)}</textarea>
+        ${renderFriendReactionBadge(data)}
       </div>`;
   };
 
@@ -498,3 +526,60 @@ function dumpDiaryToFriend(idx) {
   savePaths({ backlog: state.backlog, feed: state.feed }); toast('💩 Вброс отправлен!');
 }
 
+function toggleDiaryReaction(idx, targetUser, kind) {
+  const d = state.diary[idx];
+  const u = d?.users?.[targetUser];
+  if (!d || !u || targetUser === activeUser) return;
+
+  const noteEl = document.getElementById('reactNote_' + idx);
+  const note = noteEl ? noteEl.value.trim().slice(0, 180) : (u.reactionNote || '');
+  const nextKind = u.reaction === kind ? '' : kind;
+
+  u.reaction = nextKind;
+  u.reactionNote = note;
+  u.reactionBy = (nextKind || note) ? activeUser : '';
+  u.reactionTs = Date.now();
+
+  if (nextKind) {
+    const ico = nextKind === 'like' ? '👍' : '👎';
+    const verb = nextKind === 'like' ? 'лайкнул запись' : 'дизлайкнул запись';
+    const noteSuffix = note ? `: «${note}»` : '';
+    logEvent(ico, `${verb} ${USERS[targetUser].name} «${d.title}»${noteSuffix}`);
+    if (nextKind === 'dislike') playSound('fart');
+    savePaths({ diary: state.diary, feed: state.feed });
+    toast(nextKind === 'like' ? '👍 Лайк отправлен другу!' : '👎 Дизлайк отправлен другу!');
+  } else {
+    savePaths({ diary: state.diary });
+    toast('Реакция убрана');
+  }
+  renderDiary();
+  renderFeed();
+  updateBadges();
+}
+
+function saveDiaryReactionComment(idx, targetUser) {
+  const d = state.diary[idx];
+  const u = d?.users?.[targetUser];
+  if (!d || !u || targetUser === activeUser) return;
+
+  const noteEl = document.getElementById('reactNote_' + idx);
+  const note = (noteEl ? noteEl.value : '').trim().slice(0, 180);
+  const prevNote = (u.reactionNote || '').trim();
+
+  u.reactionNote = note;
+  u.reactionBy = (u.reaction || note) ? activeUser : '';
+  u.reactionTs = Date.now();
+
+  if (note && note !== prevNote) {
+    const ico = u.reaction === 'like' ? '👍' : (u.reaction === 'dislike' ? '👎' : '💬');
+    logEvent(ico, `прокомментировал запись ${USERS[targetUser].name} «${d.title}»: «${note}»`);
+    savePaths({ diary: state.diary, feed: state.feed });
+    toast('💬 Комментарий отправлен другу!');
+  } else {
+    savePaths({ diary: state.diary });
+    toast(note ? 'Комментарий сохранён' : 'Комментарий очищен');
+  }
+  renderDiary();
+  renderFeed();
+  updateBadges();
+}
