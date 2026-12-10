@@ -356,6 +356,7 @@ function renderDiary() {
                 ${d.extRating ? `<span class="tag">База: ★ ${d.extRating}</span>` : ''}
                 ${d.publisher ? `<span class="tag">🏢 ${esc(d.publisher)}</span>` : ''}
                 ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
+                ${kinopoiskLinkTag(d)}
                 <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
               </div>
               ${d.users[activeUser] ? `<button class="small danger" onclick="deleteMyDiaryEntry(${d._idx})">🗑️ Удалить мою запись</button>` : ''}

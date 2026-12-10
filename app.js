@@ -1,7 +1,7 @@
 /* ===================== KAKAHA APP LOGIC (STAGE 3) ===================== */
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDFk9QoCsbOC2KJRNgOpvR4P78xAib8zOY",
+  apiKey: atob("QUl6YVN5REZrOVFvQ3NiT0MyS0pSTmdPcHZSNFA3OHhBaWI4ek9Z"),
   authDomain: "kakaha-9e3e7.firebaseapp.com",
   databaseURL: "https://kakaha-9e3e7-default-rtdb.firebaseio.com",
   projectId: "kakaha-9e3e7",
@@ -634,6 +634,7 @@ function resolveBetsForDiary(diaryId, targetUser, ratingNum) {
     if (won) {
       addCoins(b.bettor, b.payout, b.payout);
       logEvent('💰', `выиграл ставку на «${b.title}» (+${b.payout} 🪙)!`);
+      if (typeof checkAndAwardAchievements === 'function') checkAndAwardAchievements(b.bettor, b.bettor !== activeUser);
     } else {
       logEvent('📉', `проиграл ставку на оценку «${b.title}»`);
     }
@@ -1988,6 +1989,7 @@ function buyShowcaseUpgrade(target) {
   const totalSlots = 4 + (tier + 1) * 4;
   const label = target === 'movies' ? 'любимых фильмов' : 'любимых игр';
   logEvent('🖼️', `расширил витрину ${label} до ${totalSlots} слотов (-${cost} 🪙)`);
+  if (typeof checkAndAwardAchievements === 'function') checkAndAwardAchievements(activeUser);
   saveMyPlayer({ feed: state.feed });
   closeModal('showcaseUpgradeModal');
   renderAll();
@@ -2457,4 +2459,25 @@ function setupCustomMarathonAutocomplete() {
     }, 300);
   });
   document.addEventListener('click', e => { if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.remove('open'); });
+}
+
+/* ===================== v3.7: KINOPOISK DIRECT / SEARCH LINK ===================== */
+function getKinopoiskUrl(item) {
+  if (!item || item.type === 'game') return '';
+  if (typeof findKpArchiveItem === 'function') {
+    const kpMe = findKpArchiveItem(activeUser, item);
+    const kpFr = !kpMe ? findKpArchiveItem(friendKey(), item) : null;
+    const hit = kpMe || kpFr;
+    if (hit && hit.id && /^\d+$/.test(String(hit.id).trim())) {
+      return `https://www.kinopoisk.ru/film/${String(hit.id).trim()}/`;
+    }
+  }
+  const q = [item.title || item.origTitle || '', item.year || ''].filter(Boolean).join(' ').trim();
+  return q ? `https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(q)}` : 'https://www.kinopoisk.ru/';
+}
+
+function kinopoiskLinkTag(item) {
+  if (!item || item.type === 'game') return '';
+  const url = getKinopoiskUrl(item);
+  return url ? `<a href="${esc(url)}" target="_blank" class="tag" title="Открыть или найти на Кинопоиске">🎬 Кинопоиск</a>` : '';
 }

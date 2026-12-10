@@ -351,6 +351,7 @@ function renderWheelArea() {
               <div class="muted">${pw.card ? `Условие: <b>${esc(pw.card.name)}</b>` : ''} ${it.extRating ? `• ★ ${it.extRating}` : ''}</div>
               <div class="row" style="margin-top:4px;">
                 ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
+                ${kinopoiskLinkTag(it)}
                 <a href="https://www.google.com/search?q=${encodeURIComponent(it.title + ' ' + (TYPE_META[it.type]?.label||''))}" target="_blank" class="tag">🔍 Google</a>
               </div>
               ${forkHtml}
@@ -1243,6 +1244,7 @@ function openItemInfo(i) {
         <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось.')}</p>
         <div class="row">
           ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
+          ${kinopoiskLinkTag(it)}
           <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
         </div>
         ${canTrash ? `

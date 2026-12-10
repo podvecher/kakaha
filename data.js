@@ -100,7 +100,7 @@ const MEDIA_PRESETS = {
   ]
 };
 
-/* ===================== 44 ACHIEVEMENTS ===================== */
+/* ===================== 100 ACHIEVEMENTS ===================== */
 function hasGenreMatch(d, words) {
   const gs = (d.genres || []).map(x => String(x).toLowerCase());
   const ts = (d.tags || []).map(x => String(x).toLowerCase());
@@ -259,7 +259,141 @@ const ACHIEVEMENTS = [
       if (!ts) return false;
       const h = new Date(ts).getHours();
       return h >= 2 && h < 5;
-    }).length }
+    }).length },
+
+  // 45-47: Movies extended
+  { id:'mov_50', icon:'🎥', name:'Киноман в законе', desc:'Посмотреть 50 фильмов', reward:40, target:50,
+    calc: c => c.movies.length },
+  { id:'mov_200', icon:'🎞️', name:'Киноархив на ножках', desc:'Посмотреть 200 фильмов', reward:75, target:200,
+    calc: c => c.movies.length },
+  { id:'mov_300', icon:'🏛️', name:'Бессмертный кинокритик', desc:'Посмотреть 300 фильмов', reward:100, target:300,
+    calc: c => c.movies.length },
+
+  // 48-50: Games extended
+  { id:'gam_25', icon:'🗡️', name:'Убийца бэклога', desc:'Пройти 25 игр', reward:40, target:25,
+    calc: c => c.games.length },
+  { id:'gam_75', icon:'🛡️', name:'Ветеран клавиатуры', desc:'Пройти 75 игр', reward:75, target:75,
+    calc: c => c.games.length },
+  { id:'gam_100', icon:'🐲', name:'Легенда Steam', desc:'Пройти 100 игр', reward:100, target:100,
+    calc: c => c.games.length },
+
+  // 51-54: Series, Anime & Episodes
+  { id:'ser_30', icon:'📺', name:'Мастер сезонов', desc:'Посмотреть 30 сериалов', reward:75, target:30,
+    calc: c => c.series.length },
+  { id:'ani_30', icon:'🍙', name:'Верховный отаку', desc:'Посмотреть 30 аниме', reward:75, target:30,
+    calc: c => c.anime.length },
+  { id:'eps_500', icon:'🎞️', name:'Полтысячи серий', desc:'Посмотреть 500 серий в сериалах и аниме', reward:40, target:500,
+    calc: c => c.totalEpisodes },
+  { id:'eps_2000', icon:'🌀', name:'Бесконечный филлер', desc:'Посмотреть 2000 серий в сериалах и аниме', reward:75, target:2000,
+    calc: c => c.totalEpisodes },
+
+  // 55-59: Platinums & Hours extended
+  { id:'plat_5', icon:'🥈', name:'Коллекционер трофеев', desc:'Выбить 5 Платин в играх', reward:40, target:5,
+    calc: c => c.platinums },
+  { id:'plat_25', icon:'💠', name:'Абсолютный перфекционист', desc:'Выбить 25 Платин в играх', reward:100, target:25,
+    calc: c => c.platinums },
+  { id:'hrs_1000', icon:'⏳', name:'Тысяча часов впустую', desc:'Набрать 1000 часов в завершённых тайтлах', reward:75, target:1000,
+    calc: c => Math.floor(c.totalHours) },
+  { id:'hrs_2500', icon:'🌌', name:'Хронофаг', desc:'Набрать 2500 часов в завершённых тайтлах', reward:100, target:2500,
+    calc: c => Math.floor(c.totalHours) },
+  { id:'mega_game_100', icon:'🏔️', name:'Безвылазный рейд', desc:'Пройти игру длительностью 100+ часов', reward:50, target:1,
+    calc: c => c.games.filter(x => x.hrs >= 100).length },
+
+  // 60-63: Speed & Endurance
+  { id:'short_mov', icon:'⚡', name:'На один присест', desc:'Посмотреть фильм короче 90 минут', reward:25, target:1,
+    calc: c => c.movies.filter(x => (x.d.runtime > 0 && x.d.runtime < 90) || (x.hrs > 0 && x.hrs < 1.5)).length },
+  { id:'long_ser_100', icon:'📜', name:'Сотня серий позади', desc:'Досмотреть сериал или аниме на 100+ серий', reward:50, target:1,
+    calc: c => [...c.series, ...c.anime].filter(x => (Number(x.u.episodes || x.d.episodes) || 0) >= 100).length },
+  { id:'day_3', icon:'🔥', name:'Ударный выходной', desc:'Закрыть 3 тайтла за один календарный день', reward:35, target:3,
+    calc: c => c.maxDayDone },
+  { id:'day_5', icon:'🚀', name:'Марафонец-берсерк', desc:'Закрыть 5 тайтлов за один календарный день', reward:60, target:5,
+    calc: c => c.maxDayDone },
+
+  // 64-70: Countries & Eras extended
+  { id:'country_fr', icon:'🥐', name:'Бонжур, ёпта', desc:'Посмотреть 3 французских фильма', reward:25, target:3,
+    calc: c => c.movies.filter(x => hasCountryMatch(x.d, ['FR'])).length },
+  { id:'country_uk', icon:'🎩', name:'Чай с бергамотом', desc:'Посмотреть 5 британских фильмов', reward:25, target:5,
+    calc: c => c.movies.filter(x => hasCountryMatch(x.d, ['GB'])).length },
+  { id:'country_eu', icon:'🇪🇺', name:'Евротур', desc:'Посмотреть 5 фильмов из Германии, Италии или Испании', reward:30, target:5,
+    calc: c => c.movies.filter(x => hasCountryMatch(x.d, ['DE', 'IT', 'ES'])).length },
+  { id:'countries_10', icon:'🌍', name:'Гражданин мира', desc:'Посмотреть тайтлы из 10 разных стран', reward:50, target:10,
+    calc: c => c.uniqueCountries },
+  { id:'old_mov_60', icon:'📽️', name:'Чёрно-белая классика', desc:'Посмотреть фильм, вышедший до 1965 года', reward:35, target:1,
+    calc: c => c.movies.filter(x => Number(x.d.year) > 0 && Number(x.d.year) < 1965).length },
+  { id:'old_game_00', icon:'🕹️', name:'Пиксельный динозавр', desc:'Пройти игру, вышедшую до 2000 года', reward:35, target:1,
+    calc: c => c.games.filter(x => Number(x.d.year) > 0 && Number(x.d.year) < 2000).length },
+  { id:'fresh_hit', icon:'🆕', name:'С пылу с жару', desc:'Закрыть 5 тайтлов, вышедших в 2024–2026 годах', reward:30, target:5,
+    calc: c => c.allDone.filter(x => Number(x.d.year) >= 2024 && Number(x.d.year) <= 2026).length },
+
+  // 71-80: Genres extended
+  { id:'gen_action', icon:'💥', name:'Взрыв за спиной', desc:'Посмотреть 10 боевиков', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['боевик', 'action'])).length },
+  { id:'gen_scifi', icon:'🛸', name:'Космический бродяга', desc:'Посмотреть 10 тайтлов в жанре фантастики', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['фантастик', 'sci-fi', 'science fiction'])).length },
+  { id:'gen_thriller', icon:'🔪', name:'На иголках', desc:'Посмотреть 10 триллеров', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['триллер', 'thriller'])).length },
+  { id:'gen_crime', icon:'🔫', name:'Крёстный отец', desc:'Посмотреть 10 криминальных тайтлов', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['криминал', 'crime'])).length },
+  { id:'gen_fantasy', icon:'🧙', name:'Волшебный пендель', desc:'Посмотреть 10 фэнтези-тайтлов', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['фэнтези', 'fantasy'])).length },
+  { id:'gen_anim', icon:'🎨', name:'В душе ребёнок', desc:'Посмотреть 10 мультфильмов', reward:25, target:10,
+    calc: c => c.watchables.filter(x => hasGenreMatch(x.d, ['мультфильм', 'animation'])).length },
+  { id:'gen_rpg', icon:'🛡️', name:'Прокачка на максимум', desc:'Пройти 5 RPG-игр', reward:30, target:5,
+    calc: c => c.games.filter(x => hasGenreMatch(x.d, ['rpg', 'role-playing', 'ролев'])).length },
+  { id:'gen_shooter', icon:'🎯', name:'Хедшот вслепую', desc:'Пройти 5 шутеров', reward:30, target:5,
+    calc: c => c.games.filter(x => hasGenreMatch(x.d, ['shooter', 'шутер'])).length },
+  { id:'gen_indie', icon:'💡', name:'Хипстер от гейминга', desc:'Пройти 5 инди-игр', reward:30, target:5,
+    calc: c => c.games.filter(x => hasGenreMatch(x.d, ['indie', 'инди'])).length },
+  { id:'genres_12', icon:'🌈', name:'Всеядный гурман', desc:'Закрыть тайтлы из 12 разных жанров', reward:40, target:12,
+    calc: c => c.uniqueGenres },
+
+  // 81-87: Ratings, Critics & Reviews extended
+  { id:'rate_10_5', icon:'🌠', name:'Щедрая душа', desc:'Поставить оценку 10/10 пяти разным тайтлам', reward:35, target:5,
+    calc: c => c.allDone.filter(x => Number(x.u.rating) === 10).length },
+  { id:'rate_low_5', icon:'🤮', name:'Критик-мизантроп', desc:'Поставить оценку 3/10 или ниже пяти тайтлам', reward:35, target:5,
+    calc: c => c.allEntries.filter(x => Number(x.u.rating) > 0 && Number(x.u.rating) <= 3).length },
+  { id:'trash_lover', icon:'🗑️', name:'Ценитель трэша', desc:'Закрыть 3 тайтла с рейтингом базы ниже 5.5 (или ниже 55 MC)', reward:40, target:3,
+    calc: c => c.allDone.filter(x => {
+      const r = Number(x.d.extRating);
+      if (!r) return false;
+      return x.d.type === 'game' ? r < 55 : r < 5.5;
+    }).length },
+  { id:'rev_50', icon:'🖋️', name:'Главный рецензент', desc:'Написать 50 отзывов в дневнике', reward:75, target:50,
+    calc: c => c.allEntries.filter(x => (x.u.review || '').trim().length >= 5).length },
+  { id:'rev_essay', icon:'📝', name:'Стена текста', desc:'Написать отзыв длиннее 300 символов', reward:30, target:1,
+    calc: c => c.allEntries.filter(x => (x.u.review || '').trim().length >= 300).length },
+  { id:'rev_chars_5k', icon:'📖', name:'Собрание сочинений', desc:'Написать суммарно 5 000 символов в отзывах', reward:60, target:5000,
+    calc: c => c.totalReviewChars },
+  { id:'drop_5', icon:'🚽', name:'Мастер слива', desc:'Слить 5 тайтлов в унитаз', reward:20, target:5,
+    calc: c => c.dropped.length },
+
+  // 88-100: Wheel, Contracts, Marathons, Bets & Social
+  { id:'wheel_20', icon:'🎡', name:'Постоянный клиент колеса', desc:'Завершить 20 контрактов с колеса', reward:50, target:20,
+    calc: c => c.allDone.filter(x => x.u.fromEvent).length },
+  { id:'wheel_50', icon:'🎰', name:'Узник рулетки', desc:'Завершить 50 контрактов с колеса', reward:100, target:50,
+    calc: c => c.allDone.filter(x => x.u.fromEvent).length },
+  { id:'drop_from_friend_5', icon:'📨', name:'По совету кореша', desc:'Закрыть 5 вбросов от друга', reward:35, target:5,
+    calc: c => c.allDone.filter(x => x.u.fromDrop).length },
+  { id:'mandatory_1', icon:'📌', name:'Есть, товарищ командир!', desc:'Закрыть приказной вброс от друга', reward:40, target:1,
+    calc: c => c.allDone.filter(x => x.u.mandatory).length },
+  { id:'hardcore_1', icon:'💀', name:'Выжил в хардкоре', desc:'Закрыть контракт с карточкой «Хардкор»', reward:40, target:1,
+    calc: c => c.allDone.filter(x => x.u.conditionCard?.chaos === 'hardcore').length },
+  { id:'marathon_1', icon:'🏃', name:'Первый забег', desc:'Полностью закрыть 1 марафон', reward:40, target:1,
+    calc: c => c.marathonsDone },
+  { id:'marathon_5', icon:'🏅', name:'Железный марафонец', desc:'Полностью закрыть 5 марафонов', reward:80, target:5,
+    calc: c => c.marathonsDone },
+  { id:'shared_10', icon:'👯', name:'На одной волне', desc:'Закрыть 10 общих тайтлов с другом', reward:40, target:10,
+    calc: c => c.sharedDone },
+  { id:'shared_30', icon:'🤜', name:'Неразлучная пара', desc:'Закрыть 30 общих тайтлов с другом', reward:75, target:30,
+    calc: c => c.sharedDone },
+  { id:'dispute_5', icon:'🔥', name:'Король срачей', desc:'Поспорить с другом на 3+ балла в 5 тайтлах', reward:35, target:5,
+    calc: c => c.sharedDisputes },
+  { id:'twins_5', icon:'🧠', name:'Один мозг на двоих', desc:'Поставить с другом одинаковую оценку 5 раз', reward:35, target:5,
+    calc: c => c.sharedTwins },
+  { id:'bets_won_5', icon:'🎲', name:'Инсайдер клуба', desc:'Выиграть 5 ставок на оценки друга', reward:50, target:5,
+    calc: c => c.betsWon },
+  { id:'showcase_up_1', icon:'🖼️', name:'Коллекционер витрин', desc:'Купить расширение витрины в Магазине', reward:50, target:1,
+    calc: c => c.showcaseUpgrades }
 ];
 
 const PRESET_MARATHONS = [

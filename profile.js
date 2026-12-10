@@ -36,9 +36,17 @@ function resolveShowcaseItem(entry) {
 
 function buildAchievementContext(uKey) {
   const fk = uKey === 'dimas' ? 'leha' : 'dimas';
+  const p = state.players?.[uKey] || {};
   const allEntries = [];
   const allDone = [];
+  const dropped = [];
   let coopSameDay = 0;
+  let sharedDone = 0;
+  let sharedDisputes = 0;
+  let sharedTwins = 0;
+  const dayCounts = {};
+  const uniqueGenresSet = new Set();
+  const uniqueCountriesSet = new Set();
 
   state.diary.forEach(d => {
     const u = d.users && d.users[uKey];
@@ -46,11 +54,30 @@ function buildAchievementContext(uKey) {
     const hrs = getEffectiveHours(d, uKey, u);
     const rec = { d, u, hrs };
     allEntries.push(rec);
+
+    const fu = d.users && d.users[fk];
+    if (u.rating && fu?.rating) {
+      const r1 = Number(u.rating), r2 = Number(fu.rating);
+      if (Math.abs(r1 - r2) >= 3) sharedDisputes++;
+      if (r1 === r2) sharedTwins++;
+    }
+
+    if (u.status === 'dropped') dropped.push(rec);
     if (u.status === 'done') {
       allDone.push(rec);
-      const fu = d.users && d.users[fk];
-      if (d.type === 'game' && u.coop && fu && fu.coop && fu.status === 'done') {
-        if (sameCalendarDay(u.completedAt || u.updatedAt, fu.completedAt || fu.updatedAt)) {
+      (d.genres || []).forEach(g => { const s = String(g).trim().toLowerCase(); if (s) uniqueGenresSet.add(s); });
+      if (d.type !== 'game') {
+        (d.countries || []).forEach(cc => { const s = String(cc).trim().toUpperCase(); if (s) uniqueCountriesSet.add(s); });
+      }
+      const ts = u.completedAt || u.updatedAt;
+      if (ts) {
+        const dt = new Date(ts);
+        const dayKey = `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`;
+        dayCounts[dayKey] = (dayCounts[dayKey] || 0) + 1;
+      }
+      if (fu && fu.status === 'done') {
+        sharedDone++;
+        if (d.type === 'game' && u.coop && fu.coop && sameCalendarDay(u.completedAt || u.updatedAt, fu.completedAt || fu.updatedAt)) {
           coopSameDay++;
         }
       }
@@ -64,10 +91,19 @@ function buildAchievementContext(uKey) {
   const watchables = [...movies, ...series, ...anime];
   const platinums = games.filter(x => x.u.platinum).length;
   const totalHours = allDone.reduce((s, x) => s + (Number(x.hrs) || 0), 0);
+  const totalEpisodes = [...series, ...anime].reduce((s, x) => s + (Number(x.u.episodes || x.d.episodes) || 0), 0);
+  const totalReviewChars = allEntries.reduce((s, x) => s + String(x.u.review || '').trim().length, 0);
+  const maxDayDone = Math.max(0, ...Object.values(dayCounts));
+  const marathonsDone = (p.marathons || []).filter(m => m.status === 'done').length;
+  const betsWon = (state.bets || []).filter(b => b.bettor === uKey && b.status === 'won').length;
+  const showcaseUpgrades = (Number(p.profile?.extraGames) || 0) + (Number(p.profile?.extraMovies) || 0);
 
   return {
-    allEntries, allDone, movies, games, series, anime, watchables,
-    platinums, totalHours, coopSameDay
+    allEntries, allDone, dropped, movies, games, series, anime, watchables,
+    platinums, totalHours, totalEpisodes, totalReviewChars, coopSameDay,
+    sharedDone, sharedDisputes, sharedTwins, maxDayDone,
+    uniqueGenres: uniqueGenresSet.size, uniqueCountries: uniqueCountriesSet.size,
+    marathonsDone, betsWon, showcaseUpgrades
   };
 }
 
@@ -189,7 +225,7 @@ function renderProfile() {
         </div>
       </div>
 
-      <div class="profile-trophy-box" onclick="openAchievementsModal('${uKey}')" title="Открыть все 44 достижения">
+      <div class="profile-trophy-box" onclick="openAchievementsModal('${uKey}')" title="Открыть все ${ACHIEVEMENTS.length} достижений">
         <div class="t-icon">🏆</div>
         <div class="t-count">${unlockedCount} / ${ACHIEVEMENTS.length}</div>
         <div class="t-sub">Достижения →</div>
