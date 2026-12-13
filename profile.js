@@ -34,6 +34,46 @@ function resolveShowcaseItem(entry) {
   return null;
 }
 
+function normalizeGenreKeys(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return [];
+  const parts = s.split(/\s*(?:&|\/|,|\s+и\s+)\s*/).filter(Boolean);
+  const map = {
+    'action': 'action', 'боевик': 'action', 'экшен': 'action', 'экшн': 'action',
+    'adventure': 'adventure', 'приключения': 'adventure', 'приключение': 'adventure',
+    'comedy': 'comedy', 'комедия': 'comedy',
+    'drama': 'drama', 'драма': 'drama',
+    'horror': 'horror', 'ужасы': 'horror',
+    'thriller': 'thriller', 'триллер': 'thriller',
+    'crime': 'crime', 'криминал': 'crime',
+    'mystery': 'mystery', 'детектив': 'mystery',
+    'fantasy': 'fantasy', 'фэнтези': 'fantasy',
+    'sci-fi': 'scifi', 'science fiction': 'scifi', 'фантастика': 'scifi', 'нф': 'scifi',
+    'animation': 'animation', 'мультфильм': 'animation', 'аниме': 'animation', 'anime': 'animation',
+    'romance': 'romance', 'мелодрама': 'romance',
+    'family': 'family', 'семейный': 'family',
+    'documentary': 'documentary', 'документальный': 'documentary',
+    'history': 'history', 'история': 'history',
+    'war': 'war', 'военный': 'war', 'война': 'war',
+    'politics': 'politics', 'политика': 'politics',
+    'music': 'music', 'музыка': 'music',
+    'western': 'western', 'вестерн': 'western',
+    'rpg': 'rpg', 'role-playing': 'rpg', 'ролевая': 'rpg', 'ролевые': 'rpg',
+    'shooter': 'shooter', 'шутер': 'shooter',
+    'strategy': 'strategy', 'стратегия': 'strategy', 'стратегии': 'strategy',
+    'simulation': 'simulation', 'симулятор': 'simulation',
+    'puzzle': 'puzzle', 'головоломка': 'puzzle', 'головоломки': 'puzzle',
+    'platformer': 'platformer', 'платформер': 'platformer',
+    'racing': 'racing', 'гонки': 'racing',
+    'sports': 'sports', 'спорт': 'sports',
+    'fighting': 'fighting', 'файтинг': 'fighting', 'файтинги': 'fighting',
+    'indie': 'indie', 'инди': 'indie',
+    'arcade': 'arcade', 'аркада': 'arcade',
+    'casual': 'casual', 'казуальные': 'casual'
+  };
+  return parts.map(p => map[p] || p);
+}
+
 function buildAchievementContext(uKey) {
   const fk = uKey === 'dimas' ? 'leha' : 'dimas';
   const p = state.players?.[uKey] || {};
@@ -65,7 +105,7 @@ function buildAchievementContext(uKey) {
     if (u.status === 'dropped') dropped.push(rec);
     if (u.status === 'done') {
       allDone.push(rec);
-      (d.genres || []).forEach(g => { const s = String(g).trim().toLowerCase(); if (s) uniqueGenresSet.add(s); });
+      (d.genres || []).forEach(g => normalizeGenreKeys(g).forEach(k => uniqueGenresSet.add(k)));
       if (d.type !== 'game') {
         (d.countries || []).forEach(cc => { const s = String(cc).trim().toUpperCase(); if (s) uniqueCountriesSet.add(s); });
       }

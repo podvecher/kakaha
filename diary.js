@@ -107,7 +107,14 @@ async function submitDiaryAddModal(e) {
   checkAndAwardAchievements(activeUser);
   const friendAch = (type === 'game' && status === 'done' && coop) ? checkAndAwardAchievements(friendKey(), true) : 0;
 
-  logEvent(status === 'dropped' ? '🚽' : (platinum ? '🏆' : '⭐'), `${status === 'dropped' ? 'слил' : 'добавил'} «${media.title}»${rating ? ` (${rating}/10)` : ''}`);
+  const uDone = d.users[activeUser];
+  const effHrs = getEffectiveHours(d, activeUser, uDone);
+  const hrsSuffix = (status === 'done' && effHrs) ? ` • ⏱️ ${fmtHoursNum(effHrs)}` : '';
+  const coinSuffix = (status === 'done' && uDone?.rewardAmount) ? ` (+${uDone.rewardAmount} 🪙)` : '';
+  logEvent(
+    status === 'dropped' ? '🚽' : (platinum ? '🏆' : (status === 'done' ? '✅' : '⭐')),
+    `${status === 'dropped' ? 'слил' : (status === 'done' ? 'закрыл' : 'добавил')} «${media.title}»${rating ? ` — ${rating}/10` : ''}${hrsSuffix}${coinSuffix}`
+  );
   closeModal('diaryAddModal');
   const patch = { diary: state.diary, feed: state.feed, ['players/' + activeUser]: me() };
   if (betsChanged || friendAch > 0) {
@@ -356,7 +363,7 @@ function renderDiary() {
                 ${d.extRating ? `<span class="tag">База: ★ ${d.extRating}</span>` : ''}
                 ${d.publisher ? `<span class="tag">🏢 ${esc(d.publisher)}</span>` : ''}
                 ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
-                ${kinopoiskLinkTag(d)}
+                ${kinopoiskLinkTag(d)}${hltbLinkTag(d)}
                 <button class="small" onclick="dumpDiaryToFriend(${d._idx})">📨 Вбросить другу</button>
               </div>
               ${d.users[activeUser] ? `<button class="small danger" onclick="deleteMyDiaryEntry(${d._idx})">🗑️ Удалить мою запись</button>` : ''}
@@ -489,14 +496,26 @@ function saveDiaryUserEdit(idx) {
     updatedAt: Date.now()
   };
 
+  const wasRewarded = Boolean(prev.rewarded);
   settleDiaryEconomy(d, activeUser);
   const betsChanged = rtVal ? resolveBetsForDiary(d.id, activeUser, +rtVal) : false;
   if (st === 'done' && typeof checkMarathonsOnDiaryDone === 'function') checkMarathonsOnDiaryDone(activeUser, d);
   checkAndAwardAchievements(activeUser);
   const friendAch = (d.type === 'game' && st === 'done' && d.users[activeUser].coop) ? checkAndAwardAchievements(friendKey(), true) : 0;
 
-  if (st === 'dropped' && prev.status !== 'dropped') { playSound('fart'); logEvent('🚽', `слил в унитаз «${d.title}»`); }
-  else logEvent(plat && !prev.platinum ? '🏆' : '✍️', `обновил «${d.title}»${rtVal ? ` — ${rtVal}/10`:''}`);
+  const uNow = d.users[activeUser];
+  const effHrs = getEffectiveHours(d, activeUser, uNow);
+  const justClosed = st === 'done' && prev.status !== 'done';
+  const hrsSuffix = (st === 'done' && effHrs) ? ` • ⏱️ ${fmtHoursNum(effHrs)}` : '';
+  const coinSuffix = (!wasRewarded && uNow?.rewarded && uNow?.rewardAmount) ? ` (+${uNow.rewardAmount} 🪙)` : '';
+  if (st === 'dropped' && prev.status !== 'dropped') {
+    playSound('fart');
+    logEvent('🚽', `слил в унитаз «${d.title}»`);
+  } else if (justClosed) {
+    logEvent(plat ? '🏆' : '✅', `закрыл «${d.title}»${rtVal ? ` — ${rtVal}/10` : ''}${hrsSuffix}${coinSuffix}`);
+  } else {
+    logEvent(plat && !prev.platinum ? '🏆' : '✍️', `обновил «${d.title}»${rtVal ? ` — ${rtVal}/10` : ''}${hrsSuffix}${coinSuffix}`);
+  }
 
   const patch = { diary: state.diary, feed: state.feed, ['players/' + activeUser]: me() };
   if (betsChanged || friendAch > 0) {

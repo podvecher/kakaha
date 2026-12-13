@@ -418,13 +418,11 @@ function calcBaseReward(type, hours, episodes) {
     const eps = Math.max(1, Number(episodes) || 1);
     h = (eps * (type === 'anime' ? 24 : 45)) / 60;
   }
-  if (h < 3) return { base: 25, dropBonus: 5 };
-  if (h < 8) return { base: 55, dropBonus: 5 };
-  if (h < 15) return { base: 90, dropBonus: 10 };
-  if (h < 30) return { base: 140, dropBonus: 10 };
-  if (h < 50) return { base: 200, dropBonus: 15 };
-  if (h < 100) return { base: 280, dropBonus: 20 };
-  return { base: 350, dropBonus: 20 };
+  const base = h > 0
+    ? Math.min(350, Math.max(25, Math.round(10 + 27 * Math.sqrt(h))))
+    : 25;
+  const dropBonus = h < 8 ? 5 : (h < 30 ? 10 : (h < 50 ? 15 : 20));
+  return { base, dropBonus };
 }
 
 function calcDropPenalty(type, card) {
@@ -2480,4 +2478,16 @@ function kinopoiskLinkTag(item) {
   if (!item || item.type === 'game') return '';
   const url = getKinopoiskUrl(item);
   return url ? `<a href="${esc(url)}" target="_blank" class="tag" title="Открыть или найти на Кинопоиске">🎬 Кинопоиск</a>` : '';
+}
+
+function getHltbUrl(item) {
+  if (!item || item.type !== 'game') return '';
+  const q = String(item.title || item.origTitle || '').trim();
+  return q ? `https://howlongtobeat.com/?q=${encodeURIComponent(q)}` : 'https://howlongtobeat.com/';
+}
+
+function hltbLinkTag(item) {
+  if (!item || item.type !== 'game') return '';
+  const url = getHltbUrl(item);
+  return url ? `<a href="${esc(url)}" target="_blank" class="tag" title="Среднее время прохождения на HowLongToBeat">⏱️ HLTB</a>` : '';
 }
