@@ -33,6 +33,7 @@ function makeDefaultPlayer() {
   return {
     coins: 0,
     xp: 0,
+    wheelHistory: [],
     wheelSlot: 'movie',
     slotStates: {
       movie: makeDefaultSlotState('movie'),
@@ -47,6 +48,8 @@ function makeDefaultPlayer() {
     presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)),
     inbox: [],
     achievements: {},
+    dailyChallenge: null,
+    dailyEventStats: { claimedCount: 0, positiveClaims: 0, negativeClaims: 0, neutralClaims: 0, streak: 0, lateClaims: 0, lastClaimDate: '' },
     marathons: [],
     profile: { favGames: [], mediaMode: 'recent', favMedia: [], extraGames: 0, extraMovies: 0 }
   };
@@ -71,12 +74,14 @@ let state = {
   steamLastSync: 0,
   steam: { dimas: [], leha: [] },
   kpArchive: { dimas: [], leha: [] },
+  collections: [],
   steamMeta: {},
   diary: [],
   backlog: [],
   globalTrash: [],
   bets: [],
   feed: [],
+  dailyEventHistory: {},
   players: {
     dimas: makeDefaultPlayer(),
     leha: makeDefaultPlayer()
@@ -194,6 +199,27 @@ function applyActiveUserUI() {
   document.getElementById('btnProfFriend').textContent = `👀 Профиль ${activeUser === 'dimas' ? 'Лёхи' : 'Димаса'}`;
   const devBtn = document.getElementById('devBtn');
   if (devBtn) devBtn.style.display = activeUser === 'dimas' ? 'inline-flex' : 'none';
+  updateConnectionOverview();
+}
+
+function updateConnectionOverview() {
+  const setStatus = (id, ready, readyText, missingText) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = ready ? readyText : missingText;
+    el.classList.toggle('is-connected', Boolean(ready));
+  };
+  const hasSteam = Boolean(state.apiKeys?.steamKey && (state.steamIds?.dimas || state.steamIds?.leha));
+  const kpDimas = Array.isArray(state.kpArchive?.dimas) ? state.kpArchive.dimas.length : 0;
+  const kpLeha = Array.isArray(state.kpArchive?.leha) ? state.kpArchive.leha.length : 0;
+  const kpTotal = kpDimas + kpLeha;
+  const clubUser = USERS[activeUser]?.name || activeUser;
+  setStatus('connectionGoogleStatus', Boolean(auth.currentUser), `Вход выполнен · профиль ${clubUser}`, 'Нет активного Google-входа');
+  setStatus('connectionGoogleModalStatus', Boolean(auth.currentUser), `Подключён Google · профиль клуба: ${clubUser}`, 'Google-аккаунт не подключён');
+  setStatus('connectionTmdbStatus', Boolean(state.apiKeys?.tmdb), 'API-ключ добавлен', 'Ключ не добавлен');
+  setStatus('connectionRawgStatus', Boolean(state.apiKeys?.rawg), 'API-ключ добавлен', 'Ключ не добавлен');
+  setStatus('connectionSteamStatus', hasSteam, 'Steam API и ID настроены', 'Нужны Steam API Key и хотя бы один SteamID');
+  setStatus('connectionKpStatus', kpTotal > 0, kpTotal > 0 ? `Загружено записей: ${kpTotal}` : 'Архивы не загружены', 'Архивы не загружены');
 }
 
 /* ===================== REALTIME SYNC & MIGRATION ===================== */
@@ -217,6 +243,10 @@ function getCurrentWeekId() {
 }
 
 function ensureStateShape(raw) {
+  if (!state.dailyEventHistory || typeof state.dailyEventHistory !== 'object') state.dailyEventHistory = {};
+  if (Array.isArray(state.dailyEventHistory)) {
+    state.dailyEventHistory = Object.fromEntries(state.dailyEventHistory.filter(Boolean).map((x, i) => [String(x.date || ('legacy_' + i)), x]));
+  }
   if (!state.apiKeys) state.apiKeys = { tmdb:'', rawg:'', steamKey:'', steamProxy:'' };
   if (raw && raw.steamProxy && !state.apiKeys.steamProxy) state.apiKeys.steamProxy = raw.steamProxy;
   if (!state.apiKeys.tmdb) state.apiKeys.tmdb = localStorage.getItem('kakaha_tmdb') || '';
@@ -225,6 +255,15 @@ function ensureStateShape(raw) {
   if (!state.apiKeys.steamProxy) state.apiKeys.steamProxy = localStorage.getItem('kakaha_steam_proxy') || '';
 
   const toArr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []);
+
+  state.collections = toArr(state.collections).map((c, i) => ({
+    id: String(c.id || ('collection_migrated_' + i)),
+    name: String(c.name || 'Коллекция'),
+    description: String(c.description || ''),
+    createdAt: Number(c.createdAt) || Date.now(),
+    createdBy: c.createdBy || 'dimas',
+    items: toArr(c.items)
+  }));
 
   if (!state.steamIds) state.steamIds = { dimas:'', leha:'' };
   if (!state.steamAvatars) state.steamAvatars = { dimas:'', leha:'' };
@@ -275,7 +314,10 @@ function ensureStateShape(raw) {
     if (!p.presets.length) p.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
     p.inbox = toArr(p.inbox);
     if (!p.achievements || typeof p.achievements !== 'object') p.achievements = {};
+    if (!p.dailyEventStats || typeof p.dailyEventStats !== 'object') p.dailyEventStats = { claimedCount: 0, positiveClaims: 0, negativeClaims: 0, neutralClaims: 0, streak: 0, lateClaims: 0, lastClaimDate: '' };
+    p.dailyEventStats = { claimedCount: 0, positiveClaims: 0, negativeClaims: 0, neutralClaims: 0, streak: 0, lateClaims: 0, lastClaimDate: '', ...p.dailyEventStats };
     p.marathons = toArr(p.marathons);
+    p.wheelHistory = toArr(p.wheelHistory).slice(0, 100);
     if (!p.profile || typeof p.profile !== 'object') p.profile = { favGames: [], mediaMode: 'recent', favMedia: [], extraGames: 0, extraMovies: 0 };
     p.profile.extraGames = Math.min(3, Math.max(0, Number(p.profile.extraGames) || 0));
     p.profile.extraMovies = Math.min(3, Math.max(0, Number(p.profile.extraMovies) || 0));
@@ -1110,7 +1152,7 @@ function setupAutocomplete(inputId, listId, typeSelectId, slotKey) {
           ${it.poster ? `<img src="${esc(it.poster)}">` : `<div class="poster-sm">${typeIcon(it.type)}</div>`}
           <div style="min-width:0;flex:1;">
             <div style="font-weight:700;font-size:13px;">${esc(it.title)}</div>
-            <div class="muted" style="font-size:11px;">${it._fromSteam ? `<span style="color:#7dd3fc;">Steam • ${fmtHours(it.steamMins)}</span>` : `${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}`}</div>
+            <div class="muted" style="font-size:11px;">${it._fromSteam ? `<span style="color:var(--leha);">Steam • ${fmtHours(it.steamMins)}</span>` : `${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}`}</div>
           </div>
         </div>`).join('');
       box.querySelectorAll('.ac-item').forEach(el => {
@@ -1484,6 +1526,9 @@ function renderStats() {
       <div class="kpi"><div class="lbl">🧻 Лёха — Ранг</div><div class="val" style="font-size:17px;color:var(--leha);">${esc(rL.name)}</div><div class="lbl">Закрыто: ${done(lList,'leha')} • Ср: ${avg(lList,'leha')} • Сливов: ${drops(lList,'leha')}</div></div>
       <div class="kpi"><div class="lbl">🔥 Главный срач</div><div style="font-size:14px;margin-top:6px;">${disputeHtml}</div></div>
       <div class="kpi"><div class="lbl">🏆 Золотой стандарт</div><div style="font-size:14px;margin-top:6px;">${goldenHtml}</div></div>
+      <div class="kpi"><div class="lbl">🎡 События колеса Димаса</div><div class="val">${(state.players.dimas.wheelHistory || []).length}</div><div class="lbl">победы, выбывания и щиты</div></div>
+      <div class="kpi"><div class="lbl">🎡 События колеса Лёхи</div><div class="val">${(state.players.leha.wheelHistory || []).length}</div><div class="lbl">победы, выбывания и щиты</div></div>
+      <div class="kpi"><div class="lbl">🗂️ Коллекции клуба</div><div class="val">${(state.collections || []).length}</div><div class="lbl">${(state.collections || []).reduce((n,c)=>n+(c.items || []).length,0)} сохранённых элементов</div></div>
     </div>`;
 }
 
@@ -1766,17 +1811,32 @@ function setSound(s) { currentSound = s; localStorage.setItem('kakaha_sound', s)
 function switchTab(id) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+  const pageTitles = {
+    wheel: 'МОЁ КОЛЕСО', profile: 'ПРОФИЛЬ', shop: 'МАГАЗИН ПАКОСТЕЙ И БАФФОВ',
+    filters: 'ПОДКЛЮЧЕНИЯ И АККАУНТЫ', backlog: 'ВБРОСЫ И БЭКЛОГ',
+    diary: 'ДНЕВНИК И ИСТОРИЯ', collections: 'КОЛЛЕКЦИИ КЛУБА', stats: 'ОБЩАЯ СТАТИСТИКА'
+  };
+  const pageTitle = document.getElementById('pageTitle');
+  const wheelViewerSwitch = document.getElementById('wheelViewerSwitch');
+  if (pageTitle) {
+    pageTitle.textContent = pageTitles[id] || 'КЛУБ KAKAHA';
+    pageTitle.hidden = id === 'wheel';
+  }
+  if (wheelViewerSwitch) wheelViewerSwitch.hidden = id !== 'wheel';
   if (id === 'wheel') renderWheelArea();
   if (id === 'profile') renderProfile();
   if (id === 'shop') renderShopAndBets();
   if (id === 'stats') renderStats();
   if (id === 'diary') renderDiary();
+  if (id === 'collections') renderCollections();
   if (id === 'backlog') { renderBacklog(); updateFriendSteamHint(); }
+  if (id === 'filters') updateConnectionOverview();
 }
 document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
 function openModal(id) {
   if (id === 'settingsModal') {
+    updateConnectionOverview();
     document.getElementById('setTmdb').value = state.apiKeys.tmdb || '';
     document.getElementById('setRawg').value = state.apiKeys.rawg || '';
     document.getElementById('setSteamProxy').value = state.apiKeys.steamProxy || '';
@@ -1802,6 +1862,7 @@ function saveSettings() {
   localStorage.setItem('kakaha_steam_key', state.apiKeys.steamKey);
   closeModal('settingsModal');
   savePaths({ apiKeys: state.apiKeys, steamIds: state.steamIds });
+  updateConnectionOverview();
   toast('Настройки сохранены в облаке!');
 }
 function updateBadges() {
@@ -1824,13 +1885,13 @@ function exportJSON() { const a = document.createElement('a'); a.href = URL.crea
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) { e.preventDefault(); spinWheel(); }
-  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal'].forEach(closeModal); }
+  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','wheelSettingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal','profileCosmeticsModal','dailyEventArchiveModal'].forEach(closeModal); }
 });
 
 function renderAll() {
   renderHUD(); renderMandatoryBanner(); updateSteamUI(); renderWheelArea();
   renderProfile(); renderShopAndBets(); renderFilterChips(); renderPresets(); renderBanLists();
-  renderBacklog(); renderDiary(); renderStats(); renderFeed(); updateBadges();
+  renderBacklog(); renderDiary(); renderStats(); renderCollections(); renderFeed(); updateBadges(); updateConnectionOverview();
 }
 
 document.getElementById('themeSelect').value = currentTheme;
@@ -2490,4 +2551,488 @@ function hltbLinkTag(item) {
   if (!item || item.type !== 'game') return '';
   const url = getHltbUrl(item);
   return url ? `<a href="${esc(url)}" target="_blank" class="tag" title="Среднее время прохождения на HowLongToBeat">⏱️ HLTB</a>` : '';
+}
+
+/* ===================== KAKAHA V6: WHEEL HISTORY, SMART PICKS & COLLECTIONS ===================== */
+let smartRecItems = [];
+
+const TMDB_GENRE_IDS_V6 = {
+  'боевик': 28, 'экшен': 28, 'action': 28,
+  'приключения': 12, 'adventure': 12,
+  'мультфильм': 16, 'анимация': 16, 'animation': 16,
+  'комедия': 35, 'comedy': 35,
+  'криминал': 80, 'crime': 80,
+  'документальный': 99, 'документалка': 99, 'documentary': 99,
+  'драма': 18, 'drama': 18,
+  'семейный': 10751, 'семейное': 10751, 'family': 10751,
+  'фэнтези': 14, 'fantasy': 14, 'фантастика': 878, 'научная фантастика': 878, 'science fiction': 878,
+  'история': 36, 'history': 36,
+  'ужасы': 27, 'хоррор': 27, 'horror': 27,
+  'музыка': 10402, 'мюзикл': 10402, 'music': 10402,
+  'детектив': 9648, 'мистика': 9648, 'mystery': 9648,
+  'мелодрама': 10749, 'романтика': 10749, 'романтический': 10749, 'romance': 10749,
+  'триллер': 53, 'thriller': 53,
+  'военный': 10752, 'военное': 10752, 'war': 10752,
+  'вестерн': 37, 'western': 37,
+  'короткометражка': 0
+};
+const TMDB_GENRE_NAMES_V6 = {
+  28:'Боевик',12:'Приключения',16:'Анимация',35:'Комедия',80:'Криминал',99:'Документальный',
+  18:'Драма',10751:'Семейный',14:'Фэнтези',36:'История',27:'Ужасы',10402:'Музыка',
+  9648:'Детектив',10749:'Мелодрама',878:'Фантастика',53:'Триллер',10752:'Военный',37:'Вестерн'
+};
+const RAWG_GENRE_SLUGS_V6 = {
+  'экшен':'action','боевик':'action','action':'action',
+  'приключения':'adventure','приключенческая':'adventure','adventure':'adventure',
+  'инди':'indie','indie':'indie','ролевые':'role-playing-games-rpg','rpg':'role-playing-games-rpg','ролевая':'role-playing-games-rpg',
+  'стратегии':'strategy','стратегия':'strategy','strategy':'strategy',
+  'шутер':'shooter','стрелялки':'shooter','shooter':'shooter',
+  'казуальные':'casual','казуальная':'casual','casual':'casual',
+  'симулятор':'simulation','симуляция':'simulation','симуляторы':'simulation','simulation':'simulation',
+  'головоломки':'puzzle','головоломка':'puzzle','puzzle':'puzzle',
+  'платформер':'platformer','platformer':'platformer',
+  'гонки':'racing','racing':'racing',
+  'спорт':'sports','спортивные':'sports','sports':'sports',
+  'файтинг':'fighting','файтинги':'fighting','fighting':'fighting',
+  'аркада':'arcade','аркадные':'arcade','arcade':'arcade'
+};
+
+function makeFeatureId(prefix) {
+  return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+}
+
+function recordWheelHistory(outcome, item, slotState, slot, wheelSnapshot) {
+  if (!item || !me()) return;
+  const p = me();
+  if (!Array.isArray(p.wheelHistory)) p.wheelHistory = [];
+  p.wheelHistory.unshift({
+    id: makeFeatureId('wh'), ts: Date.now(), user: activeUser, slot,
+    outcome, mode: slotState?.wheelMode || 'normal',
+    condition: slotState?.activeCard?.name || '',
+    item: { ...item }, wheelSize: (wheelSnapshot || []).length,
+    wheelSnapshot: (wheelSnapshot || []).slice(0, 24)
+  });
+  p.wheelHistory = p.wheelHistory.slice(0, 100);
+}
+
+function renderCollectionSelectors() {
+  const collections = Array.isArray(state.collections) ? state.collections : [];
+  const buildOptions = () => collections.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  ['wheelHistoryCollection', 'smartRecommendationCollection'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const old = el.value;
+    el.innerHTML = collections.length
+      ? buildOptions()
+      : '<option value="">Сначала создай коллекцию</option>';
+    if (old && collections.some(c => c.id === old)) el.value = old;
+    el.disabled = !collections.length;
+  });
+}
+
+function renderWheelHistory() {
+  const box = document.getElementById('wheelHistoryList');
+  if (!box) return;
+  renderCollectionSelectors();
+  const owner = viewingFriendWheel ? friendPlayer() : me();
+  const history = Array.isArray(owner?.wheelHistory) ? owner.wheelHistory : [];
+  if (!history.length) {
+    box.innerHTML = '<div class="feature-empty">Пока нет результатов. Первая завершённая прокрутка появится здесь автоматически.</div>';
+    return;
+  }
+  const ownerName = viewingFriendWheel ? USERS[friendKey()].name : USERS[activeUser].name;
+  box.innerHTML = history.slice(0, 10).map(h => {
+    const isWinner = h.outcome === 'winner';
+    const isShield = h.outcome === 'shield';
+    const slotLabel = SLOT_META[h.slot]?.label || h.slot || 'Колесо';
+    const item = h.item || {};
+    const outcomeIcon = isWinner ? '🏆' : (isShield ? '🛡️' : '🚽');
+    const outcomeLabel = isWinner ? 'Выпало' : (isShield ? 'Щит спас' : 'Выбыло');
+    const outcomeClass = isWinner ? 'is-winner' : (isShield ? 'is-shield' : 'is-eliminated');
+    const meta = [h.condition ? `Условие: ${h.condition}` : '', h.mode === 'elim' ? 'На выбывание' : 'Обычное', `${h.wheelSize || 0} сект.`].filter(Boolean).join(' · ');
+    return `<div class="wheel-history-row">
+      <div class="history-outcome ${outcomeClass}">${outcomeIcon}</div>
+      <div class="history-main">
+        <div class="history-title">${typeIcon(item.type)} ${esc(item.title || 'Без названия')}</div>
+        <div class="history-meta">${esc(slotLabel)} · ${esc(ownerName)} · ${fmtDate(h.ts)}${meta ? ' · ' + esc(meta) : ''}</div>
+      </div>
+      <span class="history-status ${outcomeClass}">${outcomeLabel}</span>
+      <button class="small history-save-btn" type="button" ${!state.collections?.length ? 'disabled title="Сначала создай коллекцию"' : ''} onclick="addWheelHistoryToCollection('${esc(h.id)}')">＋ В коллекцию</button>
+    </div>`;
+  }).join('');
+}
+
+function addWheelHistoryToCollection(historyId) {
+  const colId = document.getElementById('wheelHistoryCollection')?.value;
+  if (!colId) { toast('Сначала создай коллекцию!'); return; }
+  const allHistory = [
+    ...(me()?.wheelHistory || []),
+    ...(friendPlayer()?.wheelHistory || [])
+  ];
+  const record = allHistory.find(h => h.id === historyId);
+  if (!record?.item) return;
+  const added = addMediaToCollection(colId, record.item, 'история колеса');
+  if (added) toast(`🗂️ «${record.item.title}» сохранено в коллекцию!`);
+}
+
+function createClubCollection() {
+  const nameEl = document.getElementById('newCollectionName');
+  const descEl = document.getElementById('newCollectionDescription');
+  const name = (nameEl?.value || '').trim();
+  if (!name) { toast('Придумай название коллекции'); nameEl?.focus(); return; }
+  if (!Array.isArray(state.collections)) state.collections = [];
+  if (state.collections.some(c => normTitle(c.name) === normTitle(name))) {
+    toast('Коллекция с таким названием уже есть'); return;
+  }
+  state.collections.unshift({
+    id: makeFeatureId('col'), name, description: (descEl?.value || '').trim(),
+    createdAt: Date.now(), createdBy: activeUser, items: []
+  });
+  nameEl.value = '';
+  if (descEl) descEl.value = '';
+  savePaths({ collections: state.collections });
+  renderCollections();
+  toast(`🗂️ Коллекция «${name}» создана`);
+}
+
+function addMediaToCollection(collectionId, media, source = '') {
+  const collection = (state.collections || []).find(c => c.id === collectionId);
+  if (!collection || !media?.title) return false;
+  if (!Array.isArray(collection.items)) collection.items = [];
+  const key = normTitle(media.title);
+  if (collection.items.some(x => normTitle(x.title) === key)) {
+    toast('Этот тайтл уже есть в коллекции');
+    return false;
+  }
+  const safeMedia = {
+    id: makeFeatureId('ci'), sourceId: media.id || '', type: media.type || 'movie',
+    title: String(media.title), year: media.year || '', poster: media.poster || '',
+    desc: media.desc || '', genres: Array.isArray(media.genres) ? media.genres.slice(0, 12) : [],
+    extRating: media.extRating || '', url: media.url || '',
+    notes: source ? `Добавлено из: ${source}` : '', status: 'planned',
+    addedBy: activeUser, addedAt: Date.now()
+  };
+  collection.items.unshift(safeMedia);
+  savePaths({ collections: state.collections });
+  renderCollections();
+  return true;
+}
+
+function addCollectionItem(collectionId) {
+  const titleEl = document.getElementById('collectionItemTitle_' + collectionId);
+  const typeEl = document.getElementById('collectionItemType_' + collectionId);
+  const title = (titleEl?.value || '').trim();
+  if (!title) { toast('Введи название тайтла'); titleEl?.focus(); return; }
+  const type = typeEl?.value || 'movie';
+  const added = addMediaToCollection(collectionId, { id: makeFeatureId('manual'), title, type }, 'вручную');
+  if (added && titleEl) titleEl.value = '';
+}
+
+function removeCollectionItem(collectionId, itemId) {
+  const collection = (state.collections || []).find(c => c.id === collectionId);
+  if (!collection) return;
+  collection.items = (collection.items || []).filter(x => x.id !== itemId);
+  savePaths({ collections: state.collections });
+  renderCollections();
+}
+
+function toggleCollectionItemDone(collectionId, itemId) {
+  const collection = (state.collections || []).find(c => c.id === collectionId);
+  const item = collection?.items?.find(x => x.id === itemId);
+  if (!item) return;
+  item.status = item.status === 'done' ? 'planned' : 'done';
+  item.statusChangedAt = Date.now();
+  savePaths({ collections: state.collections });
+  renderCollections();
+}
+
+function deleteClubCollection(collectionId) {
+  const collection = (state.collections || []).find(c => c.id === collectionId);
+  if (!collection) return;
+  if (!confirm(`Удалить коллекцию «${collection.name}» и все элементы внутри?`)) return;
+  state.collections = state.collections.filter(c => c.id !== collectionId);
+  savePaths({ collections: state.collections });
+  renderCollections();
+  toast('Коллекция удалена');
+}
+
+function renderCollections() {
+  const box = document.getElementById('collectionsList');
+  if (!box) return;
+  renderCollectionSelectors();
+  const collections = Array.isArray(state.collections) ? state.collections : [];
+  const summary = document.getElementById('collectionsSummary');
+  if (summary) {
+    const totalItems = collections.reduce((n, c) => n + (c.items || []).length, 0);
+    summary.textContent = `${collections.length} ${collections.length === 1 ? 'коллекция' : 'коллекций'} · ${totalItems} элементов в подборках`;
+  }
+  if (!collections.length) {
+    box.innerHTML = '<div class="feature-empty collections-empty">Пока пусто. Создай первую подборку — например, «На вечер», «Игры на потом» или «Любимые тайтлы».</div>';
+    return;
+  }
+  box.innerHTML = collections.map(c => {
+    const items = Array.isArray(c.items) ? c.items : [];
+    const doneCount = items.filter(x => x.status === 'done').length;
+    return `<article class="club-collection-card">
+      <div class="collection-card-head">
+        <div class="collection-heading-copy">
+          <h3>🗂️ ${esc(c.name)}</h3>
+          <p>${esc(c.description || 'Подборка клуба Kakaha')}</p>
+          <span class="collection-meta">${items.length} элементов · ${doneCount} отмечено как готовое · создал ${esc(USERS[c.createdBy]?.name || 'участник')}</span>
+        </div>
+        <button class="small danger" type="button" onclick="deleteClubCollection('${esc(c.id)}')" title="Удалить коллекцию">🗑️</button>
+      </div>
+      <div class="collection-add-row">
+        <input id="collectionItemTitle_${esc(c.id)}" placeholder="Добавить фильм, игру, сериал…" maxlength="100" onkeydown="if(event.key==='Enter'){event.preventDefault();addCollectionItem('${esc(c.id)}')}">
+        <select id="collectionItemType_${esc(c.id)}" aria-label="Тип элемента">
+          <option value="movie">🎬 Кино</option><option value="game">🎮 Игра</option><option value="series">📺 Сериал</option><option value="anime">⛩️ Аниме</option>
+        </select>
+        <button class="primary" type="button" onclick="addCollectionItem('${esc(c.id)}')">＋ Добавить</button>
+      </div>
+      <div class="collection-items-list">${items.length ? items.map(item => `
+        <div class="collection-item ${item.status === 'done' ? 'is-done' : ''}">
+          ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : `<div class="collection-item-poster">${typeIcon(item.type)}</div>`}
+          <div class="collection-item-copy">
+            <b>${esc(item.title)}</b>
+            <span>${typeIcon(item.type)} ${esc(TYPE_META[item.type]?.label || 'Тайтл')}${item.year ? ' · ' + esc(item.year) : ''}${item.extRating ? ' · ★ ' + esc(item.extRating) : ''}</span>
+            ${item.notes ? `<small>${esc(item.notes)}</small>` : ''}
+          </div>
+          <button class="small collection-done-btn" type="button" onclick="toggleCollectionItemDone('${esc(c.id)}','${esc(item.id)}')">${item.status === 'done' ? '↶ В планах' : '✓ Готово'}</button>
+          <button class="small danger collection-remove-btn" type="button" onclick="removeCollectionItem('${esc(c.id)}','${esc(item.id)}')" title="Убрать из коллекции">✕</button>
+        </div>`).join('') : '<div class="collection-no-items">Добавьте сюда то, что хотите посмотреть или пройти.</div>'}</div>
+    </article>`;
+  }).join('');
+}
+
+function buildTasteProfile(userKey = activeUser) {
+  const genreScores = {};
+  const genreCounts = {};
+  const typeScores = {};
+  let ratedCount = 0;
+  (state.diary || []).forEach(entry => {
+    const record = entry.users?.[userKey];
+    if (!record) return;
+    const rating = Number(record.rating) || 0;
+    let weight = 0;
+    if (record.status === 'dropped') weight = -1.2;
+    else if (rating > 0) { weight = (rating - 5) / 2; ratedCount++; }
+    else if (record.status === 'done') weight = 0.65;
+    else if (record.status === 'playing') weight = 0.12;
+    if (!weight) return;
+    const genres = Array.isArray(entry.genres) ? entry.genres : [];
+    genres.forEach(rawGenre => {
+      const genre = String(rawGenre || '').trim();
+      if (!genre) return;
+      const key = genre.toLowerCase();
+      genreScores[key] = (genreScores[key] || 0) + weight;
+      genreCounts[key] = (genreCounts[key] || 0) + 1;
+    });
+    typeScores[entry.type] = (typeScores[entry.type] || 0) + weight;
+  });
+  const topGenres = Object.keys(genreScores)
+    .map(key => ({ name: key, score: genreScores[key] / Math.max(1, genreCounts[key]), count: genreCounts[key] }))
+    .filter(x => x.score > 0.05)
+    .sort((a, b) => (b.score * Math.log2(b.count + 1)) - (a.score * Math.log2(a.count + 1)))
+    .slice(0, 5);
+  return { topGenres, genreScores, ratedCount, typeScores, diaryCount: (state.diary || []).filter(d => d.users?.[userKey]).length };
+}
+
+function getKnownRecommendationKeys() {
+  const titles = [];
+  (state.diary || []).forEach(x => { if (x.title) titles.push(x.title); if (x.origTitle) titles.push(x.origTitle); });
+  (state.kpArchive?.[activeUser] || []).forEach(x => { if (x.ru) titles.push(x.ru); if (x.en) titles.push(x.en); });
+  (state.backlog || []).forEach(x => { if (x.title) titles.push(x.title); if (x.origTitle) titles.push(x.origTitle); });
+  (state.globalTrash || []).forEach(x => titles.push(x.title));
+  (me()?.banList || []).forEach(x => titles.push(x.title));
+  Object.values(me()?.slotStates || {}).forEach(slot => (slot.wheel || []).forEach(x => titles.push(x.title)));
+  (state.collections || []).forEach(c => (c.items || []).forEach(x => titles.push(x.title)));
+  return new Set(titles.map(normTitle).filter(Boolean));
+}
+
+async function fetchSmartTmdbItems(kind, taste) {
+  if (!state.apiKeys?.tmdb || typeof tmdbFetchJson !== 'function') return [];
+  const type = kind === 'anime' ? 'anime' : kind;
+  const genreIds = [];
+  (taste.topGenres || []).forEach(g => {
+    const id = TMDB_GENRE_IDS_V6[g.name];
+    if (id && !genreIds.includes(id)) genreIds.push(id);
+  });
+  if (kind === 'anime' && !genreIds.includes(16)) genreIds.unshift(16);
+  const endpoint = (kind === 'movie') ? '/discover/movie' : '/discover/tv';
+  const params = [
+    `api_key=${encodeURIComponent(state.apiKeys.tmdb)}`,
+    'language=ru-RU', 'sort_by=vote_average.desc', 'vote_count.gte=180', 'vote_average.gte=6.6',
+    `page=${1 + Math.floor(Math.random() * 3)}`
+  ];
+  if (genreIds.length) params.push(`with_genres=${encodeURIComponent(genreIds.slice(0, 3).join(','))}`);
+  if (kind === 'anime') params.push('with_original_language=ja');
+  if (kind !== 'movie') params.push(`without_genres=${TV_JUNK_GENRES.join(',')}`);
+  if (kind !== 'anime' && DEFAULT_EXCL_COUNTRIES.length) params.push(`without_origin_country=${DEFAULT_EXCL_COUNTRIES.join(',')}`);
+  const data = await tmdbFetchJson(`${endpoint}?${params.join('&')}`);
+  return (data?.results || []).map(m => {
+    const ids = m.genre_ids || [];
+    return {
+      id: kind === 'movie' ? `tmdb_${m.id}` : `tmdb_tv_${m.id}`,
+      tmdbId: m.id, type,
+      title: m.title || m.name || m.original_title || m.original_name || 'Без названия',
+      origTitle: m.original_title || m.original_name || '',
+      year: (m.release_date || m.first_air_date || '').slice(0, 4),
+      poster: m.poster_path ? `https://image.tmdb.org/t/p/w342${m.poster_path}` : '',
+      desc: m.overview || '', extRating: m.vote_average ? +m.vote_average.toFixed(1) : '',
+      genres: ids.map(id => TMDB_GENRE_NAMES_V6[id]).filter(Boolean), genreIds: ids,
+      url: kind === 'movie' ? `https://www.themoviedb.org/movie/${m.id}` : `https://www.themoviedb.org/tv/${m.id}`
+    };
+  });
+}
+
+async function fetchSmartRawgItems(taste) {
+  if (!state.apiKeys?.rawg) return [];
+  const slugs = [];
+  (taste.topGenres || []).forEach(g => {
+    const slug = RAWG_GENRE_SLUGS_V6[g.name];
+    if (slug && !slugs.includes(slug)) slugs.push(slug);
+  });
+  const params = new URLSearchParams({ key: state.apiKeys.rawg, ordering: '-rating', page_size: '32', metacritic: '62,100' });
+  if (slugs.length) params.set('genres', slugs.slice(0, 3).join(','));
+  const response = await fetch(`https://api.rawg.io/api/games?${params.toString()}`);
+  if (!response.ok) throw new Error(`RAWG ${response.status}`);
+  const data = await response.json();
+  return (data?.results || []).map(g => ({
+    id: `rawg_${g.id}`, rawgId: g.id, type: 'game', title: g.name,
+    year: (g.released || '').slice(0, 4), poster: g.background_image || '',
+    desc: '', extRating: g.metacritic || (g.rating ? +(g.rating * 2).toFixed(1) : ''),
+    genres: (g.genres || []).map(x => x.name), tags: (g.tags || []).slice(0, 8).map(x => x.slug),
+    url: `https://rawg.io/games/${g.slug}`
+  }));
+}
+
+function scoreSmartCandidate(item, taste) {
+  const candidateGenres = (item.genres || []).map(x => String(x).toLowerCase());
+  (item.genreIds || []).forEach(id => { if (TMDB_GENRE_NAMES_V6[id]) candidateGenres.push(TMDB_GENRE_NAMES_V6[id].toLowerCase()); });
+  const matches = (taste.topGenres || []).filter(g => candidateGenres.some(c => c === g.name || c.includes(g.name) || g.name.includes(c)));
+  const rawRating = Number(item.extRating) || 0;
+  const rating10 = rawRating > 10 ? rawRating / 10 : rawRating <= 5 && item.type === 'game' ? rawRating * 2 : rawRating;
+  const genreBonus = matches.reduce((sum, g) => sum + 1.8 + Math.max(0, g.score), 0);
+  const typeBonus = (taste.typeScores[item.type] || 0) > 0 ? 0.7 : 0;
+  return { score: rating10 + genreBonus + typeBonus, matches: matches.map(x => x.name), rating10 };
+}
+
+async function generateSmartRecommendations() {
+  const button = document.getElementById('btnGenerateRecommendations');
+  const box = document.getElementById('smartRecommendationResults');
+  const summary = document.getElementById('smartTasteSummary');
+  if (!button || !box) return;
+  const selected = document.getElementById('smartRecommendationType')?.value || 'all';
+  const taste = buildTasteProfile(activeUser);
+  button.disabled = true;
+  button.textContent = '⏳ Подбираю…';
+  box.innerHTML = '<div class="feature-empty">Собираю предпочтения из Дневника и ищу то, чего вы ещё не смотрели…</div>';
+  try {
+    if (summary) summary.innerHTML = taste.topGenres.length
+      ? `<span class="taste-label">Учитываю любимые жанры:</span> ${taste.topGenres.map(g => `<span class="tag">${esc(g.name)}</span>`).join('')}`
+      : `<span class="muted">Пока мало оценок с жанрами — начну с высокорейтинговых вариантов. Чем больше оценок в Дневнике, тем точнее подбор.</span>`;
+
+    const tasks = [];
+    if (selected === 'all' || selected === 'movie') tasks.push(fetchSmartTmdbItems('movie', taste));
+    if (selected === 'all' || selected === 'series') tasks.push(fetchSmartTmdbItems('series', taste));
+    if (selected === 'all' || selected === 'anime') tasks.push(fetchSmartTmdbItems('anime', taste));
+    if (selected === 'all' || selected === 'game') tasks.push(fetchSmartRawgItems(taste));
+    const settled = await Promise.allSettled(tasks);
+    let candidates = settled.filter(x => x.status === 'fulfilled').flatMap(x => x.value || []);
+    const failedCount = settled.filter(x => x.status === 'rejected').length;
+
+    // When API keys are not configured, use the local catalog and the connected Steam library as a limited fallback.
+    if (!candidates.length) {
+      candidates = LOCAL_DB.filter(x => selected === 'all' || x.type === selected).map(x => ({ ...x }));
+      if ((selected === 'all' || selected === 'game') && Array.isArray(state.steam?.[activeUser])) {
+        state.steam[activeUser].forEach(g => {
+          try { candidates.push(steamGameToMedia(g)); } catch (e) {}
+        });
+      }
+    }
+
+    const known = getKnownRecommendationKeys();
+    const unique = new Map();
+    const addCandidates = list => list.forEach(item => {
+      const key = normTitle(item.title);
+      const origKey = normTitle(item.origTitle);
+      if (!key || known.has(key) || (origKey && known.has(origKey)) || unique.has(key)) return;
+      if (selected !== 'all' && item.type !== selected) return;
+      if (item.type === 'game' && typeof item.id === 'undefined') item.id = makeFeatureId('game');
+      const scored = scoreSmartCandidate(item, taste);
+      unique.set(key, { ...item, _smartScore: scored.score, _smartMatches: scored.matches, _smartRating: scored.rating10 });
+    });
+    addCandidates(candidates);
+
+    // Supplement sparse API results with the local catalog and connected Steam library.
+    // This keeps recommendations useful when the APIs return only titles already known to the club.
+    if (unique.size < 6) {
+      const fallback = LOCAL_DB.filter(x => selected === 'all' || x.type === selected).map(x => ({ ...x }));
+      if ((selected === 'all' || selected === 'game') && Array.isArray(state.steam?.[activeUser])) {
+        state.steam[activeUser].forEach(g => {
+          try { fallback.push(steamGameToMedia(g)); } catch (e) {}
+        });
+      }
+      addCandidates(fallback);
+    }
+    smartRecItems = [...unique.values()].sort((a, b) => b._smartScore - a._smartScore).slice(0, 12);
+    renderSmartRecommendations(failedCount);
+    if (!smartRecItems.length) {
+      const noKey = !state.apiKeys?.tmdb && !state.apiKeys?.rawg;
+      box.innerHTML = `<div class="feature-empty">${noKey ? 'В каталоге пока не нашлось новых вариантов. Подключи TMDB и RAWG в Настройках, чтобы рекомендации искали по большим каталогам.' : 'Не нашёл новых вариантов по этим фильтрам. Попробуй другой тип или добавь больше оценок в Дневник.'}</div>`;
+    }
+  } catch (error) {
+    console.error('Smart recommendations error:', error);
+    box.innerHTML = '<div class="feature-empty">Не получилось загрузить рекомендации. Проверь подключение к интернету и API-ключи в Настройках.</div>';
+  } finally {
+    button.disabled = false;
+    button.textContent = '✨ Подобрать ещё';
+  }
+}
+
+function renderSmartRecommendations(failedCount = 0) {
+  const box = document.getElementById('smartRecommendationResults');
+  if (!box) return;
+  renderCollectionSelectors();
+  if (!smartRecItems.length) { box.innerHTML = '<div class="feature-empty">Пока нет рекомендаций.</div>'; return; }
+  box.innerHTML = smartRecItems.map((item, index) => {
+    const matches = item._smartMatches?.length ? `Похоже на ваши жанры: ${item._smartMatches.slice(0, 2).join(', ')}` : 'Высокая оценка и хороший общий рейтинг';
+    const rating = item._smartRating ? `★ ${item._smartRating.toFixed(1)}/10` : 'Без рейтинга';
+    return `<article class="smart-rec-item">
+      ${item.poster ? `<img class="smart-rec-poster" src="${esc(item.poster)}" alt="" loading="lazy">` : `<div class="smart-rec-poster smart-rec-no-poster">${typeIcon(item.type)}</div>`}
+      <div class="smart-rec-copy">
+        <div class="smart-rec-type">${typeIcon(item.type)} ${esc(TYPE_META[item.type]?.label || 'Тайтл')} ${item.year ? '· ' + esc(item.year) : ''}</div>
+        <b>${esc(item.title)}</b>
+        <span class="smart-rec-rating">${esc(rating)}</span>
+        <p>${esc(matches)}</p>
+        ${item.desc ? `<small>${esc(item.desc.slice(0, 150))}${item.desc.length > 150 ? '…' : ''}</small>` : ''}
+        <div class="smart-rec-actions">
+          <button class="small primary" type="button" onclick="saveSmartRecommendationToBacklog(${index})">＋ В бэклог</button>
+          <button class="small" type="button" ${!state.collections?.length ? 'disabled title="Сначала создай коллекцию"' : ''} onclick="saveSmartRecommendationToCollection(${index})">🗂️ В коллекцию</button>
+          ${kinopoiskLinkTag(item)}${hltbLinkTag(item)}
+          ${item.url ? `<a class="small smart-rec-link" href="${esc(item.url)}" target="_blank" rel="noopener">Подробнее ↗</a>` : ''}
+        </div>
+      </div>
+    </article>`;
+  }).join('') + (failedCount ? '<div class="muted smart-rec-footnote">Часть каталогов не ответила; показаны результаты доступных источников.</div>' : '');
+}
+
+function saveSmartRecommendationToBacklog(index) {
+  const item = smartRecItems[index];
+  if (!item) return;
+  const key = normTitle(item.title);
+  if ((state.backlog || []).some(x => normTitle(x.title) === key)) { toast('Уже находится в бэклоге'); return; }
+  const copy = { ...item };
+  delete copy._smartScore; delete copy._smartMatches; delete copy._smartRating;
+  state.backlog.unshift({ ...copy, owner: activeUser, recommendedBy: null, recommendNote: 'Умная рекомендация Kakaha', addedAt: Date.now() });
+  savePaths({ backlog: state.backlog });
+  renderBacklog();
+  toast(`📨 «${item.title}» добавлен в бэклог`);
+}
+
+function saveSmartRecommendationToCollection(index) {
+  const item = smartRecItems[index];
+  const collectionId = document.getElementById('smartRecommendationCollection')?.value;
+  if (!item || !collectionId) { toast('Сначала создай коллекцию'); return; }
+  if (addMediaToCollection(collectionId, item, 'умные рекомендации')) toast(`🗂️ «${item.title}» сохранено в коллекцию`);
 }

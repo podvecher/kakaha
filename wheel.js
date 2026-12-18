@@ -205,8 +205,12 @@ function buildConditionRuleTags(slot, card) {
 function setWheelViewer(isFriend) {
   viewingFriendWheel = isFriend;
   if (isFriend) friendViewedSlot = friendPlayer()?.wheelSlot || 'movie';
-  document.getElementById('btnViewMyWheel').classList.toggle('active', !isFriend);
-  document.getElementById('btnViewFriendWheel').classList.toggle('active', isFriend);
+  const myWheelButton = document.getElementById('btnViewMyWheel');
+  const friendWheelButton = document.getElementById('btnViewFriendWheel');
+  myWheelButton.classList.toggle('active', !isFriend);
+  friendWheelButton.classList.toggle('active', isFriend);
+  myWheelButton.setAttribute('aria-pressed', String(!isFriend));
+  friendWheelButton.setAttribute('aria-pressed', String(isFriend));
   renderWheelArea();
 }
 
@@ -420,6 +424,7 @@ function renderWheelArea() {
 
   drawWheel();
   renderWheelList();
+  if (typeof renderWheelHistory === 'function') renderWheelHistory();
 }
 
 function getNextRerollCost(p, ss) {
@@ -618,11 +623,20 @@ function drawWheel() {
   const ss = activeSlotState(p);
   const cv = document.getElementById('wheelCanvas'), ctx = cv.getContext('2d');
   const cx = cv.width / 2, cy = cv.height / 2, r = cx - 8;
+  const theme = getComputedStyle(document.body);
+  const themeColor = (name, fallback) => theme.getPropertyValue(name).trim() || fallback;
+  const wheelBg = themeColor('--card', '#191e28');
+  const wheelText = themeColor('--muted', '#9ba4b5');
+  const wheelAccent = themeColor('--accent', '#7b83e8');
+  const wheelDimas = themeColor('--dimas', '#78c899');
+  const wheelLeha = themeColor('--leha', '#86bce0');
+  const wheelShield = themeColor('--accent2', '#78b9a6');
+  const wheelHub = themeColor('--bg2', '#131720');
   ctx.clearRect(0, 0, cv.width, cv.height);
 
   if (!ss.wheel.length) {
-    ctx.fillStyle = '#281e18'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#b39c8d'; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = wheelBg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = wheelText; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(ss.activeCard ? 'Нажми «Загрузить варианты»' : 'Сначала вытяни условие 🃏', cx, cy);
     return;
   }
@@ -634,10 +648,10 @@ function drawWheel() {
   ss.wheel.forEach((it, idx) => {
     const slice = ((it.weight || 1) / totalW) * Math.PI * 2;
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, cur, cur + slice); ctx.closePath();
-    ctx.fillStyle = it.shield ? '#0284c7' : (it.addedBy === 'dimas' ? '#166534' : (it.addedBy === 'leha' ? '#075985' : SLICE_PALETTE[idx % SLICE_PALETTE.length]));
-    ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = it.shield ? wheelShield : (it.addedBy === 'dimas' ? wheelDimas : (it.addedBy === 'leha' ? wheelLeha : SLICE_PALETTE[idx % SLICE_PALETTE.length]));
+    ctx.fill(); ctx.strokeStyle = 'rgba(8,10,15,0.34)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(cur + slice / 2);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillStyle = '#f7f8fb'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'right';
     const txt = blind ? `??? #${idx+1}` : ((it.shield ? '🛡️ ' : '') + (it.title.length > 20 ? it.title.slice(0,18) + '…' : it.title));
     ctx.fillText(txt, r - 14, 5);
     ctx.restore();
@@ -645,7 +659,7 @@ function drawWheel() {
   });
 
   ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI*2);
-  ctx.fillStyle = '#140f0c'; ctx.fill(); ctx.strokeStyle = '#e5a93c'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = wheelHub; ctx.fill(); ctx.strokeStyle = wheelAccent; ctx.lineWidth = 3; ctx.stroke();
   ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('💩', cx, cy + 1);
 }
@@ -729,6 +743,8 @@ function spinWheel() {
       if (ss.wheelMode === 'elim' && ss.wheel.length > 2) {
         const hit = ss.wheel[winIdx];
         if (hit.shield) {
+          const wheelSnapshot = ss.wheel.map(x => ({ id: x.id || '', title: x.title, type: x.type }));
+          if (typeof recordWheelHistory === 'function') recordWheelHistory('shield', hit, ss, curSlot, wheelSnapshot);
           hit.shield = false;
           playSound('win');
           toast(`🛡️ Щит спас «${hit.title}» от вылета!`);
@@ -737,7 +753,9 @@ function spinWheel() {
           renderWheelArea();
           return;
         }
+        const wheelSnapshot = ss.wheel.map(x => ({ id: x.id || '', title: x.title, type: x.type }));
         const dropped = ss.wheel.splice(winIdx, 1)[0];
+        if (typeof recordWheelHistory === 'function') recordWheelHistory('eliminated', dropped, ss, curSlot, wheelSnapshot);
         ss.lastEliminated = { item: dropped, index: winIdx };
         playSound('fart');
         toast(`🚽 Выбывает: ${dropped.title}! Осталось: ${ss.wheel.length}`);
@@ -748,6 +766,8 @@ function spinWheel() {
         if (ss.wheelMode === 'elim') {
           const hit = ss.wheel[winIdx];
           if (hit.shield) {
+            const wheelSnapshot = ss.wheel.map(x => ({ id: x.id || '', title: x.title, type: x.type }));
+            if (typeof recordWheelHistory === 'function') recordWheelHistory('shield', hit, ss, curSlot, wheelSnapshot);
             hit.shield = false;
             playSound('win');
             toast(`🛡️ Щит спас «${hit.title}» в финале! Крути ещё раз!`);
@@ -760,6 +780,8 @@ function spinWheel() {
           winner = ss.wheel[winIdx];
         }
         ss.pendingWinner = { item: winner, slot: curSlot, card: ss.activeCard };
+        const wheelSnapshot = ss.wheel.map(x => ({ id: x.id || '', title: x.title, type: x.type }));
+        if (typeof recordWheelHistory === 'function') recordWheelHistory('winner', winner, ss, curSlot, wheelSnapshot);
         playSound('win');
         logEvent('🎡', `выкрутил на колесе «${winner.title}»`);
         saveMyPlayer({ feed: state.feed });

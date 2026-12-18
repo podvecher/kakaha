@@ -342,15 +342,16 @@ function renderAchievementsModal() {
 
   let list = ACHIEVEMENTS.map(ach => {
     const unlocked = Boolean(unlockedMap[ach.id]);
-    const cur = unlocked ? ach.target : Math.min(ach.target, ach.calc(ctx));
-    const pct = Math.min(100, Math.round((cur / ach.target) * 100));
-    return { ach, unlocked, cur, pct, ts: unlockedMap[ach.id]?.ts || 0 };
+    const hidden = Boolean(ach.secret && !unlocked);
+    const cur = hidden ? 0 : (unlocked ? ach.target : Math.min(ach.target, ach.calc(ctx)));
+    const pct = hidden ? 0 : Math.min(100, Math.round((cur / ach.target) * 100));
+    return { ach, unlocked, hidden, cur, pct, ts: unlockedMap[ach.id]?.ts || 0 };
   });
 
   if (achFilter === 'unlocked') list = list.filter(x => x.unlocked);
   else if (achFilter === 'locked') list = list.filter(x => !x.unlocked);
 
-  list.sort((a, b) => (b.unlocked - a.unlocked) || (b.pct - a.pct));
+  list.sort((a, b) => (b.unlocked - a.unlocked) || (a.hidden - b.hidden) || (b.pct - a.pct));
 
   const grid = document.getElementById('achModalGrid');
   if (!list.length) {
@@ -359,18 +360,18 @@ function renderAchievementsModal() {
   }
 
   grid.innerHTML = list.map(x => `
-    <div class="ach-card ${x.unlocked ? 'unlocked' : ''}">
+    <div class="ach-card ${x.unlocked ? 'unlocked' : ''} ${x.hidden ? 'is-secret-locked' : ''}">
       <div class="ach-head">
-        <div class="ach-icon">${x.ach.icon}</div>
+        <div class="ach-icon">${x.hidden ? '❔' : x.ach.icon}</div>
         <div style="min-width:0;flex:1;">
-          <div class="ach-title">${esc(x.ach.name)}</div>
-          <div class="ach-desc">${esc(x.ach.desc)}</div>
+          <div class="ach-title">${x.hidden ? 'Секретное достижение' : esc(x.ach.name)}</div>
+          <div class="ach-desc">${x.hidden ? 'Условия неизвестны. Может, однажды само откроется…' : esc(x.ach.desc)}</div>
         </div>
       </div>
       <div class="ach-prog-track"><div class="ach-prog-fill" style="width:${x.pct}%;"></div></div>
       <div class="ach-foot">
-        <span>${x.unlocked ? `✅ ${fmtDate(x.ts)}` : `${x.cur} / ${x.ach.target}`}</span>
-        <span style="color:var(--gold);font-weight:700;">+${x.ach.reward} 🪙</span>
+        <span>${x.hidden ? '???' : (x.unlocked ? `✅ ${fmtDate(x.ts)}` : `${x.cur} / ${x.ach.target}`)}</span>
+        <span style="color:var(--gold);font-weight:700;">${x.hidden ? '???' : `+${x.ach.reward} 🪙`}</span>
       </div>
     </div>
   `).join('');

@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=3.7.1">
+<link rel="stylesheet" href="style.css?v=8.1.0">
 </head>
 <body data-theme="kakaha">
 
@@ -34,67 +34,72 @@
 </div>
 
 <header>
+  <div class="brand">
+    <div class="brand-logo" onclick="playPoopEasterEgg()" title="Нажми для прикола">💩</div>
+    <div>
+      <h1>Kakaha</h1>
+      <span>Клуб Димаса и Лёхи</span>
+    </div>
+  </div>
   <div class="header-inner">
-    <div class="brand">
-      <div class="brand-logo" onclick="playPoopEasterEgg()" title="Нажми для прикола">💩</div>
-      <div>
-        <h1>Kakaha</h1>
-        <span>Клуб Димаса и Лёхи • Ивент-рулетка</span>
+    <div class="page-context" id="pageContext">
+      <span id="pageTitle" hidden>МОЁ КОЛЕСО</span>
+      <div id="wheelViewerSwitch" class="wheel-viewer-switch" role="group" aria-label="Выбор колеса">
+        <button id="btnViewMyWheel" class="pill-filter active" type="button" onclick="setWheelViewer(false)" aria-pressed="true">🎡 Моё колесо</button>
+        <button id="btnViewFriendWheel" class="pill-filter" type="button" onclick="setWheelViewer(true)" aria-pressed="false">👀 Колесо друга</button>
       </div>
     </div>
-
-    <div class="user-hud">
-      <span id="activeUserBadge" class="user-badge-name dimas" onclick="switchTab('profile')" title="Открыть профиль">👑 Димас</span>
+    <div class="topbar-right">
       <span id="walletPill" class="wallet-pill" title="Твой личный кошелёк (друг его не видит)">🪙 0</span>
-      <span id="rankPill" class="rank-pill" onclick="switchTab('profile')" title="Твой ранг и прогресс до следующего">💩 — <small>0/100 ДО ???</small></span>
-      <button class="small" onclick="logoutGoogle()" title="Выйти из аккаунта">🚪</button>
-    </div>
-
-    <div class="header-tools">
-      <select id="themeSelect" onchange="setTheme(this.value)" title="Тема">
-        <option value="kakaha">💩 Какаха</option>
-        <option value="jungle">🌿 Джунгли</option>
-        <option value="neon">⚡ Неон</option>
-        <option value="obsidian">🖤 Обсидиан</option>
-      </select>
-      <select id="soundSelect" onchange="setSound(this.value)" title="Звуки">
-        <option value="poop">💨 Туалетные</option>
-        <option value="soft">🔔 Мягкие</option>
-        <option value="8bit">👾 8-бит</option>
-        <option value="off">🔇 Без звука</option>
-      </select>
-      <button id="syncBtn" class="small" onclick="forceSync()" title="Статус Firebase">
-        <span id="syncDot" class="sync-dot"></span> ☁️
-      </button>
-      <button class="small" onclick="openModal('settingsModal')">🔌 API & Steam</button>
-      <button id="devBtn" class="small" style="display:none;border-color:var(--purple);color:var(--purple);" onclick="openDevModal()" title="Панель разработчика">🛠️</button>
+      <button id="feedFab" class="topbar-icon" onclick="toggleFeedPopover()" title="События клуба" aria-label="События клуба">🔔<span id="feedBadge" class="badge-cnt">0</span></button>
+      <button id="activeUserBadge" class="user-badge-name dimas" onclick="switchTab('profile')" title="Открыть профиль">👑 Димас</button>
     </div>
   </div>
 </header>
 
 <nav id="mainNav">
   <button class="tab-btn active" data-tab="wheel">🎡 Колесо</button>
-  <button class="tab-btn" data-tab="profile">👤 Профиль <span id="badgeAch" class="badge-cnt">0/100</span></button>
-  <button class="tab-btn" data-tab="shop">🛒 Магазин & Ставки <span id="badgeBets" class="badge-cnt">0</span></button>
-  <button class="tab-btn" data-tab="filters">⚙️ Фильтры</button>
-  <button class="tab-btn" data-tab="backlog">📋 Бэклог & Вбросы <span id="badgeDrops" class="badge-cnt">0</span></button>
-  <button class="tab-btn" data-tab="diary">📖 Дневник <span id="badgeDiary" class="badge-cnt">0</span></button>
-  <button class="tab-btn" data-tab="stats">📊 Стата</button>
+  <button class="tab-btn" data-tab="shop">🛒 Магазин <span id="badgeBets" class="badge-cnt sr-only">0</span></button>
+  <button class="tab-btn" data-tab="backlog">📨 Вбросы <span id="badgeDrops" class="badge-cnt sr-only">0</span></button>
+  <button class="tab-btn" data-tab="diary">📚 Дневник <span id="badgeDiary" class="badge-cnt sr-only">0</span></button>
+  <button class="tab-btn" data-tab="collections">🗂️ Коллекции</button>
+  <button class="tab-btn" data-tab="stats">📊 Статистика</button>
+  <button class="tab-btn" data-tab="filters">⚙️ Настройки</button>
+  <span id="badgeAch" class="badge-cnt sr-only">0/112</span>
+  <div class="side-footer">
+    <button id="rankPill" class="rank-pill" onclick="switchTab('profile')" title="Твой ранг и прогресс до следующего">💩 — <small>0/100 ДО ???</small></button>
+    <span class="side-footer-caption">КЛУБ KAKAHA</span>
+  </div>
 </nav>
-
 <main>
   <!-- MANDATORY DROP BANNER -->
   <div id="mandatoryBannerWrap"></div>
 
   <!-- 1. PERSONAL WHEEL & 3 INDEPENDENT CONTRACTS -->
   <section id="tab-wheel" class="panel active">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-      <div class="row">
-        <button id="btnViewMyWheel" class="pill-filter active" onclick="setWheelViewer(false)">🎡 Моё колесо</button>
-        <button id="btnViewFriendWheel" class="pill-filter" onclick="setWheelViewer(true)">👀 Колесо друга</button>
+    <div class="row wheel-page-toolbar" style="justify-content:flex-end;margin-bottom:10px;">
+      <div class="row wheel-top-actions">
+        <div id="weeklyRerollTag" class="tag" style="color:var(--accent);border-color:var(--accent);">🔄 Бесплатный реролл: доступен</div>
+        <button id="btnWheelSettings" class="wheel-settings-btn" onclick="openModal('wheelSettingsModal')" title="Фильтры, пресеты и ограничения колеса">⚙️ Настройки колеса</button>
       </div>
-      <div id="weeklyRerollTag" class="tag" style="color:var(--accent);border-color:var(--accent);">🔄 Бесплатный реролл: доступен</div>
     </div>
+
+    <section id="dailyEventCard" class="daily-event-card" aria-live="polite">
+      <div class="daily-event-icon" id="dailyEventIcon">🎲</div>
+      <div class="daily-event-copy">
+        <div class="daily-event-heading"><div class="daily-event-kicker">СЛУЧАЙНОЕ СОБЫТИЕ ДНЯ</div><span id="dailyEventType" class="daily-event-type">СОБЫТИЕ</span></div>
+        <h2 id="dailyEventTitle">Загружаем событие…</h2>
+        <p id="dailyEventDescription" class="muted">Сегодня клубу выпало новое испытание.</p>
+        <p id="dailyEventEffect" class="daily-event-effect"></p>
+        <div class="daily-event-progress"><span id="dailyEventProgressFill"></span></div>
+        <div class="daily-event-meta"><span id="dailyEventProgressText">0 / 1</span><span id="dailyEventReward">Награда: —</span></div>
+      </div>
+      <div class="daily-event-action">
+        <span id="dailyEventStatus" class="daily-event-status">ЕЖЕДНЕВНО</span>
+        <button id="dailyEventClaimBtn" class="primary" type="button" onclick="claimDailyEventReward()" disabled>Выполнить задание</button>
+        <button class="small daily-event-archive-btn" type="button" onclick="openDailyEventArchiveModal()">📅 Архив событий</button>
+      </div>
+    </section>
 
     <div id="contractsBar" class="contracts-bar"></div>
     <div id="pendingWinnerBox" style="display:none;"></div>
@@ -177,6 +182,44 @@
         <div id="wheelList" class="col" style="max-height:480px;overflow-y:auto;"></div>
       </div>
     </div>
+
+    <div class="card wheel-history-card">
+      <div class="feature-card-head">
+        <div>
+          <h2>📜 История колеса</h2>
+          <p class="muted">Последние результаты прокруток и выбывания. История хранится отдельно для каждого участника.</p>
+        </div>
+        <div class="feature-head-actions">
+          <select id="wheelHistoryCollection" aria-label="Коллекция для сохранения результата" title="Коллекция для сохранения результата"></select>
+          <button class="small" type="button" onclick="renderWheelHistory()">↻ Обновить</button>
+        </div>
+      </div>
+      <div id="wheelHistoryList" class="wheel-history-list"></div>
+    </div>
+
+    <div class="card smart-recs-card">
+      <div class="feature-card-head">
+        <div>
+          <h2>🧠 Умные рекомендации</h2>
+          <p class="muted">Подбираем новое по вашим оценкам, любимым жанрам и уже просмотренной истории. Просмотренное и добавленное в бэклог исключается.</p>
+        </div>
+        <div class="feature-head-actions smart-rec-controls">
+          <select id="smartRecommendationCollection" aria-label="Коллекция для сохранения рекомендаций" title="Куда сохранять рекомендации"></select>
+          <select id="smartRecommendationType" aria-label="Тип рекомендаций">
+            <option value="all">Всё</option>
+            <option value="movie">🎬 Кино</option>
+            <option value="series">📺 Сериалы</option>
+            <option value="anime">⛩️ Аниме</option>
+            <option value="game">🎮 Игры</option>
+          </select>
+          <button class="primary" id="btnGenerateRecommendations" type="button" onclick="generateSmartRecommendations()">✨ Подобрать</button>
+        </div>
+      </div>
+      <div id="smartTasteSummary" class="smart-taste-summary"></div>
+      <div id="smartRecommendationResults" class="smart-recommendation-grid">
+        <div class="feature-empty">Нажми «Подобрать» — Kakaha изучит оценки из Дневника и найдёт варианты под ваш вкус.</div>
+      </div>
+    </div>
   </section>
 
   <!-- 2. PROFILE (STAGE 3) -->
@@ -189,6 +232,9 @@
       <div id="profileTopActions" class="row"></div>
     </div>
 
+    <div class="profile-utility-row">
+      <button class="small" onclick="switchTab('stats')">📊 Общая статистика</button>
+    </div>
     <div id="profileContent"></div>
   </section>
 
@@ -307,170 +353,118 @@
     </div>
   </section>
 
-  <!-- 4. FILTERS -->
+  <!-- 4. CONNECTIONS & CLUB SETTINGS -->
   <section id="tab-filters" class="panel">
-    <div class="grid-even">
-      <div class="card">
-        <h2>⚙️ Личные фильтры (работают на «Чистом ролле»)</h2>
-        <p class="muted" style="margin-bottom:10px;font-size:12px;">На жёстких карточках условий личные ползунки рейтинга, годов и жанров игнорируются — остаются только анти-повтор, платформа ПК и базовый порог популярности.</p>
-        <div class="col">
-          <div class="slider-box">
-            <div class="slider-head">
-              <span>Сколько слотов добавлять на колесо</span>
-              <span id="fSlotsVal" class="slider-val">8 шт.</span>
-            </div>
-            <input type="range" id="fSlots" min="6" max="16" step="1" value="8" style="width:100%;" oninput="document.getElementById('fSlotsVal').textContent=this.value+' шт.'">
-            <div class="slider-ticks"><span>6</span><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span></div>
-          </div>
-
-          <div class="slider-box">
-            <div class="slider-head"><span>Годы выхода</span><span class="muted" style="font-size:11px;">от — до</span></div>
-            <div class="row">
-              <input type="number" id="fYearFrom" value="1985" style="flex:1;">
-              <span class="muted">—</span>
-              <input type="number" id="fYearTo" value="2026" style="flex:1;">
-            </div>
-          </div>
-
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
-            <input type="checkbox" id="fAntiRepeat" checked style="width:auto;">
-            Скрывать мои записи из Дневника, Архива КП, мой Бан-лист и общий мусор
-          </label>
-
-          <div class="col" style="border-top:1px solid var(--border);padding-top:10px;">
-            <b>🎬 Кино / Сериалы / Аниме (TMDB)</b>
-            <div class="slider-box">
-              <div class="slider-head"><span>Минимальный рейтинг</span><span id="fMinRatingVal" class="slider-val">5.5+</span></div>
-              <input type="range" id="fMinRating" min="0" max="9" step="0.5" value="5.5" style="width:100%;" oninput="document.getElementById('fMinRatingVal').textContent=Number(this.value).toFixed(1)+'+'">
-            </div>
-            <div class="slider-box">
-              <div class="slider-head">
-                <span>Минимум оценок</span>
-                <input type="number" id="fMinVotes" value="500" step="100" min="0" style="width:95px;padding:4px 8px;text-align:right;font-weight:700;color:var(--accent);">
-              </div>
-              <div class="row" style="gap:5px;">
-                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=500">500</button>
-                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=2000">2 000</button>
-                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=10000">10 000</button>
-              </div>
-            </div>
-            <div class="grid-even" style="gap:8px;">
-              <div>
-                <label class="muted" style="font-size:12px;">Только жанр:</label>
-                <select id="fIncludeMovieGenre" style="width:100%;margin-top:3px;">
-                  <option value="">Любой жанр</option>
-                  <option value="27">Ужасы</option>
-                  <option value="35">Комедия</option>
-                  <option value="53">Триллер</option>
-                  <option value="28">Боевик</option>
-                  <option value="18">Драма</option>
-                  <option value="878">Фантастика</option>
-                  <option value="14">Фэнтези</option>
-                  <option value="80">Криминал</option>
-                  <option value="16">Мультфильм</option>
-                  <option value="99">Документалка</option>
-                </select>
-              </div>
-              <div>
-                <label class="muted" style="font-size:12px;">Только страна:</label>
-                <select id="fIncludeCountry" style="width:100%;margin-top:3px;">
-                  <option value="">Любая страна</option>
-                  <option value="US">США</option>
-                  <option value="RU">Россия / СССР</option>
-                  <option value="IN">Индия</option>
-                  <option value="JP">Япония</option>
-                  <option value="KR">Корея</option>
-                  <option value="FR">Франция</option>
-                  <option value="GB">Великобритания</option>
-                </select>
-              </div>
-            </div>
-            <div><div class="muted">Исключить жанры:</div><div id="movieExclGenres" class="chips"></div></div>
-            <details class="filter-collapse">
-              <summary>
-                <span>🌍 Исключённые страны (<b id="exclCountriesCount">8</b>)</span>
-                <span class="muted" style="font-size:11.5px;font-weight:400;">нажми, чтобы изменить</span>
-              </summary>
-              <div id="movieExclCountries" class="chips"></div>
-            </details>
-          </div>
-
-          <div class="col" style="border-top:1px solid var(--border);padding-top:10px;">
-            <b>🎮 Игры (RAWG / Steam)</b>
-            <div class="row" style="gap:8px;align-items:stretch;">
-              <label class="steam-toggle-pill" style="flex:1;padding:8px 12px;font-size:13px;">
-                <input type="checkbox" id="fSteamOnly" onchange="syncSteamOnlyCheckbox(this.checked)">
-                <span>Только игры из моей библиотеки Steam <b id="filterSteamCnt"></b></span>
-              </label>
-              <button type="button" class="small" onclick="openSteamCleanerModal()" title="Быстро выкинуть мусорные игры с раздач в общий мусор">🧹 Почистить Steam</button>
-            </div>
-            <div class="slider-box">
-              <div class="slider-head"><span>Минимальный Metacritic</span><span id="fMinMetaVal" class="slider-val">60+</span></div>
-              <input type="range" id="fMinMeta" min="0" max="95" step="5" value="60" style="width:100%;" oninput="document.getElementById('fMinMetaVal').textContent=this.value+'+'">
-            </div>
-            <div class="grid-even" style="gap:8px;">
-              <div>
-                <label class="muted" style="font-size:12px;">Платформа:</label>
-                <select id="fPlatform" style="width:100%;margin-top:3px;">
-                  <option value="4">PC</option>
-                  <option value="">Любая</option>
-                  <option value="187,18">PlayStation</option>
-                  <option value="186,1">Xbox</option>
-                  <option value="7">Switch</option>
-                </select>
-              </div>
-              <div>
-                <label class="muted" style="font-size:12px;">Только жанр игры:</label>
-                <select id="fIncludeGameGenre" style="width:100%;margin-top:3px;">
-                  <option value="">Любой жанр</option>
-                  <option value="action">Экшен</option>
-                  <option value="role-playing-games-rpg">RPG</option>
-                  <option value="shooter">Шутер</option>
-                  <option value="adventure">Приключения</option>
-                  <option value="indie">Инди</option>
-                  <option value="platformer">Платформер</option>
-                  <option value="strategy">Стратегия</option>
-                </select>
-              </div>
-            </div>
-            <div><div class="muted">Исключить жанры игр:</div><div id="gameExclGenres" class="chips"></div></div>
-          </div>
-
-          <div class="row" style="margin-top:6px;">
-            <button class="primary" style="flex:1;" onclick="switchTab('wheel')">🎡 К колесу</button>
-            <button onclick="saveCurrentPreset()">💾 Сохранить пресет</button>
-          </div>
-        </div>
+    <div class="settings-page-head">
+      <div>
+        <div class="eyebrow">KAKAHA / CONTROL CENTER</div>
+        <h2>Подключения и аккаунты</h2>
+        <p class="muted">Здесь собраны внешние сервисы, игровые аккаунты и облачная синхронизация клуба.</p>
       </div>
+      <button class="primary settings-open-connections" onclick="openModal('settingsModal')">🔌 Управление подключениями</button>
+    </div>
 
-      <div class="col">
-        <div class="card">
-          <h2>⚡ Мои пресеты</h2>
-          <div id="presetsList" class="col"></div>
+    <div class="connections-grid">
+      <article class="connection-card connection-google">
+        <div class="connection-icon">👤</div>
+        <div class="connection-copy">
+          <h3>Google / Firebase</h3>
+          <p>Вход в клуб и синхронизация профилей Димаса и Лёхи.</p>
+          <span id="connectionGoogleStatus" class="connection-status">Проверка аккаунта…</span>
         </div>
-        <div class="card">
-          <h2>🚫 Бан-лист и 🗑️ Общий мусор</h2>
-          <div class="col" style="gap:8px;">
-            <div class="compact-list-bar">
-              <div>
-                <div style="font-weight:700;font-size:13.5px;">🚫 Мой личный бан-лист</div>
-                <div id="banListSummary" class="muted" style="font-size:12px;">0 тайтлов</div>
-              </div>
-              <button type="button" class="small" onclick="openBanSearchModal('ban')">🔍 Открыть / Поиск</button>
-            </div>
-            <div class="compact-list-bar">
-              <div>
-                <div style="font-weight:700;font-size:13.5px;">🗑️ Общий мусор клуба</div>
-                <div id="globalTrashSummary" class="muted" style="font-size:12px;">0 тайтлов</div>
-              </div>
-              <button type="button" class="small" onclick="openBanSearchModal('trash')">🔍 Открыть / Поиск</button>
-            </div>
-          </div>
+        <button class="connection-action" onclick="logoutGoogle()">Сменить Google</button>
+      </article>
+      <article class="connection-card">
+        <div class="connection-icon">🎬</div>
+        <div class="connection-copy">
+          <h3>TMDB</h3>
+          <p>Поиск фильмов, сериалов и аниме, рейтинги и данные карточек.</p>
+          <span id="connectionTmdbStatus" class="connection-status">Ключ не добавлен</span>
+        </div>
+      </article>
+      <article class="connection-card">
+        <div class="connection-icon">🎮</div>
+        <div class="connection-copy">
+          <h3>RAWG</h3>
+          <p>Поиск игр, оценки и информация об игровых проектах.</p>
+          <span id="connectionRawgStatus" class="connection-status">Ключ не добавлен</span>
+        </div>
+      </article>
+      <article class="connection-card">
+        <div class="connection-icon">🕹️</div>
+        <div class="connection-copy">
+          <h3>Steam</h3>
+          <p>Web API, Cloudflare Worker и отдельные SteamID двух участников.</p>
+          <span id="connectionSteamStatus" class="connection-status">Не настроено</span>
+        </div>
+      </article>
+      <article class="connection-card">
+        <div class="connection-icon">📚</div>
+        <div class="connection-copy">
+          <h3>Архив Кинопоиска</h3>
+          <p>Импорт истории просмотров обоих участников для защиты от повторов.</p>
+          <span id="connectionKpStatus" class="connection-status">Архивы не загружены</span>
+        </div>
+      </article>
+    </div>
+
+    <div class="card settings-preferences-card">
+      <div class="settings-card-title">
+        <div>
+          <div class="eyebrow">PERSONALIZE</div>
+          <h2>Внешний вид и поведение</h2>
+        </div>
+        <span class="muted">Личные настройки интерфейса</span>
+      </div>
+      <div class="settings-preferences-grid">
+        <label class="settings-control"><span>Цветовая тема</span>
+          <select id="themeSelect" onchange="setTheme(this.value)" title="Тема">
+            <option value="kakaha">💩 Какаха</option>
+            <option value="jungle">🌿 Шалфей</option>
+            <option value="neon">🪻 Лаванда</option>
+            <option value="obsidian">🔹 Сталь</option>
+          </select>
+        </label>
+        <label class="settings-control"><span>Звуки интерфейса</span>
+          <select id="soundSelect" onchange="setSound(this.value)" title="Звуки">
+            <option value="poop">💨 Туалетные</option>
+            <option value="soft">🔔 Мягкие</option>
+            <option value="8bit">👾 8-бит</option>
+            <option value="off">🔇 Без звука</option>
+          </select>
+        </label>
+        <div class="settings-sync-block">
+          <span class="settings-control-label">Состояние облака</span>
+          <button id="syncBtn" class="sync-settings-btn" onclick="forceSync()" title="Статус Firebase">
+            <span id="syncDot" class="sync-dot"></span> Проверить синхронизацию
+          </button>
+        </div>
+        <div class="settings-admin-block">
+          <span class="settings-control-label">Для владельца клуба</span>
+          <button id="devBtn" class="small" style="display:none;border-color:var(--purple);color:var(--purple);" onclick="openDevModal()" title="Панель разработчика">🛠️ Панель разработчика</button>
         </div>
       </div>
     </div>
-  </section>
 
+    <div class="card backup-manager-card">
+      <div class="settings-card-title">
+        <div>
+          <div class="eyebrow">DATA SAFETY</div>
+          <h2>🛟 Резервные копии Kakaha</h2>
+          <p class="muted">Автокопии хранятся в этом браузере. JSON-файл можно скачать и перенести на другое устройство.</p>
+        </div>
+        <span id="backupStatus" class="backup-status">Проверяем хранилище…</span>
+      </div>
+      <div class="backup-actions">
+        <button class="primary" type="button" onclick="downloadKakahaBackup()">⬇️ Скачать полную копию</button>
+        <button type="button" onclick="createManualLocalBackup()">＋ Создать локальную копию</button>
+        <input id="backupRestoreFile" type="file" accept="application/json,.json" hidden onchange="restoreKakahaBackupFile(this)">
+        <button type="button" class="danger" onclick="document.getElementById('backupRestoreFile').click()">↥ Восстановить из JSON</button>
+      </div>
+      <div class="backup-security-note">Полная копия содержит данные клуба, API-ключи и Steam ID. Не отправляй файл посторонним и храни его в надёжном месте. Восстановление заменяет текущее состояние клуба.</div>
+      <div id="localBackupList" class="local-backup-list"></div>
+    </div>
+  </section>
   <!-- 5. BACKLOG & RECOMMENDATIONS -->
   <section id="tab-backlog" class="panel">
     <div class="grid-2">
@@ -570,16 +564,34 @@
     </div>
   </section>
 
-  <!-- 7. STATS -->
+  <!-- 7. CLUB COLLECTIONS -->
+  <section id="tab-collections" class="panel">
+    <div class="collections-page-head">
+      <div>
+        <div class="eyebrow">ОБЩИЕ ПОДБОРКИ КЛУБА</div>
+        <h2>🗂️ Коллекции</h2>
+        <p class="muted">Собирайте фильмы, игры, сериалы и аниме в собственные списки — идеи на вечер, избранное или планы на потом.</p>
+      </div>
+      <div class="collection-create-card">
+        <input id="newCollectionName" maxlength="48" placeholder="Название новой коллекции…" aria-label="Название коллекции">
+        <input id="newCollectionDescription" maxlength="120" placeholder="Короткое описание (необязательно)" aria-label="Описание коллекции">
+        <button class="primary" type="button" onclick="createClubCollection()">＋ Создать коллекцию</button>
+      </div>
+    </div>
+    <div class="collections-toolbar">
+      <span id="collectionsSummary" class="muted">Общие подборки Димаса и Лёхи</span>
+      <span class="tag">☁️ Синхронизация через Firebase</span>
+    </div>
+    <div id="collectionsList" class="collections-grid"></div>
+  </section>
+
+  <!-- 8. STATS -->
   <section id="tab-stats" class="panel">
     <div id="statsContent"></div>
   </section>
 </main>
 
-<!-- FLOATING FEED -->
-<button id="feedFab" class="feed-fab" onclick="toggleFeedPopover()">
-  📰 Лента <span id="feedBadge" class="badge-cnt">0</span>
-</button>
+<!-- CLUB ACTIVITY POPOVER (opened by the top-right bell) -->
 <div id="feedPopover" class="feed-popover">
   <div class="feed-pop-head">
     <div class="row" style="gap:4px;">
@@ -597,7 +609,7 @@
 <div id="achievementsModal" class="modal-bg" onclick="if(event.target===this)closeModal('achievementsModal')">
   <div class="modal wide">
     <h3>
-      <span id="achModalTitle">🏆 Достижения (0 / 100)</span>
+      <span id="achModalTitle">🏆 Достижения (0 / 112)</span>
       <button class="small" onclick="closeModal('achievementsModal')">✕</button>
     </h3>
     <div class="row" style="justify-content:space-between;margin-bottom:8px;">
@@ -609,6 +621,25 @@
       <span class="muted" style="font-size:12px;">За каждую ачивку начисляются монеты и XP</span>
     </div>
     <div id="achModalGrid" class="ach-grid"></div>
+  </div>
+</div>
+
+<!-- DAILY EVENT ARCHIVE MODAL -->
+<div id="dailyEventArchiveModal" class="modal-bg" onclick="if(event.target===this)closeModal('dailyEventArchiveModal')">
+  <div class="modal wide daily-event-archive-modal">
+    <h3><span>📅 Архив событий Kakaha</span><button class="small" type="button" onclick="closeModal('dailyEventArchiveModal')">✕</button></h3>
+    <p class="muted">История общих событий клуба. У каждого участника свой прогресс и отметка о полученной награде.</p>
+    <div id="dailyEventArchiveList" class="daily-event-archive-list"></div>
+  </div>
+</div>
+
+<!-- PROFILE COSMETICS MODAL -->
+<div id="profileCosmeticsModal" class="modal-bg" onclick="if(event.target===this)closeModal('profileCosmeticsModal')">
+  <div class="modal wide profile-cosmetics-modal">
+    <h3><span>🎨 Оформление профиля</span><button class="small" type="button" onclick="closeModal('profileCosmeticsModal')">✕</button></h3>
+    <p class="muted">Покупай аватары, рамки, титулы и фоны за монеты. Купленные предметы остаются у тебя навсегда.</p>
+    <div class="cosmetics-balance"><span>Твой баланс</span><strong id="cosmeticsBalance">🪙 0</strong></div>
+    <div id="profileCosmeticsGrid" class="profile-cosmetics-grid"></div>
   </div>
 </div>
 
@@ -788,13 +819,192 @@
   <div class="modal" id="infoModalContent"></div>
 </div>
 
+<!-- WHEEL SETTINGS MODAL: filters and presets are managed from the wheel screen -->
+<div id="wheelSettingsModal" class="modal-bg" onclick="if(event.target===this)closeModal('wheelSettingsModal')">
+  <div class="modal wheel-settings-modal">
+    <h3>
+      <span>⚙️ Настройки колеса · фильтры и пресеты</span>
+      <button class="small" onclick="closeModal('wheelSettingsModal')">✕</button>
+    </h3>
+    <p class="muted wheel-settings-intro">Настрой, какие варианты попадут на колесо. Эти параметры применяются к чистому роллу и личным спискам.</p>
+        <div class="grid-even">
+      <div class="card">
+        <h2>⚙️ Личные фильтры (работают на «Чистом ролле»)</h2>
+        <p class="muted" style="margin-bottom:10px;font-size:12px;">На жёстких карточках условий личные ползунки рейтинга, годов и жанров игнорируются — остаются только анти-повтор, платформа ПК и базовый порог популярности.</p>
+        <div class="col">
+          <div class="slider-box">
+            <div class="slider-head">
+              <span>Сколько слотов добавлять на колесо</span>
+              <span id="fSlotsVal" class="slider-val">8 шт.</span>
+            </div>
+            <input type="range" id="fSlots" min="6" max="16" step="1" value="8" style="width:100%;" oninput="document.getElementById('fSlotsVal').textContent=this.value+' шт.'">
+            <div class="slider-ticks"><span>6</span><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span></div>
+          </div>
+
+          <div class="slider-box">
+            <div class="slider-head"><span>Годы выхода</span><span class="muted" style="font-size:11px;">от — до</span></div>
+            <div class="row">
+              <input type="number" id="fYearFrom" value="1985" style="flex:1;">
+              <span class="muted">—</span>
+              <input type="number" id="fYearTo" value="2026" style="flex:1;">
+            </div>
+          </div>
+
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;">
+            <input type="checkbox" id="fAntiRepeat" checked style="width:auto;">
+            Скрывать мои записи из Дневника, Архива КП, мой Бан-лист и общий мусор
+          </label>
+
+          <div class="col" style="border-top:1px solid var(--border);padding-top:10px;">
+            <b>🎬 Кино / Сериалы / Аниме (TMDB)</b>
+            <div class="slider-box">
+              <div class="slider-head"><span>Минимальный рейтинг</span><span id="fMinRatingVal" class="slider-val">5.5+</span></div>
+              <input type="range" id="fMinRating" min="0" max="9" step="0.5" value="5.5" style="width:100%;" oninput="document.getElementById('fMinRatingVal').textContent=Number(this.value).toFixed(1)+'+'">
+            </div>
+            <div class="slider-box">
+              <div class="slider-head">
+                <span>Минимум оценок</span>
+                <input type="number" id="fMinVotes" value="500" step="100" min="0" style="width:95px;padding:4px 8px;text-align:right;font-weight:700;color:var(--accent);">
+              </div>
+              <div class="row" style="gap:5px;">
+                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=500">500</button>
+                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=2000">2 000</button>
+                <button type="button" class="small" onclick="document.getElementById('fMinVotes').value=10000">10 000</button>
+              </div>
+            </div>
+            <div class="grid-even" style="gap:8px;">
+              <div>
+                <label class="muted" style="font-size:12px;">Только жанр:</label>
+                <select id="fIncludeMovieGenre" style="width:100%;margin-top:3px;">
+                  <option value="">Любой жанр</option>
+                  <option value="27">Ужасы</option>
+                  <option value="35">Комедия</option>
+                  <option value="53">Триллер</option>
+                  <option value="28">Боевик</option>
+                  <option value="18">Драма</option>
+                  <option value="878">Фантастика</option>
+                  <option value="14">Фэнтези</option>
+                  <option value="80">Криминал</option>
+                  <option value="16">Мультфильм</option>
+                  <option value="99">Документалка</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="font-size:12px;">Только страна:</label>
+                <select id="fIncludeCountry" style="width:100%;margin-top:3px;">
+                  <option value="">Любая страна</option>
+                  <option value="US">США</option>
+                  <option value="RU">Россия / СССР</option>
+                  <option value="IN">Индия</option>
+                  <option value="JP">Япония</option>
+                  <option value="KR">Корея</option>
+                  <option value="FR">Франция</option>
+                  <option value="GB">Великобритания</option>
+                </select>
+              </div>
+            </div>
+            <div><div class="muted">Исключить жанры:</div><div id="movieExclGenres" class="chips"></div></div>
+            <details class="filter-collapse">
+              <summary>
+                <span>🌍 Исключённые страны (<b id="exclCountriesCount">8</b>)</span>
+                <span class="muted" style="font-size:11.5px;font-weight:400;">нажми, чтобы изменить</span>
+              </summary>
+              <div id="movieExclCountries" class="chips"></div>
+            </details>
+          </div>
+
+          <div class="col" style="border-top:1px solid var(--border);padding-top:10px;">
+            <b>🎮 Игры (RAWG / Steam)</b>
+            <div class="row" style="gap:8px;align-items:stretch;">
+              <label class="steam-toggle-pill" style="flex:1;padding:8px 12px;font-size:13px;">
+                <input type="checkbox" id="fSteamOnly" onchange="syncSteamOnlyCheckbox(this.checked)">
+                <span>Только игры из моей библиотеки Steam <b id="filterSteamCnt"></b></span>
+              </label>
+              <button type="button" class="small" onclick="openSteamCleanerModal()" title="Быстро выкинуть мусорные игры с раздач в общий мусор">🧹 Почистить Steam</button>
+            </div>
+            <div class="slider-box">
+              <div class="slider-head"><span>Минимальный Metacritic</span><span id="fMinMetaVal" class="slider-val">60+</span></div>
+              <input type="range" id="fMinMeta" min="0" max="95" step="5" value="60" style="width:100%;" oninput="document.getElementById('fMinMetaVal').textContent=this.value+'+'">
+            </div>
+            <div class="grid-even" style="gap:8px;">
+              <div>
+                <label class="muted" style="font-size:12px;">Платформа:</label>
+                <select id="fPlatform" style="width:100%;margin-top:3px;">
+                  <option value="4">PC</option>
+                  <option value="">Любая</option>
+                  <option value="187,18">PlayStation</option>
+                  <option value="186,1">Xbox</option>
+                  <option value="7">Switch</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="font-size:12px;">Только жанр игры:</label>
+                <select id="fIncludeGameGenre" style="width:100%;margin-top:3px;">
+                  <option value="">Любой жанр</option>
+                  <option value="action">Экшен</option>
+                  <option value="role-playing-games-rpg">RPG</option>
+                  <option value="shooter">Шутер</option>
+                  <option value="adventure">Приключения</option>
+                  <option value="indie">Инди</option>
+                  <option value="platformer">Платформер</option>
+                  <option value="strategy">Стратегия</option>
+                </select>
+              </div>
+            </div>
+            <div><div class="muted">Исключить жанры игр:</div><div id="gameExclGenres" class="chips"></div></div>
+          </div>
+
+          <div class="row" style="margin-top:6px;">
+            <button class="primary" style="flex:1;" onclick="closeModal('wheelSettingsModal');switchTab('wheel')">🎡 К колесу</button>
+            <button onclick="saveCurrentPreset()">💾 Сохранить пресет</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <h2>⚡ Мои пресеты</h2>
+          <div id="presetsList" class="col"></div>
+        </div>
+        <div class="card">
+          <h2>🚫 Бан-лист и 🗑️ Общий мусор</h2>
+          <div class="col" style="gap:8px;">
+            <div class="compact-list-bar">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;">🚫 Мой личный бан-лист</div>
+                <div id="banListSummary" class="muted" style="font-size:12px;">0 тайтлов</div>
+              </div>
+              <button type="button" class="small" onclick="openBanSearchModal('ban')">🔍 Открыть / Поиск</button>
+            </div>
+            <div class="compact-list-bar">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;">🗑️ Общий мусор клуба</div>
+                <div id="globalTrashSummary" class="muted" style="font-size:12px;">0 тайтлов</div>
+              </div>
+              <button type="button" class="small" onclick="openBanSearchModal('trash')">🔍 Открыть / Поиск</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- SETTINGS MODAL -->
 <div id="settingsModal" class="modal-bg" onclick="if(event.target===this)closeModal('settingsModal')">
   <div class="modal">
     <h3>
-      <span>🔌 API Ключи и Steam (синхронизируется в облаке)</span>
+      <span>🔌 Подключения сервисов и аккаунтов</span>
       <button class="small" onclick="closeModal('settingsModal')">✕</button>
     </h3>
+    <div class="account-link-card">
+      <div class="connection-icon">👤</div>
+      <div class="connection-copy">
+        <h3>Google / Firebase</h3>
+        <p id="connectionGoogleModalStatus">Проверка активного аккаунта…</p>
+      </div>
+      <button class="small" onclick="closeModal('settingsModal');logoutGoogle()">Сменить аккаунт</button>
+    </div>
     <div class="col">
       <div>
         <label class="muted">TMDB API Key (v3 auth):</label>
@@ -805,7 +1015,7 @@
         <input id="setRawg" style="width:100%;margin-top:4px;" placeholder="Ключ RAWG">
       </div>
       <div style="border-top:1px solid var(--border);padding-top:10px;" class="col">
-        <b style="color:#7dd3fc;">🎮 Библиотеки и аватарки Steam (автообновление раз в 24ч)</b>
+        <b style="color:var(--leha);">🎮 Библиотеки и аватарки Steam (автообновление раз в 24ч)</b>
         <div>
           <label class="muted">Steam Proxy URL (Cloudflare Worker):</label>
           <input id="setSteamProxy" style="width:100%;margin-top:4px;" placeholder="https://kakaha-steam.твой-ник.workers.dev">
@@ -1086,10 +1296,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=3.7.1"></script>
-<script src="profile.js?v=3.7.1"></script>
-<script src="wheel.js?v=3.7.1"></script>
-<script src="diary.js?v=3.7.1"></script>
-<script src="app.js?v=3.7.1"></script>
+<script src="data.js?v=8.1.0"></script>
+<script src="profile.js?v=8.1.0"></script>
+<script src="wheel.js?v=8.1.0"></script>
+<script src="diary.js?v=8.1.0"></script>
+<script src="app.js?v=8.1.0"></script>
+<script src="extras.js?v=8.1.0"></script>
 </body>
 </html>
