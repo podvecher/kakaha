@@ -790,7 +790,7 @@ header {
 .brand-logo { font-size: 26px; line-height: 1; }
 .brand h1, .brand span { display: none; }
 .brand::after {
-  content: "КЛУБАСИК";
+  content: "КАКАХА";
   display: block;
   margin-top: 3px;
   color: #dc9a36;

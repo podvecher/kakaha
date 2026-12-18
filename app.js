@@ -2565,7 +2565,7 @@ const TMDB_GENRE_IDS_V6 = {
   'документальный': 99, 'документалка': 99, 'documentary': 99,
   'драма': 18, 'drama': 18,
   'семейный': 10751, 'семейное': 10751, 'family': 10751,
-  'фэнтези': 14, 'fantasy': 14, 'фантастика': 878, 'научная фантастика': 878, 'science fiction': 878,
+  'фэнтези': 14, 'fantasy': 14, 'фантастика': 878, 'научная фантастика': 878, 'science fiction': 878, 'sci-fi': 878,
   'история': 36, 'history': 36,
   'ужасы': 27, 'хоррор': 27, 'horror': 27,
   'музыка': 10402, 'мюзикл': 10402, 'music': 10402,
@@ -2576,10 +2576,25 @@ const TMDB_GENRE_IDS_V6 = {
   'вестерн': 37, 'western': 37,
   'короткометражка': 0
 };
+const TMDB_TV_GENRE_IDS_V6 = {
+  'боевик': 10759, 'экшен': 10759, 'action': 10759,
+  'приключения': 10759, 'adventure': 10759, 'боевик и приключения': 10759,
+  'мультфильм': 16, 'анимация': 16, 'animation': 16, 'аниме': 16, 'anime': 16,
+  'комедия': 35, 'comedy': 35,
+  'криминал': 80, 'crime': 80,
+  'документальный': 99, 'документалка': 99, 'documentary': 99,
+  'драма': 18, 'drama': 18,
+  'семейный': 10751, 'семейное': 10751, 'family': 10751,
+  'детектив': 9648, 'мистика': 9648, 'mystery': 9648, 'триллер': 9648, 'thriller': 9648,
+  'фэнтези': 10765, 'fantasy': 10765, 'фантастика': 10765, 'научная фантастика': 10765, 'science fiction': 10765, 'sci-fi': 10765, 'нф и фэнтези': 10765,
+  'военный': 10768, 'военное': 10768, 'war': 10768, 'политика': 10768, 'politics': 10768,
+  'вестерн': 37, 'western': 37
+};
 const TMDB_GENRE_NAMES_V6 = {
   28:'Боевик',12:'Приключения',16:'Анимация',35:'Комедия',80:'Криминал',99:'Документальный',
   18:'Драма',10751:'Семейный',14:'Фэнтези',36:'История',27:'Ужасы',10402:'Музыка',
-  9648:'Детектив',10749:'Мелодрама',878:'Фантастика',53:'Триллер',10752:'Военный',37:'Вестерн'
+  9648:'Детектив',10749:'Мелодрама',878:'Фантастика',53:'Триллер',10752:'Военный',37:'Вестерн',
+  10759:'Боевик и приключения',10765:'Фантастика и фэнтези',10768:'Война и политика'
 };
 const RAWG_GENRE_SLUGS_V6 = {
   'экшен':'action','боевик':'action','action':'action',
@@ -2851,28 +2866,74 @@ function getKnownRecommendationKeys() {
 
 async function fetchSmartTmdbItems(kind, taste) {
   if (!state.apiKeys?.tmdb || typeof tmdbFetchJson !== 'function') return [];
+  const isMovie = kind === 'movie';
   const type = kind === 'anime' ? 'anime' : kind;
+  const genreMap = isMovie ? TMDB_GENRE_IDS_V6 : TMDB_TV_GENRE_IDS_V6;
+
   const genreIds = [];
   (taste.topGenres || []).forEach(g => {
-    const id = TMDB_GENRE_IDS_V6[g.name];
-    if (id && !genreIds.includes(id)) genreIds.push(id);
+    const id = genreMap[g.name];
+    if (id && id !== 16 && !genreIds.includes(id)) genreIds.push(id);
   });
-  if (kind === 'anime' && !genreIds.includes(16)) genreIds.unshift(16);
-  const endpoint = (kind === 'movie') ? '/discover/movie' : '/discover/tv';
-  const params = [
-    `api_key=${encodeURIComponent(state.apiKeys.tmdb)}`,
-    'language=ru-RU', 'sort_by=vote_average.desc', 'vote_count.gte=180', 'vote_average.gte=6.6',
-    `page=${1 + Math.floor(Math.random() * 3)}`
-  ];
-  if (genreIds.length) params.push(`with_genres=${encodeURIComponent(genreIds.slice(0, 3).join(','))}`);
-  if (kind === 'anime') params.push('with_original_language=ja');
-  if (kind !== 'movie') params.push(`without_genres=${TV_JUNK_GENRES.join(',')}`);
-  if (kind !== 'anime' && DEFAULT_EXCL_COUNTRIES.length) params.push(`without_origin_country=${DEFAULT_EXCL_COUNTRIES.join(',')}`);
-  const data = await tmdbFetchJson(`${endpoint}?${params.join('&')}`);
-  return (data?.results || []).map(m => {
+
+  const endpoint = isMovie ? '/discover/movie' : '/discover/tv';
+  const minVotes = isMovie ? 400 : (kind === 'anime' ? 120 : 180);
+  const sortBy = Math.random() < 0.55 ? 'popularity.desc' : 'vote_average.desc';
+
+  const buildBaseQuery = useTasteGenres => {
+    const params = [
+      `api_key=${encodeURIComponent(state.apiKeys.tmdb)}`,
+      'language=ru-RU',
+      `sort_by=${sortBy}`,
+      `vote_count.gte=${minVotes}`,
+      'vote_average.gte=6.8'
+    ];
+    if (kind === 'anime') {
+      params.push('with_genres=16');
+      params.push('with_original_language=ja');
+    } else if (useTasteGenres && genreIds.length) {
+      // Pipe '|' means OR in TMDB discover (comma ',' was AND and returned 0 results!)
+      params.push(`with_genres=${encodeURIComponent(genreIds.slice(0, 3).join('|'))}`);
+    }
+    if (!isMovie) {
+      const exG = kind === 'series' ? [...TV_JUNK_GENRES, 16] : [...TV_JUNK_GENRES];
+      params.push(`without_genres=${exG.join(',')}`);
+    }
+    if (kind !== 'anime' && DEFAULT_EXCL_COUNTRIES.length) {
+      params.push(`without_origin_country=${DEFAULT_EXCL_COUNTRIES.join(',')}`);
+    }
+    return `${endpoint}?${params.join('&')}`;
+  };
+
+  let baseQ = buildBaseQuery(true);
+  let d1 = await tmdbFetchJson(baseQ + '&page=1');
+  if (!d1 || !(d1.results || []).length) {
+    baseQ = buildBaseQuery(false);
+    d1 = await tmdbFetchJson(baseQ + '&page=1');
+  }
+  if (!d1 || !(d1.results || []).length) return [];
+
+  const maxP = Math.min(d1.total_pages || 1, 18);
+  const pages = new Set();
+  const picks = Math.min(2, maxP);
+  while (pages.size < picks) {
+    pages.add(1 + Math.floor(Math.random() * maxP));
+  }
+
+  let rawResults = [];
+  for (const pNum of pages) {
+    const dPage = pNum === 1 ? d1 : await tmdbFetchJson(`${baseQ}&page=${pNum}`);
+    if (dPage?.results?.length) rawResults.push(...dPage.results);
+  }
+  if (!rawResults.length) rawResults = d1.results || [];
+
+  const withRu = rawResults.filter(m => typeof hasRussianOverview === 'function' ? hasRussianOverview(m.overview) : true);
+  const finalRaw = withRu.length >= 4 ? withRu : rawResults;
+
+  return finalRaw.map(m => {
     const ids = m.genre_ids || [];
     return {
-      id: kind === 'movie' ? `tmdb_${m.id}` : `tmdb_tv_${m.id}`,
+      id: isMovie ? `tmdb_${m.id}` : `tmdb_tv_${m.id}`,
       tmdbId: m.id, type,
       title: m.title || m.name || m.original_title || m.original_name || 'Без названия',
       origTitle: m.original_title || m.original_name || '',
@@ -2880,7 +2941,7 @@ async function fetchSmartTmdbItems(kind, taste) {
       poster: m.poster_path ? `https://image.tmdb.org/t/p/w342${m.poster_path}` : '',
       desc: m.overview || '', extRating: m.vote_average ? +m.vote_average.toFixed(1) : '',
       genres: ids.map(id => TMDB_GENRE_NAMES_V6[id]).filter(Boolean), genreIds: ids,
-      url: kind === 'movie' ? `https://www.themoviedb.org/movie/${m.id}` : `https://www.themoviedb.org/tv/${m.id}`
+      url: isMovie ? `https://www.themoviedb.org/movie/${m.id}` : `https://www.themoviedb.org/tv/${m.id}`
     };
   });
 }
@@ -2892,11 +2953,18 @@ async function fetchSmartRawgItems(taste) {
     const slug = RAWG_GENRE_SLUGS_V6[g.name];
     if (slug && !slugs.includes(slug)) slugs.push(slug);
   });
-  const params = new URLSearchParams({ key: state.apiKeys.rawg, ordering: '-rating', page_size: '32', metacritic: '62,100' });
-  if (slugs.length) params.set('genres', slugs.slice(0, 3).join(','));
-  const response = await fetch(`https://api.rawg.io/api/games?${params.toString()}`);
-  if (!response.ok) throw new Error(`RAWG ${response.status}`);
-  const data = await response.json();
+  const randPage = String(1 + Math.floor(Math.random() * 5));
+  const params = new URLSearchParams({ key: state.apiKeys.rawg, ordering: '-rating', page_size: '30', page: randPage, metacritic: '68,100' });
+  if (slugs.length) params.set('genres', slugs.slice(0, 2).join(','));
+  let response = await fetch(`https://api.rawg.io/api/games?${params.toString()}`);
+  let data = response.ok ? await response.json() : null;
+  if (!data?.results?.length) {
+    params.set('page', '1');
+    params.delete('genres');
+    response = await fetch(`https://api.rawg.io/api/games?${params.toString()}`);
+    if (!response.ok) throw new Error(`RAWG ${response.status}`);
+    data = await response.json();
+  }
   return (data?.results || []).map(g => ({
     id: `rawg_${g.id}`, rawgId: g.id, type: 'game', title: g.name,
     year: (g.released || '').slice(0, 4), poster: g.background_image || '',
@@ -2912,9 +2980,10 @@ function scoreSmartCandidate(item, taste) {
   const matches = (taste.topGenres || []).filter(g => candidateGenres.some(c => c === g.name || c.includes(g.name) || g.name.includes(c)));
   const rawRating = Number(item.extRating) || 0;
   const rating10 = rawRating > 10 ? rawRating / 10 : rawRating <= 5 && item.type === 'game' ? rawRating * 2 : rawRating;
-  const genreBonus = matches.reduce((sum, g) => sum + 1.8 + Math.max(0, g.score), 0);
-  const typeBonus = (taste.typeScores[item.type] || 0) > 0 ? 0.7 : 0;
-  return { score: rating10 + genreBonus + typeBonus, matches: matches.map(x => x.name), rating10 };
+  const genreBonus = matches.reduce((sum, g) => sum + 1.4 + Math.max(0, g.score), 0);
+  const typeBonus = (taste.typeScores[item.type] || 0) > 0 ? 0.5 : 0;
+  const jitter = Math.random() * 1.1;
+  return { score: rating10 + genreBonus + typeBonus + jitter, matches: matches.map(x => x.name), rating10 };
 }
 
 async function generateSmartRecommendations() {
