@@ -115,6 +115,10 @@ async function submitDiaryAddModal(e) {
     status === 'dropped' ? '🚽' : (platinum ? '🏆' : (status === 'done' ? '✅' : '⭐')),
     `${status === 'dropped' ? 'слил' : (status === 'done' ? 'закрыл' : 'добавил')} «${media.title}»${rating ? ` — ${rating}/10` : ''}${hrsSuffix}${coinSuffix}`
   );
+  if (state.feed[0]) {
+    state.feed[0].diaryId = d.id;
+    state.feed[0].feedKind = status === 'done' ? 'close' : status;
+  }
   closeModal('diaryAddModal');
   const patch = { diary: state.diary, feed: state.feed, ['players/' + activeUser]: me() };
   if (betsChanged || friendAch > 0) {
@@ -123,6 +127,7 @@ async function submitDiaryAddModal(e) {
   }
   savePaths(patch);
   renderAll();
+  if (status === 'done') openRoosterCongrats(d, uDone, uDone?.rewardAmount || 0);
 }
 
 function upsertDiaryUser(media, userKey, entryData) {
@@ -506,24 +511,52 @@ function saveDiaryUserEdit(idx) {
   const uNow = d.users[activeUser];
   const effHrs = getEffectiveHours(d, activeUser, uNow);
   const justClosed = st === 'done' && prev.status !== 'done';
+  const justPlat = plat && !prev.platinum;
   const hrsSuffix = (st === 'done' && effHrs) ? ` • ⏱️ ${fmtHoursNum(effHrs)}` : '';
-  const coinSuffix = (!wasRewarded && uNow?.rewarded && uNow?.rewardAmount) ? ` (+${uNow.rewardAmount} 🪙)` : '';
+  const freshCoins = (!wasRewarded && uNow?.rewarded && uNow?.rewardAmount) ? uNow.rewardAmount : 0;
+  const coinSuffix = freshCoins ? ` (+${freshCoins} 🪙)` : '';
+  let feedChanged = false;
+
   if (st === 'dropped' && prev.status !== 'dropped') {
     playSound('fart');
     logEvent('🚽', `слил в унитаз «${d.title}»`);
+    if (state.feed[0]) { state.feed[0].diaryId = d.id; state.feed[0].feedKind = 'dropped'; }
+    feedChanged = true;
   } else if (justClosed) {
     logEvent(plat ? '🏆' : '✅', `закрыл «${d.title}»${rtVal ? ` — ${rtVal}/10` : ''}${hrsSuffix}${coinSuffix}`);
+    if (state.feed[0]) { state.feed[0].diaryId = d.id; state.feed[0].feedKind = 'close'; }
+    feedChanged = true;
+  } else if (justPlat) {
+    logEvent('🏆', `выбил Платину в «${d.title}»${rtVal ? ` — ${rtVal}/10` : ''}${hrsSuffix}`);
+    if (state.feed[0]) { state.feed[0].diaryId = d.id; state.feed[0].feedKind = 'plat'; }
+    feedChanged = true;
   } else {
-    logEvent(plat && !prev.platinum ? '🏆' : '✍️', `обновил «${d.title}»${rtVal ? ` — ${rtVal}/10` : ''}${hrsSuffix}${coinSuffix}`);
+    // Coalesce recent edits (<=30 min) into existing feed item silently, otherwise skip feed spam
+    const recent = (state.feed || []).find(f =>
+      f && f.user === activeUser &&
+      (Date.now() - (Number(f.ts) || 0)) <= 30 * 60 * 1000 &&
+      (f.diaryId === d.id || (typeof f.text === 'string' && f.text.includes(`«${d.title}»`))) &&
+      ['✅', '🏆', '⭐'].includes(f.icon)
+    );
+    if (recent) {
+      const existingCoins = (uNow?.rewarded && uNow?.rewardAmount) ? ` (+${uNow.rewardAmount} 🪙)` : '';
+      const verb = st === 'done' ? 'закрыл' : 'добавил';
+      recent.icon = plat ? '🏆' : (st === 'done' ? '✅' : '⭐');
+      recent.text = `${verb} «${d.title}»${rtVal ? ` — ${rtVal}/10` : ''}${hrsSuffix}${st === 'done' ? existingCoins : ''}`;
+      feedChanged = true;
+    }
+    toast('💾 Изменения сохранены');
   }
 
-  const patch = { diary: state.diary, feed: state.feed, ['players/' + activeUser]: me() };
+  const patch = { diary: state.diary, ['players/' + activeUser]: me() };
+  if (feedChanged) patch.feed = state.feed;
   if (betsChanged || friendAch > 0) {
     if (betsChanged) patch.bets = state.bets;
     patch['players/' + friendKey()] = friendPlayer();
   }
   savePaths(patch);
   renderAll();
+  if (justClosed) openRoosterCongrats(d, uNow, freshCoins);
 }
 
 function deleteMyDiaryEntry(idx) {
@@ -602,4 +635,74 @@ function saveDiaryReactionComment(idx, targetUser) {
   renderDiary();
   renderFeed();
   updateBadges();
+}
+
+/* ===================== v8.1.2: ROOSTER COMPLETION CELEBRATION ===================== */
+const ROOSTER_CONGRATS_PHRASES = [
+  'БУМБАЯ',
+  'ЭТО БАБОЧКИ ЭФФЕКТ',
+  'а теперь скушай какашку',
+  'пошла по ляжкам тёпленькая',
+  'на снегу тебе желтыми буквами посвящается поздравление',
+  'грызть какашки',
+  'никогда не сдавайся!',
+  'ну ты и чмо',
+  'и к чему это всё?',
+  'КУКАРЕКУ, ЧЕМПИОН',
+  'МАМА, Я В ТЕЛЕВИЗОРЕ',
+  'смысл жизни всё ещё не найден',
+  'поздравляю, теперь можешь потрогать траву',
+  'петух одобряет твой выбор',
+  'ЗАВОД ЖДЁТ ТЕБЯ ЗАВТРА В 7 УТРА',
+  'однажды ты пожалеешь об этих часах. но не сегодня',
+  'ГАЗУЙ, БРАТ, НЕ ОСТАНАВЛИВАЙСЯ',
+  'это было мощно, аж бачок потёк',
+  'ну и чё, полегчало?',
+  'ВЫПИСАНА ПРЕМИЯ: ОДИН СУХАРИК',
+  'легенда, которую мы заслужили',
+  'ты вообще спать собираешься?',
+  'СЮДААААА',
+  'всё, теперь точно последний раз',
+  'жёлтый снег сегодня особенно хорош',
+  'какаха гордится тобой',
+  'а мог бы диплом писать...',
+  'ЭТО ПОБЕДА, НО КАКОЙ ЦЕНОЙ',
+  'курочка по зёрнышку, а ты — по часику',
+  'ПЕТУШИНЫЙ ОСКАР УХОДИТ ТЕБЕ',
+  'мозг покинул чат, зато галочка стоит',
+  'бабушка бы расплакалась от гордости',
+  'СРОЧНО В ЗАЛ СЛАВЫ КУРЯТНИКА',
+  'после такого надо попить водички с газом',
+  'ты просто машина, жаль без тормозов',
+  'вот это да, вот это контент',
+  'соседи по батарее стучат — аплодируют',
+  'ШМЕЛЬ ПРОЛЕТЕЛ, ДЕЛО СДЕЛАНО',
+  'теперь официально можно ничего не делать 5 минут',
+  'КОКОКОНГРЕТЮЛЕЙШНС'
+];
+let lastRoosterPhraseIdx = -1;
+
+function openRoosterCongrats(diaryItem, userRec, coinsEarned = 0) {
+  const modal = document.getElementById('roosterCongratsModal');
+  const phraseEl = document.getElementById('roosterPhrase');
+  const metaEl = document.getElementById('roosterMeta');
+  if (!modal || !phraseEl || !metaEl) return;
+
+  let idx = Math.floor(Math.random() * ROOSTER_CONGRATS_PHRASES.length);
+  if (ROOSTER_CONGRATS_PHRASES.length > 1 && idx === lastRoosterPhraseIdx) {
+    idx = (idx + 1 + Math.floor(Math.random() * (ROOSTER_CONGRATS_PHRASES.length - 1))) % ROOSTER_CONGRATS_PHRASES.length;
+  }
+  lastRoosterPhraseIdx = idx;
+
+  phraseEl.textContent = ROOSTER_CONGRATS_PHRASES[idx];
+
+  const parts = [`${typeIcon(diaryItem?.type)} ${diaryItem?.title || 'Тайтл'}`];
+  const hrs = getEffectiveHours(diaryItem, activeUser, userRec);
+  if (hrs) parts.push(`⏱️ ${fmtHoursNum(hrs)}`);
+  if (userRec?.rating) parts.push(`★ ${userRec.rating}/10`);
+  if (coinsEarned > 0) parts.push(`+${coinsEarned} 🪙`);
+  metaEl.textContent = parts.join(' • ');
+
+  playSound('win');
+  openModal('roosterCongratsModal');
 }

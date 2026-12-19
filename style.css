@@ -1783,3 +1783,36 @@ canvas#wheelCanvas { box-shadow: 0 0 0 3px var(--border-strong), 0 0 0 5px color
   background: color-mix(in srgb, var(--purple) 15%, var(--card));
   color: var(--purple);
 }
+
+/* Rooster completion celebration modal (v8.1.2) */
+.rooster-congrats-modal {
+  max-width: 440px;
+  text-align: center;
+}
+.rooster-congrats-img {
+  display: block;
+  margin: 0 auto 14px;
+  max-width: 100%;
+  max-height: 52vh;
+  border-radius: 14px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 12px 32px rgba(0,0,0,.55);
+  object-fit: cover;
+}
+.rooster-phrase {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--gold);
+  margin: 4px 0 8px;
+  word-break: break-word;
+}
+.rooster-meta {
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+.rooster-ok-btn {
+  min-width: 150px;
+  padding: 9px 22px;
+  font-size: 14px;
+}

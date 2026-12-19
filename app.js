@@ -1885,7 +1885,7 @@ function exportJSON() { const a = document.createElement('a'); a.href = URL.crea
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) { e.preventDefault(); spinWheel(); }
-  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','wheelSettingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal','profileCosmeticsModal','dailyEventArchiveModal'].forEach(closeModal); }
+  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','wheelSettingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal','profileCosmeticsModal','dailyEventArchiveModal','roosterCongratsModal'].forEach(closeModal); }
 });
 
 function renderAll() {
@@ -2078,13 +2078,31 @@ function isMediaAlreadySeenByUser(userKey, item) {
   return false;
 }
 
+function isMediaCompletedByUser(userKey, item) {
+  if (!item) return false;
+  const nt = normTitle(item.title);
+  const no = normTitle(item.origTitle);
+  const doneInDiary = (state.diary || []).some(d => {
+    const uRec = d.users?.[userKey];
+    if (!uRec || uRec.status !== 'done') return false;
+    if (d.id === item.id) return true;
+    const dt = normTitle(d.title);
+    const do_ = normTitle(d.origTitle);
+    return (nt && (dt === nt || do_ === nt)) || (no && (dt === no || do_ === no));
+  });
+  if (doneInDiary) return true;
+  if (item.type !== 'game' && findKpArchiveItem(userKey, item)) return true;
+  return false;
+}
+
 function isMediaClosedInDiaryForMarathon(userKey, item, startedAt = 0) {
   const nt = normTitle(item.title);
   const no = normTitle(item.origTitle);
   return (state.diary || []).some(d => {
     const uRec = d.users?.[userKey];
     if (!uRec || uRec.status !== 'done') return false;
-    if (startedAt && (uRec.updatedAt || d.createdAt || 0) < startedAt) return false;
+    const doneTs = uRec.completedAt || uRec.updatedAt || d.createdAt || 0;
+    if (startedAt && doneTs < startedAt) return false;
     if (d.id === item.id) return true;
     const dt = normTitle(d.title);
     const do_ = normTitle(d.origTitle);
@@ -2122,7 +2140,7 @@ async function inspectMovieFranchiseForUser(item, userKey) {
       extRating: x.vote_average ? +x.vote_average.toFixed(1) : ''
     }));
 
-    const seenFlags = parts.map(pt => isMediaAlreadySeenByUser(userKey, pt));
+    const seenFlags = parts.map(pt => isMediaCompletedByUser(userKey, pt));
     const doneCount = seenFlags.filter(Boolean).length;
     const firstIdx = seenFlags.findIndex(v => !v);
     return {
@@ -2153,7 +2171,7 @@ function evaluateMarathonProgress(userKey, m) {
 
   const states = items.map(it => {
     const live = isMediaClosedInDiaryForMarathon(userKey, it, startedAt);
-    const seen = live || isMediaAlreadySeenByUser(userKey, it);
+    const seen = live || isMediaCompletedByUser(userKey, it);
     if (live) liveDone++;
     else if (seen) archiveDone++;
     else if (!nextItem) nextItem = it;
@@ -2387,7 +2405,7 @@ async function searchDirectorTMDB() {
     }));
 
     window._lastDirectorSearch = { name: person.name, items };
-    const seenCnt = items.filter(it => isMediaAlreadySeenByUser(activeUser, it)).length;
+    const seenCnt = items.filter(it => isMediaCompletedByUser(activeUser, it)).length;
     const rew = getMarathonRewardSpec(items.length);
 
     box.innerHTML = `
@@ -2401,7 +2419,7 @@ async function searchDirectorTMDB() {
         </div>
         <div class="row" style="gap:5px;flex-wrap:wrap;">
           ${items.map(it => {
-            const s = isMediaAlreadySeenByUser(activeUser, it);
+            const s = isMediaCompletedByUser(activeUser, it);
             return `<span class="marathon-chip ${s ? 'arch' : ''}">${s ? '📜' : '⬜'} ${esc(it.title)} (${it.year})</span>`;
           }).join('')}
         </div>
@@ -2427,7 +2445,7 @@ function renderPresetMarathons() {
   if (!box) return;
   box.innerHTML = PRESET_MARATHONS.map(pm => {
     const added = (me()?.marathons || []).some(m => m.presetId === pm.id);
-    const seenCnt = pm.items.filter(it => isMediaAlreadySeenByUser(activeUser, it)).length;
+    const seenCnt = pm.items.filter(it => isMediaCompletedByUser(activeUser, it)).length;
     const rew = getMarathonRewardSpec(pm.items.length);
     return `
       <div class="compact-list-bar">

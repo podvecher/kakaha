@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=8.1.1">
+<link rel="stylesheet" href="style.css?v=8.1.2">
 </head>
 <body data-theme="kakaha">
 
@@ -814,6 +814,21 @@
   </div>
 </div>
 
+
+<!-- ROOSTER COMPLETION CELEBRATION MODAL (v8.1.2) -->
+<div id="roosterCongratsModal" class="modal-bg" onclick="if(event.target===this)closeModal('roosterCongratsModal')">
+  <div class="modal rooster-congrats-modal">
+    <h3>
+      <span>🐓 С завершением!</span>
+      <button type="button" class="small" onclick="closeModal('roosterCongratsModal')">✕</button>
+    </h3>
+    <img src="rooster.webp" class="rooster-congrats-img" alt="Петух поздравляет">
+    <div id="roosterPhrase" class="rooster-phrase"></div>
+    <div id="roosterMeta" class="muted rooster-meta"></div>
+    <button type="button" class="primary rooster-ok-btn" onclick="closeModal('roosterCongratsModal')">Окей 🐓</button>
+  </div>
+</div>
+
 <!-- GENERAL INFO MODAL -->
 <div id="infoModal" class="modal-bg" onclick="if(event.target===this)closeModal('infoModal')">
   <div class="modal" id="infoModalContent"></div>
@@ -1296,11 +1311,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=8.1.1"></script>
-<script src="profile.js?v=8.1.1"></script>
-<script src="wheel.js?v=8.1.1"></script>
-<script src="diary.js?v=8.1.1"></script>
-<script src="app.js?v=8.1.1"></script>
-<script src="extras.js?v=8.1.1"></script>
+<script src="data.js?v=8.1.2"></script>
+<script src="profile.js?v=8.1.2"></script>
+<script src="wheel.js?v=8.1.2"></script>
+<script src="diary.js?v=8.1.2"></script>
+<script src="app.js?v=8.1.2"></script>
+<script src="extras.js?v=8.1.2"></script>
 </body>
 </html>
