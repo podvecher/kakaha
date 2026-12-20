@@ -977,9 +977,10 @@ function matchesSteamGameMeta(meta, spec) {
   return true;
 }
 
-/* ===================== v8.1.4: RECENT WHEEL COOLDOWN & DEEP DIVERSITY ===================== */
+/* ===================== v8.1.5: DEEP WHEEL SCAN, POOL STATS & LIGHTWEIGHT COOLDOWN ===================== */
 const RECENT_WHEEL_STORAGE_KEY = 'kakaha_recent_wheel_v1';
-const RECENT_WHEEL_LIMIT = 64;
+const RECENT_WHEEL_LIMIT = 180;
+let lastPoolFetchMeta = null;
 
 function loadRecentWheelStore() {
   try {
@@ -1021,7 +1022,7 @@ function rememberRecentWheelItems(userKey, slot, items) {
 function pickUniqueRandomPages(maxP, count, usedSet) {
   const pages = [];
   let guard = 0;
-  while (pages.length < count && usedSet.size < maxP && guard < 200) {
+  while (pages.length < count && usedSet.size < maxP && guard < 300) {
     guard++;
     const rp = Math.floor(Math.random() * maxP) + 1;
     if (!usedSet.has(rp)) {
@@ -1040,6 +1041,8 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
   const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => normTitle(d.title)));
   const wheelTitles = new Set((ss.wheel || []).map(x => normTitle(x.title)));
   const recentIds = getRecentWheelSet(activeUser, curSlot);
+
+  lastPoolFetchMeta = { totalPages: 0, totalResults: 0, fromCooldown: 0 };
 
   const allow = it => {
     const nt = normTitle(it.title);
@@ -1089,6 +1092,7 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
         if (!seenIds.has(it.id)) {
           seenIds.add(it.id);
           pool.push(it);
+          lastPoolFetchMeta.fromCooldown++;
         }
       }
     }
@@ -1121,7 +1125,11 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
 
         const d1 = await tmdbFetchJson(q + '&page=1');
         if (d1) {
-          const maxP = Math.max(1, Math.min(d1.total_pages || 1, 450));
+          const rawPages = Number(d1.total_pages) || 1;
+          const maxP = Math.max(1, Math.min(rawPages, 450));
+          lastPoolFetchMeta.totalPages = rawPages;
+          lastPoolFetchMeta.totalResults = Number(d1.total_results) || 0;
+
           const mapMov = m => ({
             id:'tmdb_'+m.id, tmdbId:m.id, type:'movie', title:m.title||m.original_title, origTitle:m.original_title||'',
             year:(m.release_date||'').slice(0,4), poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:'',
@@ -1132,21 +1140,20 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
             pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow), 0);
           } else {
             const usedPages = new Set();
-            const perPageCap = (maxP >= 4 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 3)) : 0;
-            const maxRounds = targetCount <= 2 ? 3 : 4;
+            const perPageCap = (maxP >= 6 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 4)) : 0;
+            const maxRounds = targetCount <= 2 ? 5 : 9;
             const batchSize = targetCount <= 2 ? 2 : 3;
 
             for (let round = 0; round < maxRounds && pool.length < targetCount && usedPages.size < maxP; round++) {
               const pages = pickUniqueRandomPages(maxP, batchSize, usedPages);
               if (!pages.length) break;
-              const responses = await Promise.all(pages.map(rp => tmdbFetchJson(q + '&page=' + rp).catch(() => null)));
+              const responses = await Promise.all(pages.map(rp =>
+                rp === 1 ? Promise.resolve(d1) : tmdbFetchJson(q + '&page=' + rp).catch(() => null)
+              ));
               for (const d2 of responses) {
                 if (!d2 || !Array.isArray(d2.results)) continue;
-                pushFromPage(d2.results.filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow), round < 2 ? perPageCap : 0);
+                pushFromPage(d2.results.filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow), round < 3 ? perPageCap : 0);
               }
-            }
-            if (pool.length < targetCount && !usedPages.has(1)) {
-              pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow), 0);
             }
           }
         }
@@ -1183,7 +1190,11 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
 
         const d1 = await tmdbFetchJson(q + '&page=1');
         if (d1) {
-          const maxP = Math.max(1, Math.min(d1.total_pages || 1, 450));
+          const rawPages = Number(d1.total_pages) || 1;
+          const maxP = Math.max(1, Math.min(rawPages, 450));
+          lastPoolFetchMeta.totalPages = rawPages;
+          lastPoolFetchMeta.totalResults = Number(d1.total_results) || 0;
+
           const mapTv = m => {
             const isAn = sub === 'anime' || ((m.genre_ids||[]).includes(16) && m.original_language === 'ja');
             return {
@@ -1197,21 +1208,20 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
             pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow), 0);
           } else {
             const usedPages = new Set();
-            const perPageCap = (maxP >= 4 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 3)) : 0;
-            const maxRounds = targetCount <= 2 ? 3 : 4;
+            const perPageCap = (maxP >= 6 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 4)) : 0;
+            const maxRounds = targetCount <= 2 ? 5 : 9;
             const batchSize = targetCount <= 2 ? 2 : 3;
 
             for (let round = 0; round < maxRounds && pool.length < targetCount && usedPages.size < maxP; round++) {
               const pages = pickUniqueRandomPages(maxP, batchSize, usedPages);
               if (!pages.length) break;
-              const responses = await Promise.all(pages.map(rp => tmdbFetchJson(q + '&page=' + rp).catch(() => null)));
+              const responses = await Promise.all(pages.map(rp =>
+                rp === 1 ? Promise.resolve(d1) : tmdbFetchJson(q + '&page=' + rp).catch(() => null)
+              ));
               for (const d2 of responses) {
                 if (!d2 || !Array.isArray(d2.results)) continue;
-                pushFromPage(d2.results.filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow), round < 2 ? perPageCap : 0);
+                pushFromPage(d2.results.filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow), round < 3 ? perPageCap : 0);
               }
-            }
-            if (pool.length < targetCount && !usedPages.has(1)) {
-              pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow), 0);
             }
           }
         }
@@ -1294,28 +1304,29 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
         const r1 = await fetch(baseUrl + '&page=1');
         if (r1.ok) {
           const d1 = await r1.json();
-          const maxP = Math.max(1, Math.min(Math.ceil((d1.count || 25) / 25), 120));
+          const rawPages = Math.max(1, Math.ceil((d1.count || 25) / 25));
+          const maxP = Math.max(1, Math.min(rawPages, 160));
+          lastPoolFetchMeta.totalPages = rawPages;
+          lastPoolFetchMeta.totalResults = Number(d1.count) || 0;
+
           if (maxP === 1) {
             pushFromPage(mapGames(d1.results), 0);
           } else {
             const usedPages = new Set();
-            const perPageCap = (maxP >= 4 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 3)) : 0;
-            const maxRounds = targetCount <= 2 ? 2 : 3;
+            const perPageCap = (maxP >= 6 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 4)) : 0;
+            const maxRounds = targetCount <= 2 ? 4 : 6;
             const batchSize = 2;
 
             for (let round = 0; round < maxRounds && pool.length < targetCount && usedPages.size < maxP; round++) {
               const pages = pickUniqueRandomPages(maxP, batchSize, usedPages);
               if (!pages.length) break;
               const responses = await Promise.all(pages.map(rp =>
-                fetch(baseUrl + '&page=' + rp).then(r => r.ok ? r.json() : null).catch(() => null)
+                rp === 1 ? Promise.resolve(d1) : fetch(baseUrl + '&page=' + rp).then(r => r.ok ? r.json() : null).catch(() => null)
               ));
               for (const d2 of responses) {
                 if (!d2 || !Array.isArray(d2.results)) continue;
                 pushFromPage(mapGames(d2.results), round < 2 ? perPageCap : 0);
               }
-            }
-            if (pool.length < targetCount && !usedPages.has(1)) {
-              pushFromPage(mapGames(d1.results), 0);
             }
           }
         }
@@ -1370,7 +1381,11 @@ async function loadPoolForActiveRound() {
     rememberRecentWheelItems(activeUser, curSlot, pool);
     saveMySlot(curSlot);
     renderWheelArea();
-    toast(`🎲 Загружено ${ss.wheel.length} вариантов!`);
+
+    const meta = lastPoolFetchMeta || {};
+    const pagesNote = meta.totalPages > 0 ? ` (в базе под фильтры: ${meta.totalPages} стр.)` : '';
+    const cdNote = meta.fromCooldown > 0 ? ` · из недавних: ${meta.fromCooldown}` : '';
+    toast(`🎲 Загружено ${ss.wheel.length} вариантов${pagesNote}${cdNote}`);
   } finally {
     if (btn) {
       btn.textContent = prevBtnText || '🎲 Загрузить варианты';
