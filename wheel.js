@@ -977,6 +977,61 @@ function matchesSteamGameMeta(meta, spec) {
   return true;
 }
 
+/* ===================== v8.1.4: RECENT WHEEL COOLDOWN & DEEP DIVERSITY ===================== */
+const RECENT_WHEEL_STORAGE_KEY = 'kakaha_recent_wheel_v1';
+const RECENT_WHEEL_LIMIT = 64;
+
+function loadRecentWheelStore() {
+  try {
+    const raw = localStorage.getItem(RECENT_WHEEL_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function getRecentWheelSet(userKey, slot) {
+  const store = loadRecentWheelStore();
+  const list = store?.[userKey]?.[slot];
+  return new Set(Array.isArray(list) ? list : []);
+}
+
+function rememberRecentWheelItems(userKey, slot, items) {
+  if (!userKey || !slot || !Array.isArray(items) || !items.length) return;
+  try {
+    const store = loadRecentWheelStore();
+    if (!store[userKey] || typeof store[userKey] !== 'object') store[userKey] = {};
+    const prev = Array.isArray(store[userKey][slot]) ? store[userKey][slot] : [];
+    const next = [];
+    const seen = new Set();
+    items.forEach(it => {
+      const id = String(it?.id || '').trim();
+      if (id && !seen.has(id)) { seen.add(id); next.push(id); }
+    });
+    prev.forEach(id => {
+      const s = String(id || '').trim();
+      if (s && !seen.has(s)) { seen.add(s); next.push(s); }
+    });
+    store[userKey][slot] = next.slice(0, RECENT_WHEEL_LIMIT);
+    localStorage.setItem(RECENT_WHEEL_STORAGE_KEY, JSON.stringify(store));
+  } catch (e) {}
+}
+
+function pickUniqueRandomPages(maxP, count, usedSet) {
+  const pages = [];
+  let guard = 0;
+  while (pages.length < count && usedSet.size < maxP && guard < 200) {
+    guard++;
+    const rp = Math.floor(Math.random() * maxP) + 1;
+    if (!usedSet.has(rp)) {
+      usedSet.add(rp);
+      pages.push(rp);
+    }
+  }
+  return pages;
+}
+
 async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new Set()) {
   const p = me();
   const spec = getEffectiveFilterSpec(curSlot, ss.activeCard);
@@ -984,6 +1039,7 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
   const bannedTitles = new Set([...p.banList.map(b => normTitle(b.title)), ...state.globalTrash.map(b => normTitle(b.title))]);
   const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => normTitle(d.title)));
   const wheelTitles = new Set((ss.wheel || []).map(x => normTitle(x.title)));
+  const recentIds = getRecentWheelSet(activeUser, curSlot);
 
   const allow = it => {
     const nt = normTitle(it.title);
@@ -996,18 +1052,58 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
   };
 
   let pool = [];
+  const cooldownPool = [];
   const seenIds = new Set();
+  const seenCooldownIds = new Set();
+
   const pushUnique = item => {
+    if (!item || !item.id) return false;
+    if (recentIds.has(item.id)) {
+      if (!seenIds.has(item.id) && !seenCooldownIds.has(item.id)) {
+        seenCooldownIds.add(item.id);
+        cooldownPool.push(item);
+      }
+      return false;
+    }
     if (pool.length < targetCount && !seenIds.has(item.id)) {
       seenIds.add(item.id);
       pool.push(item);
+      return true;
     }
+    return false;
+  };
+
+  const pushFromPage = (items, perPageCap) => {
+    let added = 0;
+    for (const it of shuffle(items)) {
+      if (pool.length >= targetCount) break;
+      if (perPageCap && added >= perPageCap) break;
+      if (pushUnique(it)) added++;
+    }
+  };
+
+  const finalizePool = () => {
+    if (pool.length < targetCount && cooldownPool.length) {
+      for (const it of shuffle(cooldownPool)) {
+        if (pool.length >= targetCount) break;
+        if (!seenIds.has(it.id)) {
+          seenIds.add(it.id);
+          pool.push(it);
+        }
+      }
+    }
+    return pool;
   };
 
   if (curSlot === 'movie') {
     if (state.apiKeys.tmdb) {
       try {
-        let q = `/discover/movie?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&vote_average.gte=${spec.minR}&vote_average.lte=${spec.maxR}&vote_count.gte=${spec.minV}&primary_release_date.gte=${spec.yFrom}-01-01&primary_release_date.lte=${spec.yTo}-12-31`;
+        const movieSorts = [
+          'popularity.desc', 'vote_count.desc', 'vote_average.desc',
+          'primary_release_date.desc', 'primary_release_date.asc', 'revenue.desc'
+        ];
+        const chosenSort = movieSorts[Math.floor(Math.random() * movieSorts.length)];
+        let q = `/discover/movie?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&sort_by=${chosenSort}&vote_average.gte=${spec.minR}&vote_average.lte=${spec.maxR}&vote_count.gte=${spec.minV}&primary_release_date.gte=${spec.yFrom}-01-01&primary_release_date.lte=${spec.yTo}-12-31`;
         if (spec.withGenre) {
           q += `&with_genres=${spec.withGenre}`;
         } else if (spec.mode === 'clean') {
@@ -1025,27 +1121,51 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
 
         const d1 = await tmdbFetchJson(q + '&page=1');
         if (d1) {
-          const maxP = Math.min(d1.total_pages || 1, 120);
+          const maxP = Math.max(1, Math.min(d1.total_pages || 1, 450));
           const mapMov = m => ({
             id:'tmdb_'+m.id, tmdbId:m.id, type:'movie', title:m.title||m.original_title, origTitle:m.original_title||'',
             year:(m.release_date||'').slice(0,4), poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:'',
             desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'', genres:[], countries:[], url:`https://www.themoviedb.org/movie/${m.id}`
           });
-          for (let attempt = 0; attempt < 4 && pool.length < targetCount; attempt++) {
-            const rp = Math.floor(Math.random() * maxP) + 1;
-            const d2 = (attempt === 0 && maxP === 1) ? d1 : (await tmdbFetchJson(q + '&page=' + rp) || d1);
-            shuffle((d2.results || []).filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow)).forEach(pushUnique);
+
+          if (maxP === 1) {
+            pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow), 0);
+          } else {
+            const usedPages = new Set();
+            const perPageCap = (maxP >= 4 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 3)) : 0;
+            const maxRounds = targetCount <= 2 ? 3 : 4;
+            const batchSize = targetCount <= 2 ? 2 : 3;
+
+            for (let round = 0; round < maxRounds && pool.length < targetCount && usedPages.size < maxP; round++) {
+              const pages = pickUniqueRandomPages(maxP, batchSize, usedPages);
+              if (!pages.length) break;
+              const responses = await Promise.all(pages.map(rp => tmdbFetchJson(q + '&page=' + rp).catch(() => null)));
+              for (const d2 of responses) {
+                if (!d2 || !Array.isArray(d2.results)) continue;
+                pushFromPage(d2.results.filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow), round < 2 ? perPageCap : 0);
+              }
+            }
+            if (pool.length < targetCount && !usedPages.has(1)) {
+              pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapMov).filter(allow), 0);
+            }
           }
         }
       } catch(e) {}
     }
-    if (!pool.length && !state.apiKeys.tmdb) shuffle(LOCAL_DB.filter(x => x.type==='movie' && allow(x))).forEach(pushUnique);
+    if (!pool.length && !cooldownPool.length && !state.apiKeys.tmdb) {
+      shuffle(LOCAL_DB.filter(x => x.type==='movie' && allow(x))).forEach(pushUnique);
+    }
   } else if (curSlot === 'series_anime') {
     const sub = getSlotState(p, 'series_anime').wheelSubType || 'mix';
     if (state.apiKeys.tmdb) {
       try {
+        const tvSorts = [
+          'popularity.desc', 'vote_count.desc', 'vote_average.desc',
+          'first_air_date.desc', 'first_air_date.asc'
+        ];
+        const chosenSort = tvSorts[Math.floor(Math.random() * tvSorts.length)];
         const tvVotes = sub === 'anime' ? Math.max(180, Math.round((spec.minV || 500) * 0.35)) : Math.max(250, Math.round((spec.minV || 500) * 0.5));
-        let q = `/discover/tv?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&vote_average.gte=${spec.minR}&vote_average.lte=${spec.maxR}&vote_count.gte=${tvVotes}&first_air_date.gte=${spec.yFrom}-01-01&first_air_date.lte=${spec.yTo}-12-31`;
+        let q = `/discover/tv?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&sort_by=${chosenSort}&vote_average.gte=${spec.minR}&vote_average.lte=${spec.maxR}&vote_count.gte=${tvVotes}&first_air_date.gte=${spec.yFrom}-01-01&first_air_date.lte=${spec.yTo}-12-31`;
         const withoutG = new Set(TV_JUNK_GENRES);
         if (sub === 'anime') {
           q += `&with_genres=16&with_original_language=ja`;
@@ -1063,7 +1183,7 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
 
         const d1 = await tmdbFetchJson(q + '&page=1');
         if (d1) {
-          const maxP = Math.min(d1.total_pages || 1, 90);
+          const maxP = Math.max(1, Math.min(d1.total_pages || 1, 450));
           const mapTv = m => {
             const isAn = sub === 'anime' || ((m.genre_ids||[]).includes(16) && m.original_language === 'ja');
             return {
@@ -1072,15 +1192,32 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
               desc:m.overview||'', extRating:m.vote_average?+m.vote_average.toFixed(1):'', genres:[], countries:m.origin_country||[], url:`https://www.themoviedb.org/tv/${m.id}`
             };
           };
-          for (let attempt = 0; attempt < 4 && pool.length < targetCount; attempt++) {
-            const rp = Math.floor(Math.random() * maxP) + 1;
-            const d2 = (attempt === 0 && maxP === 1) ? d1 : (await tmdbFetchJson(q + '&page=' + rp) || d1);
-            shuffle((d2.results || []).filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow)).forEach(pushUnique);
+
+          if (maxP === 1) {
+            pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow), 0);
+          } else {
+            const usedPages = new Set();
+            const perPageCap = (maxP >= 4 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 3)) : 0;
+            const maxRounds = targetCount <= 2 ? 3 : 4;
+            const batchSize = targetCount <= 2 ? 2 : 3;
+
+            for (let round = 0; round < maxRounds && pool.length < targetCount && usedPages.size < maxP; round++) {
+              const pages = pickUniqueRandomPages(maxP, batchSize, usedPages);
+              if (!pages.length) break;
+              const responses = await Promise.all(pages.map(rp => tmdbFetchJson(q + '&page=' + rp).catch(() => null)));
+              for (const d2 of responses) {
+                if (!d2 || !Array.isArray(d2.results)) continue;
+                pushFromPage(d2.results.filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow), round < 2 ? perPageCap : 0);
+              }
+            }
+            if (pool.length < targetCount && !usedPages.has(1)) {
+              pushFromPage((d1.results || []).filter(m => hasRussianOverview(m.overview)).map(mapTv).filter(allow), 0);
+            }
           }
         }
       } catch(e) {}
     }
-    if (!pool.length && !state.apiKeys.tmdb) {
+    if (!pool.length && !cooldownPool.length && !state.apiKeys.tmdb) {
       shuffle(LOCAL_DB.filter(x => (x.type==='series' || x.type==='anime') && (sub==='mix' || x.type===sub) && allow(x))).forEach(pushUnique);
     }
   } else {
@@ -1090,7 +1227,7 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
       const allowedGames = shuffle(lib.map(steamGameToMedia).filter(allow));
       if (!spec.needsSteamMeta || !state.apiKeys?.rawg) {
         allowedGames.forEach(pushUnique);
-        return pool;
+        return finalizePool();
       }
 
       const cached = [];
@@ -1134,30 +1271,61 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
           savePaths(metaPatch);
         }
       }
-      return pool;
+      return finalizePool();
     } else if (state.apiKeys.rawg) {
       try {
-        const rp = Math.floor(Math.random() * 20) + 1;
-        let url = `https://api.rawg.io/api/games?key=${encodeURIComponent(state.apiKeys.rawg)}&dates=${spec.yFrom}-01-01,${spec.yTo}-12-31&metacritic=${spec.minMeta},${spec.maxMeta}&page_size=25&page=${rp}`;
-        if (spec.plat) url += `&platforms=${spec.plat}`;
-        if (spec.withGenre) url += `&genres=${spec.withGenre}`;
-        else if (spec.mode === 'clean' && spec.incGameGenre) url += `&genres=${spec.incGameGenre}`;
+        const rawgSorts = ['-rating', '-metacritic', '-added', '-released', '-ratings_count'];
+        const chosenOrder = rawgSorts[Math.floor(Math.random() * rawgSorts.length)];
+        let baseUrl = `https://api.rawg.io/api/games?key=${encodeURIComponent(state.apiKeys.rawg)}&ordering=${encodeURIComponent(chosenOrder)}&dates=${spec.yFrom}-01-01,${spec.yTo}-12-31&metacritic=${spec.minMeta},${spec.maxMeta}&page_size=25`;
+        if (spec.plat) baseUrl += `&platforms=${spec.plat}`;
+        if (spec.withGenre) baseUrl += `&genres=${spec.withGenre}`;
+        else if (spec.mode === 'clean' && spec.incGameGenre) baseUrl += `&genres=${spec.incGameGenre}`;
 
-        const r = await fetch(url);
-        if (r.ok) {
-          const d = await r.json();
-          const exSet = new Set(spec.mode === 'clean' ? spec.exclGameGenres : []);
-          shuffle((d.results || []).filter(g => (spec.withGenre || (spec.mode==='clean' && spec.incGameGenre)) || !(g.genres||[]).some(gg => exSet.has(gg.slug))).map(g => ({
+        const exSet = new Set(spec.mode === 'clean' ? spec.exclGameGenres : []);
+        const mapGames = list => (list || [])
+          .filter(g => (spec.withGenre || (spec.mode === 'clean' && spec.incGameGenre)) || !(g.genres || []).some(gg => exSet.has(gg.slug)))
+          .map(g => ({
             id:'rawg_'+g.id, rawgId:g.id, type:'game', title:g.name, year:(g.released||'').slice(0,4),
             poster:g.background_image||'', desc:'', extRating:g.metacritic||'', hours:g.playtime||'',
             genres:(g.genres||[]).map(x=>x.name), url:`https://rawg.io/games/${g.slug}`
-          })).filter(allow)).forEach(pushUnique);
+          }))
+          .filter(allow);
+
+        const r1 = await fetch(baseUrl + '&page=1');
+        if (r1.ok) {
+          const d1 = await r1.json();
+          const maxP = Math.max(1, Math.min(Math.ceil((d1.count || 25) / 25), 120));
+          if (maxP === 1) {
+            pushFromPage(mapGames(d1.results), 0);
+          } else {
+            const usedPages = new Set();
+            const perPageCap = (maxP >= 4 && targetCount >= 4) ? Math.max(2, Math.ceil(targetCount / 3)) : 0;
+            const maxRounds = targetCount <= 2 ? 2 : 3;
+            const batchSize = 2;
+
+            for (let round = 0; round < maxRounds && pool.length < targetCount && usedPages.size < maxP; round++) {
+              const pages = pickUniqueRandomPages(maxP, batchSize, usedPages);
+              if (!pages.length) break;
+              const responses = await Promise.all(pages.map(rp =>
+                fetch(baseUrl + '&page=' + rp).then(r => r.ok ? r.json() : null).catch(() => null)
+              ));
+              for (const d2 of responses) {
+                if (!d2 || !Array.isArray(d2.results)) continue;
+                pushFromPage(mapGames(d2.results), round < 2 ? perPageCap : 0);
+              }
+            }
+            if (pool.length < targetCount && !usedPages.has(1)) {
+              pushFromPage(mapGames(d1.results), 0);
+            }
+          }
         }
       } catch(e) {}
     }
-    if (!pool.length && !state.apiKeys.rawg) shuffle(LOCAL_DB.filter(x => x.type==='game' && allow(x))).forEach(pushUnique);
+    if (!pool.length && !cooldownPool.length && !state.apiKeys.rawg) {
+      shuffle(LOCAL_DB.filter(x => x.type==='game' && allow(x))).forEach(pushUnique);
+    }
   }
-  return pool;
+  return finalizePool();
 }
 
 async function loadPoolForActiveRound() {
@@ -1184,19 +1352,31 @@ async function loadPoolForActiveRound() {
     toast('Сначала загрузи Steam в настройках!'); return;
   }
 
-  toast(spec.needsSteamMeta ? '🔍 Проверяю твой Steam через RAWG под условие...' : '🎲 Собираем пул...');
-  const pool = await fetchPoolCandidates(curSlot, ss, spec.slots);
+  const btn = document.getElementById('btnLoadWheel');
+  const prevBtnText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Подбираю...'; }
 
-  if (spec.steamOnly && pool.length < 2) {
-    toast(`⚠️ В твоём Steam нашлось мало игр под это условие (${pool.length} шт.). Попробуй ещё раз, сними галочку Steam или рероллнь условие.`);
-    return;
+  try {
+    toast(spec.needsSteamMeta ? '🔍 Проверяю твой Steam через RAWG под условие...' : '🎲 Собираем свежий пул...');
+    const pool = await fetchPoolCandidates(curSlot, ss, spec.slots);
+
+    if (spec.steamOnly && pool.length < 2) {
+      toast(`⚠️ В твоём Steam нашлось мало игр под это условие (${pool.length} шт.). Попробуй ещё раз, сними галочку Steam или рероллнь условие.`);
+      return;
+    }
+    if (!pool.length) { toast('⚠️ База (TMDB/RAWG) ничего не вернула или временно не ответила — попробуй ещё раз или чуть ослабь фильтры!'); return; }
+    ss.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
+    applyChaosToWheel(ss);
+    rememberRecentWheelItems(activeUser, curSlot, pool);
+    saveMySlot(curSlot);
+    renderWheelArea();
+    toast(`🎲 Загружено ${ss.wheel.length} вариантов!`);
+  } finally {
+    if (btn) {
+      btn.textContent = prevBtnText || '🎲 Загрузить варианты';
+      renderWheelArea();
+    }
   }
-  if (!pool.length) { toast('⚠️ База (TMDB/RAWG) ничего не вернула или временно не ответила — попробуй ещё раз или чуть ослабь фильтры!'); return; }
-  ss.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
-  applyChaosToWheel(ss);
-  saveMySlot(curSlot);
-  renderWheelArea();
-  toast(`🎲 Загружено ${ss.wheel.length} вариантов!`);
 }
 
 function applyChaosToWheel(ss) {
@@ -1310,6 +1490,7 @@ async function trashAndReplaceWheelItem(idx) {
   if (repl.length) {
     const w = ss.activeCard?.chaos === 'crooked' ? +(0.4 + Math.random() * 4.5).toFixed(1) : (it.weight || 1);
     ss.wheel.splice(idx, 1, { ...repl[0], weight: w, addedBy: 'auto' });
+    rememberRecentWheelItems(activeUser, curSlot, [repl[0]]);
   } else {
     ss.wheel.splice(idx, 1);
   }
