@@ -129,7 +129,7 @@ function ensureDailyEventArchive(event, date = getDailyDateKey()) {
       participants: { dimas: null, leha: null }
     };
     state.dailyEventHistory[date] = record;
-    if (typeof auth !== 'undefined' && auth.currentUser && typeof dbReady !== 'undefined' && dbReady && typeof savePaths === 'function') {
+    if (typeof auth !== 'undefined' && auth.currentUser && typeof dbReady !== 'undefined' && dbReady && !isSpinning && typeof savePaths === 'function') {
       savePaths({ ['dailyEventHistory/' + date]: record });
     }
   }
@@ -149,7 +149,7 @@ function syncDailyEventParticipant(date = getDailyDateKey(), userKey = activeUse
     claimed: Boolean(progress.claimed),
     updatedAt: Date.now()
   };
-  if (typeof auth !== 'undefined' && auth.currentUser && typeof dbReady !== 'undefined' && dbReady && typeof savePaths === 'function') {
+  if (typeof auth !== 'undefined' && auth.currentUser && typeof dbReady !== 'undefined' && dbReady && !isSpinning && typeof savePaths === 'function') {
     savePaths({ ['dailyEventHistory/' + date]: record });
   }
 }
@@ -164,7 +164,7 @@ function ensureDailyChallenge(player = me(), userKey = activeUser) {
   const target = Math.max(1, Number(event.target) || 1);
   if (!player.dailyChallenge || player.dailyChallenge.date !== date || player.dailyChallenge.eventId !== event.id) {
     player.dailyChallenge = { date, eventId: event.id, progress: 0, target, claimed: false };
-    if (typeof auth !== 'undefined' && auth.currentUser && typeof dbReady !== 'undefined' && dbReady && typeof savePaths === 'function') {
+    if (typeof auth !== 'undefined' && auth.currentUser && typeof dbReady !== 'undefined' && dbReady && !isSpinning && typeof savePaths === 'function') {
       savePaths({ ['players/' + userKey + '/dailyChallenge']: player.dailyChallenge });
     }
   } else {
@@ -676,7 +676,7 @@ function initKakahaV8() {
     return result;
   };
 
-  // Hook: Spin wheel (daily event + midnight spin secret check)
+  // Hook: Spin wheel (daily event only; midnight achievement checked cleanly on spin finish!)
   const originalSpinWheel = spinWheel;
   spinWheel = function(...args) {
     const p = me();
@@ -685,14 +685,23 @@ function initKakahaV8() {
     const result = originalSpinWheel.apply(this, args);
     if (canCount && isSpinning) {
       recordDailyAction('spin');
-      const hr = new Date().getHours();
-      if (hr >= 0 && hr < 5 && typeof checkAndAwardAchievements === 'function') {
-        setTimeout(() => {
-          if (checkAndAwardAchievements(activeUser) > 0) saveMyPlayer({ feed: state.feed });
-        }, 7000);
-      }
     }
     return result;
+  };
+
+  window.onWheelSpinFinished = function() {
+    const hr = new Date().getHours();
+    if (hr >= 0 && hr < 5 && typeof checkAndAwardAchievements === 'function') {
+      if (checkAndAwardAchievements(activeUser) > 0) {
+        const p = me();
+        savePaths({
+          ['players/' + activeUser + '/achievements']: p.achievements,
+          ['players/' + activeUser + '/coins']: p.coins,
+          ['players/' + activeUser + '/xp']: p.xp,
+          feed: state.feed
+        });
+      }
+    }
   };
 
   // Hook: Diary modal add (done + review + long review)

@@ -101,6 +101,7 @@ let isSpinning = false;
 let dbListening = false;
 let dbReady = false;
 let pendingDiaryRender = false;
+let pendingRemoteSnapshot = null;
 let lastSeenFeedId = '';
 let armedScreamer = null;
 let currentSendMediaKind = 'image';
@@ -344,30 +345,46 @@ function startRealtimeListener() {
       return;
     }
     if (data._client === CLIENT_ID) return;
-
-    const prevFeedId = lastSeenFeedId;
-    state = { ...state, ...data };
-    delete state._client;
-    ensureStateShape(data);
-
-    const ae = document.activeElement;
-    const editingDiary = ae && ae.closest && ae.closest('#diaryList');
-    if (editingDiary) {
-      pendingDiaryRender = true;
-      renderHUD(); renderWheelArea(); renderProfile(); renderShopAndBets(); renderBacklog(); renderFeed(); updateBadges();
-    } else {
-      renderAll();
+    if (isSpinning) {
+      pendingRemoteSnapshot = data;
+      return;
     }
-
-    checkInbox();
-    maybeAutoSyncSteam();
-
-    if (prevFeedId) notifyIfNewFriendEvent();
-    else lastSeenFeedId = state.feed[0]?.id || '';
+    applyRemoteSnapshot(data);
   }, err => {
     setSyncDot('err', 'Ошибка Firebase: ' + (err.message || err.code));
     toast('⚠️ Ошибка базы Firebase');
   });
+}
+
+
+function applyRemoteSnapshot(data) {
+  if (!data) return;
+  const prevFeedId = lastSeenFeedId;
+  state = { ...state, ...data };
+  delete state._client;
+  ensureStateShape(data);
+
+  const ae = document.activeElement;
+  const editingDiary = ae && ae.closest && ae.closest('#diaryList');
+  if (editingDiary) {
+    pendingDiaryRender = true;
+    renderHUD(); renderWheelArea(); renderProfile(); renderShopAndBets(); renderBacklog(); renderFeed(); updateBadges();
+  } else {
+    renderAll();
+  }
+
+  checkInbox();
+  maybeAutoSyncSteam();
+
+  if (prevFeedId) notifyIfNewFriendEvent();
+  else lastSeenFeedId = state.feed[0]?.id || '';
+}
+
+function flushPendingRemoteSnapshot() {
+  if (!pendingRemoteSnapshot || isSpinning) return;
+  const snap = pendingRemoteSnapshot;
+  pendingRemoteSnapshot = null;
+  applyRemoteSnapshot(snap);
 }
 
 function stopRealtimeListener() {
@@ -1095,23 +1112,51 @@ async function enrichMediaDetails(item) {
   if (!item) return item;
   const copy = { ...item };
   try {
-    if (copy.type === 'movie' && state.apiKeys.tmdb && (copy.tmdbId || String(copy.id).startsWith('tmdb_'))) {
-      const tid = copy.tmdbId || String(copy.id).replace('tmdb_', '');
-      const d = await tmdbFetchJson(`/movie/${tid}?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU`);
-      if (d) {
-        copy.runtime = d.runtime || 0; copy.hours = d.runtime ? +(d.runtime / 60).toFixed(1) : '';
-        copy.genres = (d.genres || []).map(g => g.name); copy.countries = (d.production_countries || []).map(c => c.iso_3166_1);
-        if (d.vote_average) copy.extRating = +d.vote_average.toFixed(1);
+    if (copy.type === 'movie' && state.apiKeys.tmdb) {
+      let tid = copy.tmdbId || (String(copy.id).startsWith('tmdb_') ? String(copy.id).replace('tmdb_', '') : '');
+      if (!tid && copy.title) {
+        const sr = await tmdbFetchJson(`/search/movie?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&query=${encodeURIComponent(copy.title)}${copy.year ? `&year=${encodeURIComponent(copy.year)}` : ''}`);
+        const hit = sr?.results?.[0];
+        if (hit?.id) tid = hit.id;
       }
-    } else if ((copy.type === 'series' || copy.type === 'anime') && state.apiKeys.tmdb && (copy.tmdbId || String(copy.id).startsWith('tmdb_tv_'))) {
-      const tid = copy.tmdbId || String(copy.id).replace('tmdb_tv_', '');
-      const d = await tmdbFetchJson(`/tv/${tid}?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU`);
-      if (d) {
-        const eps = d.number_of_episodes || 0;
-        const epMin = (Array.isArray(d.episode_run_time) && d.episode_run_time[0]) || d.last_episode_to_air?.runtime || (copy.type === 'anime' ? 24 : 45);
-        copy.episodes = eps; copy.epRuntime = epMin; copy.hours = eps ? +((eps * epMin) / 60).toFixed(1) : '';
-        copy.genres = (d.genres || []).map(g => g.name); copy.countries = d.origin_country || [];
-        if (d.vote_average) copy.extRating = +d.vote_average.toFixed(1);
+      if (tid) {
+        const d = await tmdbFetchJson(`/movie/${tid}?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU`);
+        if (d && d.id) {
+          copy.tmdbId = d.id;
+          if (!copy.poster && d.poster_path) copy.poster = 'https://image.tmdb.org/t/p/w342' + d.poster_path;
+          if (!copy.url) copy.url = `https://www.themoviedb.org/movie/${d.id}`;
+          if (!copy.desc && d.overview) copy.desc = d.overview;
+          if (!copy.origTitle && d.original_title) copy.origTitle = d.original_title;
+          if (!copy.year && d.release_date) copy.year = d.release_date.slice(0, 4);
+          copy.runtime = d.runtime || copy.runtime || 0;
+          copy.hours = d.runtime ? +(d.runtime / 60).toFixed(1) : (copy.hours || '');
+          copy.genres = (d.genres || []).map(g => g.name);
+          copy.countries = (d.production_countries || []).map(c => c.iso_3166_1);
+          if (d.vote_average) copy.extRating = +d.vote_average.toFixed(1);
+        }
+      }
+    } else if ((copy.type === 'series' || copy.type === 'anime') && state.apiKeys.tmdb) {
+      let tid = copy.tmdbId || (String(copy.id).startsWith('tmdb_tv_') ? String(copy.id).replace('tmdb_tv_', '') : '');
+      if (!tid && copy.title) {
+        const sr = await tmdbFetchJson(`/search/tv?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU&query=${encodeURIComponent(copy.title)}`);
+        const hit = sr?.results?.[0];
+        if (hit?.id) tid = hit.id;
+      }
+      if (tid) {
+        const d = await tmdbFetchJson(`/tv/${tid}?api_key=${encodeURIComponent(state.apiKeys.tmdb)}&language=ru-RU`);
+        if (d && d.id) {
+          copy.tmdbId = d.id;
+          if (!copy.poster && d.poster_path) copy.poster = 'https://image.tmdb.org/t/p/w342' + d.poster_path;
+          if (!copy.url) copy.url = `https://www.themoviedb.org/tv/${d.id}`;
+          if (!copy.desc && d.overview) copy.desc = d.overview;
+          if (!copy.origTitle && d.original_name) copy.origTitle = d.original_name;
+          if (!copy.year && d.first_air_date) copy.year = d.first_air_date.slice(0, 4);
+          const eps = d.number_of_episodes || copy.episodes || 0;
+          const epMin = (Array.isArray(d.episode_run_time) && d.episode_run_time[0]) || d.last_episode_to_air?.runtime || (copy.type === 'anime' ? 24 : 45);
+          copy.episodes = eps; copy.epRuntime = epMin; copy.hours = eps ? +((eps * epMin) / 60).toFixed(1) : (copy.hours || '');
+          copy.genres = (d.genres || []).map(g => g.name); copy.countries = d.origin_country || [];
+          if (d.vote_average) copy.extRating = +d.vote_average.toFixed(1);
+        }
       }
     } else if (copy.type === 'game') {
       const st = findSteamGame(activeUser, copy);
@@ -1587,6 +1632,87 @@ function updateDevPlayerPreview() {
   if (!el || !p) return;
   const achCnt = Object.keys(p.achievements || {}).length;
   el.textContent = `${USERS[u].name}: 🪙 ${p.coins || 0} • XP ${p.xp || 0} • 🏆 ${achCnt}/${ACHIEVEMENTS.length} • Карточка: ${ss.activeCard ? ss.activeCard.name : 'нет'}`;
+
+  const cBox = document.getElementById('devContractsList');
+  if (cBox) {
+    const slots = ['movie', 'game', 'series_anime'];
+    const rows = slots.map(slot => {
+      const c = p.contracts?.[slot];
+      if (!c) return '';
+      return `
+        <div class="cleaner-row">
+          <div class="cleaner-row-info">
+            <div class="cleaner-row-title">${SLOT_META[slot].icon} ${esc(c.title)}</div>
+            <div class="cleaner-row-sub">${SLOT_META[slot].label}${c.card?.name ? ' · ' + esc(c.card.name) : ''}</div>
+          </div>
+          <button type="button" class="small primary" onclick="devCancelSingleContract('${slot}')">↩️ Отменить для перекрута</button>
+        </div>`;
+    }).filter(Boolean);
+    cBox.innerHTML = rows.length
+      ? rows.join('')
+      : `<div class="muted" style="font-size:12px;">У ${USERS[u].name} нет активных контрактов.</div>`;
+  }
+}
+
+function devCancelSingleContract(slot) {
+  if (activeUser !== 'dimas') return;
+  const u = document.getElementById('devTargetUser').value;
+  const p = state.players[u];
+  const c = p?.contracts?.[slot];
+  if (!c) { toast('В этом слоте нет активного контракта'); return; }
+  if (!confirm(`Чисто отменить контракт «${c.title}» у ${USERS[u].name}?
+
+Слот освободится для перекрута, незавершённая запись уберётся из Дневника без дропа, бана и штрафа — тайтл сможет выпасть снова.`)) return;
+
+  const title = c.title;
+  const diaryId = c.diaryId;
+  p.contracts[slot] = null;
+
+  // Remove user's uncompleted ('playing') diary record cleanly without ban/trash/drop
+  const dIdx = state.diary.findIndex(d => d.id === diaryId || (normTitle(d.title) === normTitle(title) && d.users?.[u]?.status === 'playing'));
+  if (dIdx !== -1) {
+    const d = state.diary[dIdx];
+    if (d.users?.[u] && d.users[u].status === 'playing' && !d.users[u].rewarded) {
+      delete d.users[u];
+      if (!d.users.dimas && !d.users.leha) {
+        state.diary.splice(dIdx, 1);
+        if (expandedDiaryId === d.id) expandedDiaryId = null;
+      }
+    }
+  }
+
+  // Refund any open bets tied to this cancelled contract
+  let betsChanged = false;
+  const refundedUsers = new Set();
+  state.bets = (state.bets || []).filter(b => {
+    if (b.status === 'open' && b.diaryId === diaryId && b.target === u) {
+      const bp = state.players[b.bettor];
+      if (bp) {
+        bp.coins = Math.max(0, Math.round((bp.coins || 0) + (Number(b.stake) || 25)));
+        refundedUsers.add(b.bettor);
+      }
+      betsChanged = true;
+      return false;
+    }
+    return true;
+  });
+
+  // Reset slot wheel state so player can cleanly roll again
+  const ss = getSlotState(p, slot);
+  ss.pendingWinner = null;
+  ss.lastEliminated = null;
+  ss.hasSpun = false;
+
+  devLog(`чисто отменил контракт «${title}» у ${USERS[u].name} (без дропа/бана — можно перекрутить)`);
+  const patch = { ['players/' + u]: p, diary: state.diary, feed: state.feed };
+  if (betsChanged) {
+    patch.bets = state.bets;
+    refundedUsers.forEach(ru => { patch['players/' + ru] = state.players[ru]; });
+  }
+  savePaths(patch);
+  renderAll();
+  updateDevPlayerPreview();
+  toast(`↩️ Контракт «${title}» отменён! Слот свободен, тайтл не в бане.`);
 }
 
 function openDevModal() {

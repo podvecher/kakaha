@@ -750,7 +750,9 @@ function spinWheel() {
           toast(`🛡️ Щит спас «${hit.title}» от вылета!`);
           logEvent('🛡️', `щит спас «${hit.title}» на колесе!`);
           saveMyPlayer({ feed: state.feed });
+          if (typeof onWheelSpinFinished === 'function') onWheelSpinFinished();
           renderWheelArea();
+          if (typeof flushPendingRemoteSnapshot === 'function') flushPendingRemoteSnapshot();
           return;
         }
         const wheelSnapshot = ss.wheel.map(x => ({ id: x.id || '', title: x.title, type: x.type }));
@@ -760,7 +762,9 @@ function spinWheel() {
         playSound('fart');
         toast(`🚽 Выбывает: ${dropped.title}! Осталось: ${ss.wheel.length}`);
         saveMyPlayer();
+        if (typeof onWheelSpinFinished === 'function') onWheelSpinFinished();
         renderWheelArea();
+        if (typeof flushPendingRemoteSnapshot === 'function') flushPendingRemoteSnapshot();
       } else {
         let winner;
         if (ss.wheelMode === 'elim') {
@@ -772,7 +776,9 @@ function spinWheel() {
             playSound('win');
             toast(`🛡️ Щит спас «${hit.title}» в финале! Крути ещё раз!`);
             saveMyPlayer();
+            if (typeof onWheelSpinFinished === 'function') onWheelSpinFinished();
             renderWheelArea();
+            if (typeof flushPendingRemoteSnapshot === 'function') flushPendingRemoteSnapshot();
             return;
           }
           winner = ss.wheel[1 - winIdx];
@@ -785,7 +791,9 @@ function spinWheel() {
         playSound('win');
         logEvent('🎡', `выкрутил на колесе «${winner.title}»`);
         saveMyPlayer({ feed: state.feed });
+        if (typeof onWheelSpinFinished === 'function') onWheelSpinFinished();
         renderWheelArea();
+        if (typeof flushPendingRemoteSnapshot === 'function') flushPendingRemoteSnapshot();
       }
     }
   }
@@ -1031,7 +1039,7 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
         }
       } catch(e) {}
     }
-    if (!pool.length) shuffle(LOCAL_DB.filter(x => x.type==='movie' && allow(x))).forEach(pushUnique);
+    if (!pool.length && !state.apiKeys.tmdb) shuffle(LOCAL_DB.filter(x => x.type==='movie' && allow(x))).forEach(pushUnique);
   } else if (curSlot === 'series_anime') {
     const sub = getSlotState(p, 'series_anime').wheelSubType || 'mix';
     if (state.apiKeys.tmdb) {
@@ -1072,7 +1080,7 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
         }
       } catch(e) {}
     }
-    if (!pool.length) {
+    if (!pool.length && !state.apiKeys.tmdb) {
       shuffle(LOCAL_DB.filter(x => (x.type==='series' || x.type==='anime') && (sub==='mix' || x.type===sub) && allow(x))).forEach(pushUnique);
     }
   } else {
@@ -1147,7 +1155,7 @@ async function fetchPoolCandidates(curSlot, ss, targetCount, extraSkipIds = new 
         }
       } catch(e) {}
     }
-    if (!pool.length) shuffle(LOCAL_DB.filter(x => x.type==='game' && allow(x))).forEach(pushUnique);
+    if (!pool.length && !state.apiKeys.rawg) shuffle(LOCAL_DB.filter(x => x.type==='game' && allow(x))).forEach(pushUnique);
   }
   return pool;
 }
@@ -1183,7 +1191,7 @@ async function loadPoolForActiveRound() {
     toast(`⚠️ В твоём Steam нашлось мало игр под это условие (${pool.length} шт.). Попробуй ещё раз, сними галочку Steam или рероллнь условие.`);
     return;
   }
-  if (!pool.length) { toast('Ничего не нашлось — попробуй чуть ослабить фильтры!'); return; }
+  if (!pool.length) { toast('⚠️ База (TMDB/RAWG) ничего не вернула или временно не ответила — попробуй ещё раз или чуть ослабь фильтры!'); return; }
   ss.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
   applyChaosToWheel(ss);
   saveMySlot(curSlot);

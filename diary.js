@@ -141,6 +141,18 @@ function upsertDiaryUser(media, userKey, entryData) {
       extRating: media.extRating || '', url: media.url || '', users: {}
     };
     state.diary.unshift(existing);
+  } else {
+    if (!existing.poster && media.poster) existing.poster = media.poster;
+    if (!existing.url && media.url) existing.url = media.url;
+    if (!existing.desc && media.desc) existing.desc = media.desc;
+    if (!existing.year && media.year) existing.year = media.year;
+    if (!existing.origTitle && media.origTitle) existing.origTitle = media.origTitle;
+    if (!existing.tmdbId && media.tmdbId) existing.tmdbId = media.tmdbId;
+    if ((!existing.genres || !existing.genres.length) && Array.isArray(media.genres) && media.genres.length) existing.genres = media.genres;
+    if ((!existing.countries || !existing.countries.length) && Array.isArray(media.countries) && media.countries.length) existing.countries = media.countries;
+    if (!existing.runtime && media.runtime) existing.runtime = media.runtime;
+    if (!existing.episodes && media.episodes) existing.episodes = media.episodes;
+    if (!existing.extRating && media.extRating) existing.extRating = media.extRating;
   }
   const prev = existing.users[userKey] || {};
   existing.users[userKey] = { ...prev, ...entryData, updatedAt: Date.now() };
