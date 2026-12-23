@@ -1599,16 +1599,36 @@ function renderFeed() {
       if (f.techDrop.fined) fineHtml = `<div style="margin-top:4px;"><span class="tag" style="color:var(--danger);border-color:var(--danger);">⚖️ Оспорено: штраф -${pen} 🪙</span></div>`;
       else if (f.user !== activeUser) fineHtml = `<div style="margin-top:5px;"><button class="small danger" onclick="disputeFriendTechDrop('${esc(f.id)}')">⚖️ Оспорить техдроп (-${pen} 🪙)</button></div>`;
     }
+    let grinHtml = '';
+    if (f.user && f.user !== activeUser) {
+      const isGrinned = f.grinBy === activeUser;
+      grinHtml = `<button type="button" class="feed-grin-btn ${isGrinned ? 'active' : ''}" onclick="toggleFeedGrin('${esc(f.id)}')" title="${isGrinned ? 'Убрать ехидную реакцию' : 'Поугорать / потроллить'}">😁</button>`;
+    } else if (f.grinBy && USERS[f.grinBy]) {
+      const gu = USERS[f.grinBy];
+      grinHtml = `<span class="feed-grin-badge" style="color:${gu.color};" title="${esc(gu.name)} поугорал с этого события">😁 ${esc(gu.name)}</span>`;
+    }
     return `
       <div class="feed-item ${f.isDev ? 'dev-log' : ''}">
         <div class="feed-icon">${f.icon}</div>
         <div style="min-width:0;flex:1;">
           <div><b style="color:${u.color}">${u.emoji} ${u.name}</b> ${esc(f.text)}</div>
           ${fineHtml}
-          <div class="feed-time">${relTime(f.ts)}</div>
+          <div class="feed-meta-row">
+            <div class="feed-time">${relTime(f.ts)}</div>
+            ${grinHtml}
+          </div>
         </div>
       </div>`;
   }).join('');
+}
+
+function toggleFeedGrin(feedId) {
+  const item = (state.feed || []).find(f => f && f.id === feedId);
+  if (!item || !item.user || item.user === activeUser) return;
+  const active = item.grinBy === activeUser;
+  item.grinBy = active ? '' : activeUser;
+  savePaths({ feed: state.feed });
+  renderFeed();
 }
 
 /* ===================== DEV PANEL (TRANSPARENT LOGGING) ===================== */

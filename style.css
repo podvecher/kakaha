@@ -1816,3 +1816,47 @@ canvas#wheelCanvas { box-shadow: 0 0 0 3px var(--border-strong), 0 0 0 5px color
   padding: 9px 22px;
   font-size: 14px;
 }
+
+/* Feed single grinning reaction (v8.1.6) */
+.feed-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.feed-meta-row .feed-time {
+  margin-top: 0;
+}
+.feed-grin-btn {
+  min-height: 22px;
+  padding: 1px 7px;
+  font-size: 13px;
+  line-height: 1.2;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid var(--border);
+  opacity: .68;
+  transition: opacity .15s, border-color .15s, background .15s, transform .1s;
+}
+.feed-grin-btn:hover:not(:disabled) {
+  opacity: 1;
+  border-color: var(--gold);
+  background: rgba(251,191,36,.12);
+}
+.feed-grin-btn.active {
+  opacity: 1;
+  border-color: var(--gold);
+  background: rgba(251,191,36,.2);
+}
+.feed-grin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(251,191,36,.45);
+  background: rgba(251,191,36,.10);
+}

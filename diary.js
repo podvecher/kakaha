@@ -278,12 +278,13 @@ function renderDiary() {
       if (!rec || (!rec.reaction && !rec.reactionNote)) return '';
       const byKey = rec.reactionBy || friendKey();
       const byMeta = USERS[byKey] || { emoji: '💬', name: 'Друг', color: 'var(--accent)' };
-      const ico = rec.reaction === 'like' ? '👍' : (rec.reaction === 'dislike' ? '👎' : '💬');
-      const bdCol = rec.reaction === 'like' ? 'rgba(74,222,128,.45)' : (rec.reaction === 'dislike' ? 'rgba(239,83,80,.45)' : 'var(--border)');
-      const bgCol = rec.reaction === 'like' ? 'rgba(74,222,128,.08)' : (rec.reaction === 'dislike' ? 'rgba(239,83,80,.08)' : 'var(--bg2)');
+      const ico = rec.reaction === 'like' ? '👍' : (rec.reaction === 'dislike' ? '👎' : (rec.reaction === 'grin' ? '😁' : '💬'));
+      const bdCol = rec.reaction === 'like' ? 'rgba(74,222,128,.45)' : (rec.reaction === 'dislike' ? 'rgba(239,83,80,.45)' : (rec.reaction === 'grin' ? 'rgba(251,191,36,.5)' : 'var(--border)'));
+      const bgCol = rec.reaction === 'like' ? 'rgba(74,222,128,.08)' : (rec.reaction === 'dislike' ? 'rgba(239,83,80,.08)' : (rec.reaction === 'grin' ? 'rgba(251,191,36,.10)' : 'var(--bg2)'));
+      const defaultTxt = rec.reaction === 'grin' ? ' поугорал с твоей записи' : ' оценил твою запись';
       return `
         <div style="margin-top:8px;padding:6px 9px;border-radius:8px;border:1px solid ${bdCol};background:${bgCol};font-size:12px;">
-          <span style="font-weight:700;color:${byMeta.color};">${ico} ${byMeta.name}</span>${rec.reactionNote ? `: «${esc(rec.reactionNote)}»` : ' оценил твою запись'}
+          <span style="font-weight:700;color:${byMeta.color};">${ico} ${byMeta.name}</span>${rec.reactionNote ? `: «${esc(rec.reactionNote)}»` : defaultTxt}
         </div>`;
     };
 
@@ -293,11 +294,13 @@ function renderDiary() {
       const rNote = data?.reactionNote || '';
       const likeStyle = rKind === 'like' ? 'border-color:var(--dimas);background:rgba(74,222,128,.18);color:var(--dimas);' : '';
       const disStyle = rKind === 'dislike' ? 'border-color:var(--danger);background:rgba(239,83,80,.18);color:var(--danger);' : '';
+      const grinStyle = rKind === 'grin' ? 'border-color:var(--gold);background:rgba(251,191,36,.18);color:var(--gold);' : '';
       const reactControls = data ? `
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
           <div class="row" style="gap:5px;flex-wrap:nowrap;">
             <button type="button" class="small" style="${likeStyle}" onclick="toggleDiaryReaction(${d._idx},'${uKey}','like')" title="Лайк">👍</button>
             <button type="button" class="small" style="${disStyle}" onclick="toggleDiaryReaction(${d._idx},'${uKey}','dislike')" title="Дизлайк">👎</button>
+            <button type="button" class="small" style="${grinStyle}" onclick="toggleDiaryReaction(${d._idx},'${uKey}','grin')" title="Поугорать / потроллить">😁</button>
             <input id="reactNote_${d._idx}" value="${esc(rNote)}" maxlength="180" placeholder="Коммент другу (напр. респект!)" style="flex:1;min-width:0;padding:4px 8px;font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveDiaryReactionComment(${d._idx},'${uKey}');}">
             <button type="button" class="small primary" onclick="saveDiaryReactionComment(${d._idx},'${uKey}')" title="Отправить комментарий">💬</button>
           </div>
@@ -606,13 +609,13 @@ function toggleDiaryReaction(idx, targetUser, kind) {
   u.reactionTs = Date.now();
 
   if (nextKind) {
-    const ico = nextKind === 'like' ? '👍' : '👎';
-    const verb = nextKind === 'like' ? 'лайкнул запись' : 'дизлайкнул запись';
+    const ico = nextKind === 'like' ? '👍' : (nextKind === 'dislike' ? '👎' : '😁');
+    const verb = nextKind === 'like' ? 'лайкнул запись' : (nextKind === 'dislike' ? 'дизлайкнул запись' : 'поугорал с записи');
     const noteSuffix = note ? `: «${note}»` : '';
     logEvent(ico, `${verb} ${USERS[targetUser].name} «${d.title}»${noteSuffix}`);
     if (nextKind === 'dislike') playSound('fart');
     savePaths({ diary: state.diary, feed: state.feed });
-    toast(nextKind === 'like' ? '👍 Лайк отправлен другу!' : '👎 Дизлайк отправлен другу!');
+    toast(nextKind === 'like' ? '👍 Лайк отправлен другу!' : (nextKind === 'dislike' ? '👎 Дизлайк отправлен другу!' : '😁 Троллинг отправлен другу!'));
   } else {
     savePaths({ diary: state.diary });
     toast('Реакция убрана');
@@ -636,7 +639,7 @@ function saveDiaryReactionComment(idx, targetUser) {
   u.reactionTs = Date.now();
 
   if (note && note !== prevNote) {
-    const ico = u.reaction === 'like' ? '👍' : (u.reaction === 'dislike' ? '👎' : '💬');
+    const ico = u.reaction === 'like' ? '👍' : (u.reaction === 'dislike' ? '👎' : (u.reaction === 'grin' ? '😁' : '💬'));
     logEvent(ico, `прокомментировал запись ${USERS[targetUser].name} «${d.title}»: «${note}»`);
     savePaths({ diary: state.diary, feed: state.feed });
     toast('💬 Комментарий отправлен другу!');
