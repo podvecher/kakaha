@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=8.1.6">
+<link rel="stylesheet" href="style.css?v=8.2">
 </head>
 <body data-theme="kakaha">
 
@@ -815,6 +815,36 @@
 </div>
 
 
+
+<!-- KAKAHA WRAPPED MODAL (v8.2) -->
+<div id="wrappedModal" class="modal-bg" onclick="if(event.target===this)closeModal('wrappedModal')">
+  <div class="modal wrapped-modal">
+    <div class="wrapped-top-bar">
+      <div class="row" style="gap:6px;flex-wrap:wrap;">
+        <span style="font-weight:800;font-size:15px;">✨ Kakaha Wrapped</span>
+        <div class="wrapped-seg">
+          <button type="button" class="small" id="wrModeMonth" onclick="setWrappedPeriodType('month')">Месяц</button>
+          <button type="button" class="small" id="wrModeYear" onclick="setWrappedPeriodType('year')">Год</button>
+        </div>
+        <select id="wrPeriodSelect" onchange="setWrappedPeriodValue(this.value)" style="padding:4px 8px;font-size:12px;"></select>
+      </div>
+      <button type="button" class="small" onclick="closeModal('wrappedModal')">✕</button>
+    </div>
+    <div class="wrapped-scope-bar">
+      <button type="button" class="small" id="wrScopeDimas" onclick="setWrappedScope('dimas')">👑 Димас</button>
+      <button type="button" class="small" id="wrScopeLeha" onclick="setWrappedScope('leha')">🧻 Лёха</button>
+      <button type="button" class="small" id="wrScopeDuel" onclick="setWrappedScope('duel')">⚔️ Битва двоих</button>
+    </div>
+    <div id="wrappedProgress" class="wrapped-progress"></div>
+    <div id="wrappedStage" class="wrapped-stage"></div>
+    <div class="wrapped-nav">
+      <button type="button" class="small" id="wrPrevBtn" onclick="stepWrappedSlide(-1)">← Назад</button>
+      <span id="wrCounter" class="muted" style="font-size:12px;font-weight:700;">1 / 1</span>
+      <button type="button" class="small primary" id="wrNextBtn" onclick="stepWrappedSlide(1)">Дальше →</button>
+    </div>
+  </div>
+</div>
+
 <!-- ROOSTER COMPLETION CELEBRATION MODAL (v8.1.2) -->
 <div id="roosterCongratsModal" class="modal-bg" onclick="if(event.target===this)closeModal('roosterCongratsModal')">
   <div class="modal rooster-congrats-modal">
@@ -1317,11 +1347,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=8.1.6"></script>
-<script src="profile.js?v=8.1.6"></script>
-<script src="wheel.js?v=8.1.6"></script>
-<script src="diary.js?v=8.1.6"></script>
-<script src="app.js?v=8.1.6"></script>
-<script src="extras.js?v=8.1.6"></script>
+<script src="data.js?v=8.2"></script>
+<script src="profile.js?v=8.2"></script>
+<script src="wheel.js?v=8.2"></script>
+<script src="diary.js?v=8.2"></script>
+<script src="app.js?v=8.2"></script>
+<script src="extras.js?v=8.2"></script>
 </body>
 </html>

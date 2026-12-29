@@ -867,3 +867,501 @@ function initKakahaV8() {
 }
 
 initKakahaV8();
+
+/* ===================== v8.2: KAKAHA WRAPPED (INTERACTIVE STORIES) ===================== */
+const WRAPPED_MONTH_NAMES = [
+  'Январь','Февраль','Март','Апрель','Май','Июнь',
+  'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'
+];
+
+const wrappedState = {
+  periodType: 'month',
+  periodValue: '',
+  scope: 'dimas',
+  slideIdx: 0,
+  slides: [],
+  touchStartX: 0
+};
+
+function getWrappedTimestampBounds(periodType, periodValue) {
+  if (periodType === 'year') {
+    const y = Number(periodValue) || new Date().getFullYear();
+    return {
+      start: new Date(y, 0, 1, 0, 0, 0, 0).getTime(),
+      end: new Date(y + 1, 0, 1, 0, 0, 0, 0).getTime(),
+      label: `${y} год`
+    };
+  }
+  const parts = String(periodValue || '').split('-');
+  const y = Number(parts[0]) || new Date().getFullYear();
+  const m = (Number(parts[1]) || (new Date().getMonth() + 1)) - 1;
+  return {
+    start: new Date(y, m, 1, 0, 0, 0, 0).getTime(),
+    end: new Date(y, m + 1, 1, 0, 0, 0, 0).getTime(),
+    label: `${WRAPPED_MONTH_NAMES[m] || ''} ${y}`
+  };
+}
+
+function collectWrappedAvailablePeriods(periodType) {
+  const now = new Date();
+  const keys = new Set();
+  const addTs = ts => {
+    const n = Number(ts);
+    if (!n || n < 1577836800000) return;
+    const d = new Date(n);
+    if (periodType === 'year') keys.add(String(d.getFullYear()));
+    else keys.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  };
+  addTs(now.getTime());
+  (state.diary || []).forEach(d => {
+    ['dimas', 'leha'].forEach(u => {
+      if (d.users?.[u]?.updatedAt) addTs(d.users[u].updatedAt);
+    });
+  });
+  ['dimas', 'leha'].forEach(u => {
+    (state.players?.[u]?.wheelHistory || []).forEach(h => addTs(h.ts));
+  });
+  (state.feed || []).forEach(f => addTs(f.ts));
+  return [...keys].sort().reverse();
+}
+
+function computeUserWrappedStats(userKey, bounds) {
+  const inRange = ts => {
+    const n = Number(ts) || 0;
+    return n >= bounds.start && n < bounds.end;
+  };
+  const p = state.players?.[userKey] || {};
+  const otherKey = userKey === 'dimas' ? 'leha' : 'dimas';
+
+  const doneItems = [];
+  const droppedItems = [];
+  const techDrops = [];
+  const ratedItems = [];
+  const reviews = [];
+  let fromEventCount = 0;
+  let offEventCount = 0;
+  let totalHours = 0;
+  let platinums = 0;
+  const byType = { movie: 0, game: 0, series: 0, anime: 0 };
+  const genreMap = {};
+  const countryMap = {};
+  const decadeMap = {};
+  let grinsGivenDiary = 0, grinsRecvDiary = 0;
+  let likesGivenDiary = 0, dislikesGivenDiary = 0;
+  let dropsFromFriendRatings = [];
+
+  (state.diary || []).forEach(d => {
+    const u = d.users?.[userKey];
+    const f = d.users?.[otherKey];
+    if (u && inRange(u.updatedAt)) {
+      const hrs = Number(u.hours) || (d.runtime ? +(d.runtime / 60).toFixed(1) : (d.type === 'movie' ? 2 : 0));
+      const rating = Number(u.rating) || 0;
+      const itemPack = { entry: d, rec: u, hrs, rating };
+
+      if (u.status === 'done') {
+        doneItems.push(itemPack);
+        totalHours += hrs;
+        if (byType[d.type] !== undefined) byType[d.type]++;
+        else byType.movie++;
+        if (u.fromEvent) fromEventCount++; else offEventCount++;
+        if (u.platinum) platinums++;
+        (d.genres || []).forEach(g => { genreMap[g] = (genreMap[g] || 0) + 1; });
+        (d.countries || []).forEach(c => { countryMap[c] = (countryMap[c] || 0) + 1; });
+        const yr = Number(d.year);
+        if (yr >= 1920 && yr <= 2030) {
+          const dec = `${Math.floor(yr / 10) * 10}-е`;
+          decadeMap[dec] = (decadeMap[dec] || 0) + 1;
+        }
+        if (u.fromDrop && rating > 0) dropsFromFriendRatings.push(rating);
+      } else if (u.status === 'dropped') {
+        droppedItems.push(itemPack);
+      } else if (u.status === 'techdrop') {
+        techDrops.push(itemPack);
+      }
+
+      if (rating > 0) ratedItems.push(itemPack);
+      const rev = String(u.review || '').trim();
+      if (rev.length >= 3) reviews.push({ title: d.title, text: rev, len: rev.length, words: rev.split(/\s+/).filter(Boolean).length, rating });
+    }
+
+    if (u && u.reaction && inRange(u.reactionTs || u.updatedAt)) {
+      if (u.reaction === 'grin') grinsRecvDiary++;
+    }
+    if (f && f.reactionBy === userKey && inRange(f.reactionTs || f.updatedAt)) {
+      if (f.reaction === 'grin') grinsGivenDiary++;
+      else if (f.reaction === 'like') likesGivenDiary++;
+      else if (f.reaction === 'dislike') dislikesGivenDiary++;
+    }
+  });
+
+  // Wheel stats
+  const wheelEvs = (p.wheelHistory || []).filter(h => inRange(h.ts));
+  const spinsTotal = wheelEvs.length;
+  const midnightSpins = wheelEvs.filter(h => { const hr = new Date(h.ts).getHours(); return hr >= 0 && hr < 5; }).length;
+  const eliminatedCount = wheelEvs.filter(h => h.outcome === 'eliminated').length;
+  const shieldsCount = wheelEvs.filter(h => h.outcome === 'shield').length;
+  const winnersCount = wheelEvs.filter(h => h.outcome === 'winner').length;
+
+  // Bets stats
+  const myBets = (state.bets || []).filter(b => b.bettor === userKey && inRange(b.ts));
+  const betsWon = myBets.filter(b => b.status === 'won');
+  const betsLost = myBets.filter(b => b.status === 'lost');
+  const betsNet = betsWon.reduce((s, b) => s + ((Number(b.payout) || 0) - (Number(b.stake) || 25)), 0)
+    - betsLost.reduce((s, b) => s + (Number(b.stake) || 25), 0);
+
+  // Feed grins
+  const feedInRange = (state.feed || []).filter(f => inRange(f.ts));
+  const grinsGivenFeed = feedInRange.filter(f => f.grinBy === userKey).length;
+  const grinsRecvFeed = feedInRange.filter(f => f.user === userKey && f.grinBy && f.grinBy !== userKey).length;
+
+  // Achievements & marathons in period
+  const achEarned = Object.values(p.achievements || {}).filter(ts => inRange(ts)).length;
+  const marathonsDone = (p.marathons || []).filter(m => m.status === 'done' && inRange(m.completedAt || m.createdAt)).length;
+
+  const avgRating = ratedItems.length ? (ratedItems.reduce((s, x) => s + x.rating, 0) / ratedItems.length) : 0;
+  const topRated = [...ratedItems].sort((a, b) => b.rating - a.rating || b.hrs - a.hrs).slice(0, 3);
+  const worstRated = [...ratedItems].sort((a, b) => a.rating - b.rating)[0] || null;
+  const longestItem = [...doneItems].filter(x => x.hrs > 0).sort((a, b) => b.hrs - a.hrs)[0] || null;
+  const shortestItem = [...doneItems].filter(x => x.hrs > 0).sort((a, b) => a.hrs - b.hrs)[0] || null;
+  const longestReview = [...reviews].sort((a, b) => b.len - a.len)[0] || null;
+  const totalReviewChars = reviews.reduce((s, r) => s + r.len, 0);
+  const totalReviewWords = reviews.reduce((s, r) => s + r.words, 0);
+
+  const topGenres = Object.entries(genreMap).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const topCountry = Object.entries(countryMap).sort((a, b) => b[1] - a[1])[0] || null;
+  const topDecade = Object.entries(decadeMap).sort((a, b) => b[1] - a[1])[0] || null;
+
+  // Critic index
+  let criticLabel = 'Пока без оценок 🤷';
+  if (ratedItems.length) {
+    if (avgRating >= 8.2) criticLabel = 'Щедрый добряк 💛';
+    else if (avgRating >= 7.0) criticLabel = 'Здоровый ценитель 🎯';
+    else if (avgRating >= 5.8) criticLabel = 'Придирчивый критик 🧐';
+    else criticLabel = 'Беспощадный душила 💀';
+  }
+
+  // Dynamic period title
+  let periodTitle = 'Спокойный зритель 🍿';
+  if (midnightSpins >= 8) periodTitle = 'Ночной лудоман 🌙';
+  else if (totalReviewChars >= 1200) periodTitle = 'Графоман клуба ✍️';
+  else if (droppedItems.length >= 3) periodTitle = 'Серийный сливщик 🚽';
+  else if (platinums >= 2) periodTitle = 'Охотник за платиной 🏆';
+  else if (betsWon.length >= 3 && betsNet > 0) periodTitle = 'Снайпер ставок 🎯';
+  else if (marathonsDone >= 1) periodTitle = 'Железный марафонец 🏃';
+  else if (doneItems.length >= 12) periodTitle = 'Контент-машина 🔥';
+  else if (grinsGivenFeed + grinsGivenDiary >= 6) periodTitle = 'Главный тролль клуба 😁';
+  else if (doneItems.length >= 5) periodTitle = 'Активный участник клуба 🎬';
+
+  // Fun hours comparison
+  const roundedHrs = +totalHours.toFixed(1);
+  let hoursFun = 'Самое время размять колесо!';
+  if (roundedHrs >= 24) {
+    const days = (roundedHrs / 24).toFixed(1);
+    const lotr = Math.max(1, Math.round(roundedHrs / 11.4));
+    hoursFun = `Это ${days} суток без сна или ~${lotr} полных марафонов «Властелина колец»!`;
+  } else if (roundedHrs >= 6) {
+    const flights = Math.max(1, Math.round(roundedHrs / 2));
+    hoursFun = `Примерно как ${flights} перелёта из Москвы в Сочи подряд.`;
+  } else if (roundedHrs > 0) {
+    hoursFun = 'Бодрое начало — дальше больше!';
+  }
+
+  return {
+    userKey, name: USERS[userKey]?.name || userKey, emoji: USERS[userKey]?.emoji || '', color: USERS[userKey]?.color || 'var(--accent)',
+    doneCount: doneItems.length, droppedCount: droppedItems.length, techDropCount: techDrops.length,
+    fromEventCount, offEventCount, totalHours: roundedHrs, hoursFun, platinums, byType,
+    avgRating, ratedCount: ratedItems.length, criticLabel, periodTitle,
+    topRated, worstRated, longestItem, shortestItem,
+    topGenres, topCountry, topDecade,
+    spinsTotal, midnightSpins, eliminatedCount, shieldsCount, winnersCount,
+    betsTotal: myBets.length, betsWonCount: betsWon.length, betsLostCount: betsLost.length, betsNet,
+    reviewsCount: reviews.length, totalReviewChars, totalReviewWords, longestReview,
+    grinsGiven: grinsGivenFeed + grinsGivenDiary, grinsRecv: grinsRecvFeed + grinsRecvDiary,
+    likesGivenDiary, dislikesGivenDiary,
+    friendDropAvg: dropsFromFriendRatings.length ? (dropsFromFriendRatings.reduce((s, v) => s + v, 0) / dropsFromFriendRatings.length) : 0,
+    achEarned, marathonsDone, droppedItems
+  };
+}
+
+function buildWrappedSlides(periodType, periodValue, scope) {
+  const bounds = getWrappedTimestampBounds(periodType, periodValue);
+  const sD = computeUserWrappedStats('dimas', bounds);
+  const sL = computeUserWrappedStats('leha', bounds);
+
+  const buildDuelHtml = () => {
+    const rows = [
+      { lbl: '✅ Закрыто тайтлов', d: sD.doneCount, l: sL.doneCount, fmt: v => String(v), higherWins: true },
+      { lbl: '⏱️ Потрачено часов', d: sD.totalHours, l: sL.totalHours, fmt: v => `${v} ч`, higherWins: true },
+      { lbl: '⭐ Средняя оценка', d: sD.avgRating, l: sL.avgRating, fmt: v => v ? v.toFixed(2) : '—', higherWins: true },
+      { lbl: '✍️ Символов в отзывах', d: sD.totalReviewChars, l: sL.totalReviewChars, fmt: v => String(v), higherWins: true },
+      { lbl: '🎡 Прокруток колеса', d: sD.spinsTotal, l: sL.spinsTotal, fmt: v => String(v), higherWins: true },
+      { lbl: '😁 Троллинг-реакций', d: sD.grinsGiven, l: sL.grinsGiven, fmt: v => String(v), higherWins: true },
+      { lbl: '🚽 Сливов в унитаз', d: sD.droppedCount, l: sL.droppedCount, fmt: v => String(v), higherWins: false }
+    ];
+    let scoreD = 0, scoreL = 0;
+    const rowsHtml = rows.map(r => {
+      let winD = false, winL = false;
+      if (r.d !== r.l && (r.d > 0 || r.l > 0)) {
+        if (r.higherWins) { winD = r.d > r.l; winL = r.l > r.d; }
+        else { winD = r.d < r.l; winL = r.l < r.d; }
+        if (winD) scoreD++;
+        if (winL) scoreL++;
+      }
+      return `
+        <div class="wr-duel-row">
+          <div class="wr-duel-val ${winD ? 'win' : ''}" style="color:var(--dimas);">${winD ? '👑 ' : ''}${r.fmt(r.d)}</div>
+          <div class="wr-duel-lbl">${r.lbl}</div>
+          <div class="wr-duel-val ${winL ? 'win' : ''}" style="color:var(--leha);">${r.fmt(r.l)}${winL ? ' 👑' : ''}</div>
+        </div>`;
+    }).join('');
+    const champ = scoreD === scoreL ? '🤝 Боевая ничья!' : (scoreD > scoreL ? '👑 Победитель периода — Димас!' : '🧻 Победитель периода — Лёха!');
+    return `
+      <div class="wr-slide-kicker">⚔️ Дуэль · ${esc(bounds.label)}</div>
+      <div class="wr-slide-title">Димас vs Лёха</div>
+      <div class="wr-duel-score"><span style="color:var(--dimas);">👑 ${scoreD}</span> : <span style="color:var(--leha);">${scoreL} 🧻</span></div>
+      <div class="wr-duel-list">${rowsHtml}</div>
+      <div class="wr-fun-box">${champ}</div>`;
+  };
+
+  if (scope === 'duel') {
+    const totalClubDone = sD.doneCount + sL.doneCount;
+    const totalClubHours = +(sD.totalHours + sL.totalHours).toFixed(1);
+    const totalClubSpins = sD.spinsTotal + sL.spinsTotal;
+    const totalClubGrins = sD.grinsGiven + sL.grinsGiven;
+    return [
+      `
+        <div class="wr-slide-kicker">✨ Клуб Kakaha · ${esc(bounds.label)}</div>
+        <div class="wr-slide-title">Общий зачёт на двоих</div>
+        <div class="wr-hero-num">${totalClubDone}</div>
+        <div class="wr-hero-sub">тайтлов закрыто вдвоём за период</div>
+        <div class="wr-mini-grid">
+          <div class="wr-mini-stat"><b>${totalClubHours} ч</b><span>общего времени</span></div>
+          <div class="wr-mini-stat"><b>${totalClubSpins}</b><span>круток колеса</span></div>
+          <div class="wr-mini-stat"><b>${totalClubGrins} 😁</b><span>троллинг-реакций</span></div>
+          <div class="wr-mini-stat"><b>${sD.achEarned + sL.achEarned} 🏆</b><span>новых ачивок</span></div>
+        </div>
+      `,
+      buildDuelHtml(),
+      `
+        <div class="wr-slide-kicker">🎭 Титулы периода · ${esc(bounds.label)}</div>
+        <div class="wr-slide-title">Кто кем стал</div>
+        <div class="wr-cards-col">
+          <div class="wr-person-card" style="border-color:var(--dimas);">
+            <div style="font-weight:800;color:var(--dimas);font-size:15px;">👑 Димас — ${esc(sD.periodTitle)}</div>
+            <div class="muted" style="font-size:12px;">${esc(sD.criticLabel)} · Закрыто ${sD.doneCount} (${sD.totalHours} ч) · Топ: ${esc(sD.topRated[0]?.entry.title || '—')}</div>
+          </div>
+          <div class="wr-person-card" style="border-color:var(--leha);">
+            <div style="font-weight:800;color:var(--leha);font-size:15px;">🧻 Лёха — ${esc(sL.periodTitle)}</div>
+            <div class="muted" style="font-size:12px;">${esc(sL.criticLabel)} · Закрыто ${sL.doneCount} (${sL.totalHours} ч) · Топ: ${esc(sL.topRated[0]?.entry.title || '—')}</div>
+          </div>
+        </div>
+      `
+    ];
+  }
+
+  const s = scope === 'leha' ? sL : sD;
+  const topPostersHtml = s.topRated.length
+    ? `<div class="wr-poster-row">${s.topRated.map((x, idx) => `
+        <div class="wr-poster-card">
+          ${x.entry.poster ? `<img src="${esc(x.entry.poster)}" alt="">` : `<div class="wr-poster-ph">${typeIcon(x.entry.type)}</div>`}
+          <div class="wr-poster-rank">#${idx + 1} · ★${x.rating}</div>
+          <div class="wr-poster-title">${esc(x.entry.title)}</div>
+        </div>`).join('')}</div>`
+    : '<p class="muted" style="text-align:center;">За этот период пока нет оценённых тайтлов.</p>';
+
+  const shameItem = s.worstRated
+    ? `<b>${esc(s.worstRated.entry.title)}</b> (★ ${s.worstRated.rating}/10)`
+    : (s.droppedItems[0] ? `🚽 Слито: <b>${esc(s.droppedItems[0].entry.title)}</b>` : 'Без провалов — чисто!');
+
+  return [
+    // Slide 1: Scale & time
+    `
+      <div class="wr-slide-kicker">${s.emoji} ${esc(s.name)} · ${esc(bounds.label)}</div>
+      <div class="wr-slide-title">Масштаб и время</div>
+      <div class="wr-hero-num" style="color:${s.color};">${s.doneCount}</div>
+      <div class="wr-hero-sub">закрыто тайтлов · <b>${s.totalHours} ч</b> всего</div>
+      <div class="wr-mini-grid">
+        <div class="wr-mini-stat"><b>🎬 ${s.byType.movie}</b><span>фильмов</span></div>
+        <div class="wr-mini-stat"><b>🎮 ${s.byType.game}</b><span>игр</span></div>
+        <div class="wr-mini-stat"><b>📺 ${s.byType.series}</b><span>сериалов</span></div>
+        <div class="wr-mini-stat"><b>⛩️ ${s.byType.anime}</b><span>аниме</span></div>
+      </div>
+      <div class="wr-fun-box">🎡 С колеса: <b>${s.fromEventCount}</b> · Вне ивента: <b>${s.offEventCount}</b><br>${esc(s.hoursFun)}</div>
+    `,
+    // Slide 2: Hall of fame & shame
+    `
+      <div class="wr-slide-kicker">🏆 Зал славы и позора · ${esc(bounds.label)}</div>
+      <div class="wr-slide-title">Лучшее и худшее</div>
+      ${topPostersHtml}
+      <div class="wr-info-list">
+        <div><span>💀 Главный провал</span><span>${shameItem}</span></div>
+        <div><span>⏳ Самый длинный забег</span><span>${s.longestItem ? `<b>${esc(s.longestItem.entry.title)}</b> (${s.longestItem.hrs} ч)` : '—'}</span></div>
+        <div><span>⚡ Самый быстрый</span><span>${s.shortestItem ? `<b>${esc(s.shortestItem.entry.title)}</b> (${s.shortestItem.hrs} ч)` : '—'}</span></div>
+        <div><span>🏆 Платины / Марафоны</span><span><b>${s.platinums}</b> плат. · <b>${s.marathonsDone}</b> мараф.</span></div>
+      </div>
+    `,
+    // Slide 3: Taste profile & Title
+    `
+      <div class="wr-slide-kicker">🎭 Профиль вкуса · ${esc(bounds.label)}</div>
+      <div class="wr-slide-title">${esc(s.periodTitle)}</div>
+      <div class="wr-badge-pill">${esc(s.criticLabel)}${s.avgRating ? ` · ср. ★ ${s.avgRating.toFixed(2)}` : ''}</div>
+      <div class="wr-info-list">
+        <div><span>🎨 Топ жанры</span><span>${s.topGenres.length ? s.topGenres.map(([g, n]) => `${esc(g)} (${n})`).join(', ') : '—'}</span></div>
+        <div><span>🌍 Любимая страна</span><span>${s.topCountry ? `${esc(s.topCountry[0])} (${s.topCountry[1]})` : '—'}</span></div>
+        <div><span>📅 Эпоха периода</span><span>${s.topDecade ? `${esc(s.topDecade[0])} (${s.topDecade[1]})` : '—'}</span></div>
+        <div><span>🏅 Ачивок получено</span><span><b>${s.achEarned}</b> шт.</span></div>
+      </div>
+    `,
+    // Slide 4: Wheel chaos & bets
+    `
+      <div class="wr-slide-kicker">🎡 Хаос колеса и ставки · ${esc(bounds.label)}</div>
+      <div class="wr-slide-title">Лудомания периода</div>
+      <div class="wr-mini-grid">
+        <div class="wr-mini-stat"><b>${s.spinsTotal}</b><span>всего круток</span></div>
+        <div class="wr-mini-stat"><b>🌙 ${s.midnightSpins}</b><span>ночных (00–05)</span></div>
+        <div class="wr-mini-stat"><b>🚽 ${s.eliminatedCount}</b><span>выбыло с колеса</span></div>
+        <div class="wr-mini-stat"><b>🛡️ ${s.shieldsCount}</b><span>спасений щитом</span></div>
+      </div>
+      <div class="wr-info-list">
+        <div><span>🎰 Ставок сделано</span><span><b>${s.betsTotal}</b> (угадано: ${s.betsWonCount}, мимо: ${s.betsLostCount})</span></div>
+        <div><span>🪙 Профит по ставкам</span><span style="color:${s.betsNet >= 0 ? 'var(--dimas)' : 'var(--danger)'};font-weight:700;">${s.betsNet >= 0 ? '+' : ''}${s.betsNet} 🪙</span></div>
+        <div><span>🚽 Сливы / 🛠️ Техдропы</span><span><b>${s.droppedCount}</b> / <b>${s.techDropCount}</b></span></div>
+      </div>
+    `,
+    // Slide 5: Reviews & trolling
+    `
+      <div class="wr-slide-kicker">✍️ Графомания и троллинг · ${esc(bounds.label)}</div>
+      <div class="wr-slide-title">Слова и угары</div>
+      <div class="wr-mini-grid">
+        <div class="wr-mini-stat"><b>${s.reviewsCount}</b><span>отзывов</span></div>
+        <div class="wr-mini-stat"><b>${s.totalReviewWords}</b><span>слов написано</span></div>
+        <div class="wr-mini-stat"><b>😁 ${s.grinsGiven}</b><span>раз потроллил</span></div>
+        <div class="wr-mini-stat"><b>😁 ${s.grinsRecv}</b><span>раз поймал угар</span></div>
+      </div>
+      ${s.longestReview ? `
+        <div class="wr-quote-box">
+          <div class="muted" style="font-size:11px;margin-bottom:4px;">Самая длинная рецензия (${s.longestReview.len} симв.) — <b>${esc(s.longestReview.title)}</b>:</div>
+          «${esc(s.longestReview.text.slice(0, 170))}${s.longestReview.text.length > 170 ? '…' : ''}»
+        </div>` : '<div class="wr-fun-box">Отзывов в этом периоде пока не было.</div>'}
+    `,
+    // Slide 6: Duel
+    buildDuelHtml(),
+    // Slide 7: Final screenshot card
+    `
+      <div class="wr-summary-card">
+        <div class="wr-slide-kicker">📸 Карточка итогов · ${esc(bounds.label)}</div>
+        <div style="font-size:22px;font-weight:900;color:${s.color};margin:2px 0;">${s.emoji} ${esc(s.name)}</div>
+        <div class="wr-badge-pill" style="margin:6px auto 12px;">${esc(s.periodTitle)}</div>
+        <div class="wr-mini-grid">
+          <div class="wr-mini-stat"><b>${s.doneCount}</b><span>закрыто</span></div>
+          <div class="wr-mini-stat"><b>${s.totalHours} ч</b><span>времени</span></div>
+          <div class="wr-mini-stat"><b>${s.avgRating ? '★ ' + s.avgRating.toFixed(1) : '—'}</b><span>ср. оценка</span></div>
+          <div class="wr-mini-stat"><b>${s.spinsTotal} 🎡</b><span>круток</span></div>
+        </div>
+        <div class="wr-info-list" style="margin-top:10px;">
+          <div><span>🏆 Топ периода</span><span><b>${esc(s.topRated[0]?.entry.title || '—')}</b></span></div>
+          <div><span>🎨 Главный жанр</span><span><b>${esc(s.topGenres[0]?.[0] || '—')}</b></span></div>
+          <div><span>😁 Троллинга</span><span>дал ${s.grinsGiven} · получил ${s.grinsRecv}</span></div>
+        </div>
+      </div>
+    `
+  ];
+}
+
+function renderWrappedView() {
+  const sel = document.getElementById('wrPeriodSelect');
+  const periods = collectWrappedAvailablePeriods(wrappedState.periodType);
+  if (!periods.includes(wrappedState.periodValue)) wrappedState.periodValue = periods[0] || '';
+  if (sel) {
+    sel.innerHTML = periods.map(v => {
+      const lbl = wrappedState.periodType === 'year'
+        ? `${v} год`
+        : `${WRAPPED_MONTH_NAMES[(Number(v.split('-')[1]) || 1) - 1]} ${v.split('-')[0]}`;
+      return `<option value="${esc(v)}" ${v === wrappedState.periodValue ? 'selected' : ''}>${esc(lbl)}</option>`;
+    }).join('');
+  }
+
+  document.getElementById('wrModeMonth')?.classList.toggle('primary', wrappedState.periodType === 'month');
+  document.getElementById('wrModeYear')?.classList.toggle('primary', wrappedState.periodType === 'year');
+  document.getElementById('wrScopeDimas')?.classList.toggle('primary', wrappedState.scope === 'dimas');
+  document.getElementById('wrScopeLeha')?.classList.toggle('primary', wrappedState.scope === 'leha');
+  document.getElementById('wrScopeDuel')?.classList.toggle('primary', wrappedState.scope === 'duel');
+
+  wrappedState.slides = buildWrappedSlides(wrappedState.periodType, wrappedState.periodValue, wrappedState.scope);
+  wrappedState.slideIdx = Math.max(0, Math.min(wrappedState.slideIdx, wrappedState.slides.length - 1));
+
+  const prog = document.getElementById('wrappedProgress');
+  if (prog) {
+    prog.innerHTML = wrappedState.slides.map((_, i) =>
+      `<button type="button" class="wrapped-seg-bar ${i <= wrappedState.slideIdx ? 'done' : ''} ${i === wrappedState.slideIdx ? 'active' : ''}" onclick="goWrappedSlide(${i})" aria-label="Слайд ${i + 1}"></button>`
+    ).join('');
+  }
+
+  const stage = document.getElementById('wrappedStage');
+  if (stage) {
+    stage.innerHTML = `<div class="wrapped-slide-anim">${wrappedState.slides[wrappedState.slideIdx] || ''}</div>`;
+  }
+
+  const cnt = document.getElementById('wrCounter');
+  if (cnt) cnt.textContent = `${wrappedState.slideIdx + 1} / ${wrappedState.slides.length}`;
+  const prevBtn = document.getElementById('wrPrevBtn');
+  const nextBtn = document.getElementById('wrNextBtn');
+  if (prevBtn) prevBtn.disabled = wrappedState.slideIdx <= 0;
+  if (nextBtn) nextBtn.textContent = wrappedState.slideIdx >= wrappedState.slides.length - 1 ? 'Закрыть ✓' : 'Дальше →';
+}
+
+function openKakahaWrapped(periodType = 'month', scope = null) {
+  wrappedState.periodType = periodType === 'year' ? 'year' : 'month';
+  wrappedState.scope = scope || activeUser || 'dimas';
+  wrappedState.slideIdx = 0;
+  const periods = collectWrappedAvailablePeriods(wrappedState.periodType);
+  wrappedState.periodValue = periods[0] || '';
+  renderWrappedView();
+  openModal('wrappedModal');
+}
+
+function setWrappedPeriodType(type) {
+  wrappedState.periodType = type === 'year' ? 'year' : 'month';
+  wrappedState.slideIdx = 0;
+  const periods = collectWrappedAvailablePeriods(wrappedState.periodType);
+  wrappedState.periodValue = periods[0] || '';
+  renderWrappedView();
+}
+
+function setWrappedPeriodValue(val) {
+  wrappedState.periodValue = val;
+  wrappedState.slideIdx = 0;
+  renderWrappedView();
+}
+
+function setWrappedScope(scope) {
+  wrappedState.scope = scope;
+  wrappedState.slideIdx = 0;
+  renderWrappedView();
+}
+
+function goWrappedSlide(idx) {
+  wrappedState.slideIdx = idx;
+  renderWrappedView();
+}
+
+function stepWrappedSlide(delta) {
+  if (delta > 0 && wrappedState.slideIdx >= wrappedState.slides.length - 1) {
+    closeModal('wrappedModal');
+    return;
+  }
+  wrappedState.slideIdx = Math.max(0, Math.min(wrappedState.slides.length - 1, wrappedState.slideIdx + delta));
+  renderWrappedView();
+}
+
+// Mobile swipe support for Kakaha Wrapped
+document.addEventListener('touchstart', e => {
+  if (!document.getElementById('wrappedModal')?.classList.contains('open')) return;
+  wrappedState.touchStartX = e.touches?.[0]?.clientX || 0;
+}, { passive: true });
+
+document.addEventListener('touchend', e => {
+  if (!document.getElementById('wrappedModal')?.classList.contains('open')) return;
+  const dx = (e.changedTouches?.[0]?.clientX || 0) - wrappedState.touchStartX;
+  if (Math.abs(dx) > 55) stepWrappedSlide(dx < 0 ? 1 : -1);
+}, { passive: true });

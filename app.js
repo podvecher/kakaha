@@ -626,7 +626,7 @@ function renderShopAndBets() {
     listBox.innerHTML = '<p class="muted">Ставок пока не было.</p>';
     return;
   }
-  listBox.innerHTML = state.bets.map(b => {
+  const renderBetCard = b => {
     const stTag = b.status === 'won' ? `<span class="tag" style="color:var(--dimas);border-color:var(--dimas);">✅ +${b.payout} 🪙</span>`
       : (b.status === 'lost' ? `<span class="tag" style="color:var(--danger);border-color:var(--danger);">❌ Мимо</span>`
       : `<span class="tag" style="color:var(--gold);border-color:var(--gold);">⏳ Ждём оценку</span>`);
@@ -641,7 +641,15 @@ function renderShopAndBets() {
         </div>
         <div class="muted" style="font-size:12px;">На оценку ${USERS[b.target].name}: <b>${guessTxt}</b> • Ставка ${b.stake} 🪙</div>
       </div>`;
-  }).join('');
+  };
+  const openBets = state.bets.filter(b => b.status === 'open');
+  const closedBets = state.bets.filter(b => b.status !== 'open');
+  listBox.innerHTML = (openBets.length ? openBets.map(renderBetCard).join('') : '<p class="muted" style="font-size:12px;">Активных ставок сейчас нет.</p>')
+    + (closedBets.length ? `
+      <details class="quiet-spoiler">
+        <summary>📜 Завершённые ставки (${closedBets.length})</summary>
+        <div class="quiet-spoiler-body">${closedBets.map(renderBetCard).join('')}</div>
+      </details>` : '');
 }
 
 function updateBetValueSelect() {
@@ -1551,21 +1559,67 @@ function renderStats() {
   const drops = (arr, u) => arr.filter(x => x.users[u]?.status === 'dropped').length;
 
   let compatHtml = '<p class="muted">Оцените хотя бы один общий тайтл!</p>', disputeHtml = '—', goldenHtml = '—';
+  let shelvesHtml = '';
   if (sharedRated.length) {
-    const diffs = sharedRated.map(x => ({ item:x, diff:Math.abs(x.users.dimas.rating-x.users.leha.rating), sum:+x.users.dimas.rating + +x.users.leha.rating }));
+    const diffs = sharedRated.map(x => ({
+      item: x,
+      dR: Number(x.users.dimas.rating),
+      lR: Number(x.users.leha.rating),
+      diff: Math.abs(Number(x.users.dimas.rating) - Number(x.users.leha.rating)),
+      sum: Number(x.users.dimas.rating) + Number(x.users.leha.rating)
+    }));
     const avgDiff = diffs.reduce((s,x)=>s+x.diff,0)/diffs.length;
     const pct = Math.max(0, Math.min(100, Math.round(100 - avgDiff * 11.5)));
-    compatHtml = `<div style="font-size:38px;font-weight:900;color:var(--gold);">${pct}%</div><div class="muted">По ${sharedRated.length} общим оценкам</div>`;
+    const verdict = pct >= 85 ? 'Духовные близнецы 🤝' : (pct >= 68 ? 'Почти на одной волне 🎬' : (pct >= 48 ? 'Спорите, но дружите ⚡' : 'Вечный баттл вкусов 🔥'));
+    compatHtml = `<div style="font-size:40px;font-weight:900;color:var(--gold);line-height:1.1;">${pct}%</div><div class="muted" style="margin-top:4px;">${verdict} · По ${sharedRated.length} общим оценкам (ср. разница ${avgDiff.toFixed(1)})</div>`;
     const td = [...diffs].sort((a,b)=>b.diff-a.diff)[0];
-    disputeHtml = `<b>${esc(td.item.title)}</b> (Д:${td.item.users.dimas.rating} vs Л:${td.item.users.leha.rating})`;
+    disputeHtml = `<b>${esc(td.item.title)}</b> (Д:${td.dR} vs Л:${td.lR})`;
     const tg = [...diffs].sort((a,b)=>b.sum-a.sum)[0];
-    goldenHtml = `<b>${esc(tg.item.title)}</b> (Д:${tg.item.users.dimas.rating} • Л:${tg.item.users.leha.rating})`;
+    goldenHtml = `<b>${esc(tg.item.title)}</b> (Д:${tg.dR} • Л:${tg.lR})`;
+
+    const masterpieces = diffs.filter(x => x.dR >= 8 && x.lR >= 8).sort((a,b) => b.sum - a.sum || a.diff - b.diff).slice(0, 6);
+    const clashes = diffs.filter(x => x.diff >= 3).sort((a,b) => b.diff - a.diff || b.sum - a.sum).slice(0, 6);
+
+    const renderShelfItem = (x, mode) => `
+      <div class="compat-shelf-item">
+        ${x.item.poster ? `<img src="${esc(x.item.poster)}" alt="" loading="lazy">` : `<div class="compat-shelf-ph">${typeIcon(x.item.type)}</div>`}
+        <div class="compat-shelf-copy">
+          <b title="${esc(x.item.title)}">${esc(x.item.title)}</b>
+          <span>👑 ${x.dR}/10 · 🧻 ${x.lR}/10${mode === 'clash' ? ` · Δ${x.diff}` : ''}</span>
+        </div>
+      </div>`;
+
+    if (masterpieces.length || clashes.length) {
+      shelvesHtml = `
+        <div class="compat-shelves-grid">
+          <div class="card compat-shelf-card">
+            <h3>🏆 Общие шедевры <span class="muted" style="font-size:11px;font-weight:500;">(оба ≥ 8)</span></h3>
+            ${masterpieces.length ? `<div class="compat-shelf-list">${masterpieces.map(x => renderShelfItem(x, 'gold')).join('')}</div>` : '<p class="muted" style="font-size:12px;">Пока нет общих тайтлов, которым оба поставили 8+.</p>'}
+          </div>
+          <div class="card compat-shelf-card">
+            <h3>🔥 Главные разногласия <span class="muted" style="font-size:11px;font-weight:500;">(разница ≥ 3)</span></h3>
+            ${clashes.length ? `<div class="compat-shelf-list">${clashes.map(x => renderShelfItem(x, 'clash')).join('')}</div>` : '<p class="muted" style="font-size:12px;">Пока без жёстких срачей — оценки близкие!</p>'}
+          </div>
+        </div>`;
+    }
   }
   const rD = getRankInfo(state.players.dimas.xp || 0), rL = getRankInfo(state.players.leha.xp || 0);
   box.innerHTML = `
+    <div class="card wrapped-launcher-card">
+      <div class="wrapped-launcher-copy">
+        <h2>✨ Kakaha Wrapped — Итоги клуба</h2>
+        <p class="muted" style="font-size:12.5px;">Интерактивные слайды за любой месяц или весь год: зал славы и позора, титул периода, ночные крутки, графомания, троллинг 😁 и дуэль Димас vs Лёха.</p>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;">
+        <button type="button" class="primary" onclick="openKakahaWrapped('month')">📅 Итоги месяца</button>
+        <button type="button" onclick="openKakahaWrapped('year')">🏆 Итоги года</button>
+        <button type="button" onclick="openKakahaWrapped('year','duel')">⚔️ Битва двоих</button>
+      </div>
+    </div>
     <div class="card" style="text-align:center;margin-bottom:16px;border-color:var(--gold);">
       <h2 style="justify-content:center;">🤝 Совместимость вкусов</h2>${compatHtml}
     </div>
+    ${shelvesHtml}
     <div class="kpi-grid">
       <div class="kpi"><div class="lbl">👑 Димас — Ранг</div><div class="val" style="font-size:17px;color:var(--dimas);">${esc(rD.name)}</div><div class="lbl">Закрыто: ${done(dList,'dimas')} • Ср: ${avg(dList,'dimas')} • Сливов: ${drops(dList,'dimas')}</div></div>
       <div class="kpi"><div class="lbl">🧻 Лёха — Ранг</div><div class="val" style="font-size:17px;color:var(--leha);">${esc(rL.name)}</div><div class="lbl">Закрыто: ${done(lList,'leha')} • Ср: ${avg(lList,'leha')} • Сливов: ${drops(lList,'leha')}</div></div>
@@ -2031,7 +2085,11 @@ function exportJSON() { const a = document.createElement('a'); a.href = URL.crea
 document.addEventListener('keydown', e => {
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Space' && document.getElementById('tab-wheel').classList.contains('active')) { e.preventDefault(); spinWheel(); }
-  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','wheelSettingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal','profileCosmeticsModal','dailyEventArchiveModal','roosterCongratsModal'].forEach(closeModal); }
+  if (document.getElementById('wrappedModal')?.classList.contains('open')) {
+    if (e.code === 'ArrowRight') { e.preventDefault(); if (typeof stepWrappedSlide === 'function') stepWrappedSlide(1); return; }
+    if (e.code === 'ArrowLeft') { e.preventDefault(); if (typeof stepWrappedSlide === 'function') stepWrappedSlide(-1); return; }
+  }
+  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','wheelSettingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal','profileCosmeticsModal','dailyEventArchiveModal','roosterCongratsModal','wrappedModal'].forEach(closeModal); }
 });
 
 function renderAll() {
@@ -2455,7 +2513,7 @@ function renderMarathonsModal() {
     return;
   }
 
-  box.innerHTML = list.map((m, idx) => {
+  const renderMCard = (m, idx) => {
     const ev = evaluateMarathonProgress(activeUser, m);
     const pct = ev.total ? Math.round((ev.totalDone / ev.total) * 100) : 0;
     const statusTag = m.status === 'done'
@@ -2487,7 +2545,16 @@ function renderMarathonsModal() {
             <button type="button" class="small primary" onclick="takeNextMarathonItemToDiary(${idx})">📖 Взять в Дневник</button>
           </div>` : ''}
       </div>`;
-  }).join('');
+  };
+  const indexed = list.map((m, idx) => ({ m, idx }));
+  const activeM = indexed.filter(x => x.m.status === 'active');
+  const finishedM = indexed.filter(x => x.m.status !== 'active');
+  box.innerHTML = (activeM.length ? activeM.map(x => renderMCard(x.m, x.idx)).join('') : '<p class="muted" style="text-align:center;padding:12px 0;font-size:12.5px;">Активных марафонов сейчас нет.</p>')
+    + (finishedM.length ? `
+      <details class="quiet-spoiler">
+        <summary>✅ Завершённые и архивные марафоны (${finishedM.length})</summary>
+        <div class="quiet-spoiler-body">${finishedM.map(x => renderMCard(x.m, x.idx)).join('')}</div>
+      </details>` : '');
 }
 
 function deleteMarathon(idx) {
@@ -2829,16 +2896,56 @@ function renderWheelHistory() {
     const outcomeLabel = isWinner ? 'Выпало' : (isShield ? 'Щит спас' : 'Выбыло');
     const outcomeClass = isWinner ? 'is-winner' : (isShield ? 'is-shield' : 'is-eliminated');
     const meta = [h.condition ? `Условие: ${h.condition}` : '', h.mode === 'elim' ? 'На выбывание' : 'Обычное', `${h.wheelSize || 0} сект.`].filter(Boolean).join(' · ');
+    const quickLinks = [
+      item.url ? `<a href="${esc(item.url)}" target="_blank" class="history-link-chip" title="Карточка TMDB / RAWG">🔗</a>` : '',
+      item.type !== 'game' ? `<a href="https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(item.title || '')}" target="_blank" class="history-link-chip" title="Найти на Кинопоиске">КП</a>` : `<a href="https://howlongtobeat.com/?q=${encodeURIComponent(item.title || '')}" target="_blank" class="history-link-chip" title="HowLongToBeat">HLTB</a>`
+    ].filter(Boolean).join('');
     return `<div class="wheel-history-row">
       <div class="history-outcome ${outcomeClass}">${outcomeIcon}</div>
       <div class="history-main">
-        <div class="history-title">${typeIcon(item.type)} ${esc(item.title || 'Без названия')}</div>
+        <div class="history-title">${typeIcon(item.type)} ${esc(item.title || 'Без названия')}${item.year ? ` <span class="muted" style="font-weight:500;">(${esc(item.year)})</span>` : ''}</div>
         <div class="history-meta">${esc(slotLabel)} · ${esc(ownerName)} · ${fmtDate(h.ts)}${meta ? ' · ' + esc(meta) : ''}</div>
       </div>
-      <span class="history-status ${outcomeClass}">${outcomeLabel}</span>
-      <button class="small history-save-btn" type="button" ${!state.collections?.length ? 'disabled title="Сначала создай коллекцию"' : ''} onclick="addWheelHistoryToCollection('${esc(h.id)}')">＋ В коллекцию</button>
+      <div class="history-actions">
+        <span class="history-status ${outcomeClass}">${outcomeLabel}</span>
+        ${quickLinks}
+        <button class="small" type="button" onclick="openWheelHistoryItemInfo('${esc(h.id)}')" title="Подробная карточка">ℹ️</button>
+        <button class="small history-save-btn" type="button" ${!state.collections?.length ? 'disabled title="Сначала создай коллекцию"' : ''} onclick="addWheelHistoryToCollection('${esc(h.id)}')" title="В коллекцию">＋</button>
+      </div>
     </div>`;
   }).join('');
+}
+
+function openMediaInfoCard(it, badgeLabel = 'Карточка') {
+  if (!it || !it.title) return;
+  const gLink = `https://www.google.com/search?q=${encodeURIComponent(it.title + ' ' + (TYPE_META[it.type]?.label || ''))}`;
+  document.getElementById('infoModalContent').innerHTML = `
+    <h3><span>ℹ️ ${esc(badgeLabel)}</span><button class="small" onclick="closeModal('infoModal')">✕</button></h3>
+    <div class="row" style="align-items:flex-start;flex-wrap:nowrap;">
+      ${it.poster ? `<img src="${esc(it.poster)}" style="width:100px;border-radius:10px;flex-shrink:0;">` : `<div style="width:80px;height:110px;background:var(--bg2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;">${typeIcon(it.type)}</div>`}
+      <div class="col" style="gap:6px;flex:1;min-width:0;">
+        <div style="font-size:17px;font-weight:800;">${esc(it.title)}</div>
+        <div class="muted">${typeIcon(it.type)} ${it.year || ''} ${it.extRating ? '• ★ ' + it.extRating : ''}</div>
+        ${Array.isArray(it.genres) && it.genres.length ? `<div class="muted" style="font-size:11.5px;">${it.genres.slice(0, 4).map(esc).join(' · ')}</div>` : ''}
+        <p style="font-size:13px;">${esc(it.desc || 'Описание не подгрузилось.')}</p>
+        <div class="row">
+          ${it.url ? `<a href="${esc(it.url)}" target="_blank" class="tag">🔗 Карточка</a>` : ''}
+          ${kinopoiskLinkTag(it)}${hltbLinkTag(it)}
+          <a href="${gLink}" target="_blank" class="tag">🔍 Google</a>
+        </div>
+      </div>
+    </div>`;
+  openModal('infoModal');
+}
+
+function openWheelHistoryItemInfo(historyId) {
+  const allHistory = [
+    ...(me()?.wheelHistory || []),
+    ...(friendPlayer()?.wheelHistory || [])
+  ];
+  const record = allHistory.find(h => h.id === historyId);
+  if (!record?.item) { toast('Нет данных по этой записи'); return; }
+  openMediaInfoCard(record.item, 'Из истории колеса');
 }
 
 function addWheelHistoryToCollection(historyId) {
@@ -2884,7 +2991,9 @@ function addMediaToCollection(collectionId, media, source = '') {
     return false;
   }
   const safeMedia = {
-    id: makeFeatureId('ci'), sourceId: media.id || '', type: media.type || 'movie',
+    id: makeFeatureId('ci'), sourceId: media.id || '',
+    tmdbId: media.tmdbId || '', rawgId: media.rawgId || '',
+    type: media.type || 'movie',
     title: String(media.title), year: media.year || '', poster: media.poster || '',
     desc: media.desc || '', genres: Array.isArray(media.genres) ? media.genres.slice(0, 12) : [],
     extRating: media.extRating || '', url: media.url || '',
@@ -2897,14 +3006,151 @@ function addMediaToCollection(collectionId, media, source = '') {
   return true;
 }
 
-function addCollectionItem(collectionId) {
+const selectedCollectionAc = {};
+const collectionAcTimers = {};
+
+function onCollectionSearchInput(collectionId) {
+  selectedCollectionAc[collectionId] = null;
+  clearTimeout(collectionAcTimers[collectionId]);
+  const inp = document.getElementById('collectionItemTitle_' + collectionId);
+  const box = document.getElementById('collectionAc_' + collectionId);
+  const typeEl = document.getElementById('collectionItemType_' + collectionId);
+  if (!inp || !box) return;
+  const val = inp.value.trim();
+  if (val.length < 2) { box.classList.remove('open'); box.innerHTML = ''; return; }
+  collectionAcTimers[collectionId] = setTimeout(async () => {
+    const items = await searchMedia(val, typeEl?.value || 'movie');
+    if (!items.length) { box.classList.remove('open'); box.innerHTML = ''; return; }
+    box.innerHTML = items.map((it, idx) => `
+      <div class="ac-item" data-idx="${idx}">
+        ${it.poster ? `<img src="${esc(it.poster)}" alt="">` : `<div class="poster-sm">${typeIcon(it.type)}</div>`}
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:13px;">${esc(it.title)}</div>
+          <div class="muted" style="font-size:11px;">${it._fromSteam ? `<span style="color:var(--leha);">Steam • ${fmtHours(it.steamMins)}</span>` : `${it.year || '—'} ${it.extRating ? '• ★ ' + it.extRating : ''}`}</div>
+        </div>
+      </div>`).join('');
+    box.querySelectorAll('.ac-item').forEach(el => {
+      el.onclick = () => {
+        const picked = items[+el.dataset.idx];
+        selectedCollectionAc[collectionId] = picked;
+        inp.value = picked.title;
+        box.classList.remove('open');
+        addCollectionItem(collectionId);
+      };
+    });
+    box.classList.add('open');
+  }, 300);
+}
+
+async function addCollectionItem(collectionId) {
   const titleEl = document.getElementById('collectionItemTitle_' + collectionId);
   const typeEl = document.getElementById('collectionItemType_' + collectionId);
+  const box = document.getElementById('collectionAc_' + collectionId);
+  if (box) box.classList.remove('open');
   const title = (titleEl?.value || '').trim();
   if (!title) { toast('Введи название тайтла'); titleEl?.focus(); return; }
   const type = typeEl?.value || 'movie';
-  const added = addMediaToCollection(collectionId, { id: makeFeatureId('manual'), title, type }, 'вручную');
+  let media = selectedCollectionAc[collectionId];
+  selectedCollectionAc[collectionId] = null;
+  if (!media || normTitle(media.title) !== normTitle(title)) {
+    media = { id: makeFeatureId('manual'), title, type };
+    if ((type === 'game' && state.apiKeys?.rawg) || (type !== 'game' && state.apiKeys?.tmdb)) {
+      toast('🔍 Ищу постер и данные...');
+      media = await enrichMediaDetails(media);
+    }
+  }
+  const added = addMediaToCollection(collectionId, media, media.tmdbId || media.rawgId ? 'база' : 'вручную');
   if (added && titleEl) titleEl.value = '';
+}
+
+function openCollectionItemInfo(collectionId, itemId) {
+  const col = (state.collections || []).find(c => c.id === collectionId);
+  const item = col?.items?.find(x => x.id === itemId);
+  if (!item) return;
+  openMediaInfoCard(item, col.name);
+}
+
+async function enrichCollectionMetadata(collectionId) {
+  const col = (state.collections || []).find(c => c.id === collectionId);
+  if (!col || !Array.isArray(col.items) || !col.items.length) return;
+  const targets = col.items.filter(it => !it.poster || !it.url || !it.desc);
+  if (!targets.length) { toast('У всех элементов коллекции уже есть постеры и ссылки!'); return; }
+  toast(`🔄 Подтягиваю данные для ${targets.length} тайтлов...`);
+  let updated = 0;
+  for (const it of targets) {
+    try {
+      const rich = await enrichMediaDetails(it);
+      if (rich) {
+        let changed = false;
+        ['poster', 'url', 'desc', 'year', 'extRating', 'tmdbId', 'rawgId'].forEach(k => {
+          if (!it[k] && rich[k]) { it[k] = rich[k]; changed = true; }
+        });
+        if ((!it.genres || !it.genres.length) && Array.isArray(rich.genres) && rich.genres.length) {
+          it.genres = rich.genres.slice(0, 12);
+          changed = true;
+        }
+        if (changed) updated++;
+      }
+    } catch (e) {}
+  }
+  if (updated > 0) {
+    savePaths({ collections: state.collections });
+    renderCollections();
+    toast(`✅ Обновлено тайтлов в коллекции: ${updated}`);
+  } else {
+    toast('Новых данных не нашлось — проверь API-ключи TMDB/RAWG.');
+  }
+}
+
+function loadCollectionToWheel(collectionId) {
+  const col = (state.collections || []).find(c => c.id === collectionId);
+  if (!col || !Array.isArray(col.items) || !col.items.length) {
+    toast('В коллекции пока пусто!'); return;
+  }
+  const planned = col.items.filter(x => x.status !== 'done');
+  const sourceItems = planned.length >= 2 ? planned : col.items;
+  if (sourceItems.length < 2) {
+    toast('Для колеса нужно минимум 2 элемента в коллекции!'); return;
+  }
+  const p = me();
+  const counts = { movie: 0, game: 0, series_anime: 0 };
+  sourceItems.forEach(it => {
+    const sl = it.type === 'game' ? 'game' : ((it.type === 'series' || it.type === 'anime') ? 'series_anime' : 'movie');
+    counts[sl]++;
+  });
+  const targetSlot = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+  const ss = getSlotState(p, targetSlot);
+  if (p.contracts?.[targetSlot]) {
+    toast(`Слот «${SLOT_META[targetSlot].label}» занят активным контрактом!`); return;
+  }
+  if (ss.pendingWinner || (ss.hasSpun && ss.wheel.length >= 2)) {
+    toast(`Колесо в слоте «${SLOT_META[targetSlot].label}» уже крутили в этом раунде!`); return;
+  }
+  if (!ss.activeCard) {
+    ss.activeCard = { id: 'clean', cat: 'clean', name: `🗂️ Коллекция «${col.name}»`, desc: 'Собственный пул из клубной коллекции.', mult: 1.0, fp: {} };
+  }
+  p.wheelSlot = targetSlot;
+  ss.wheel = sourceItems.slice(0, 24).map(x => ({
+    id: x.sourceId || x.id,
+    tmdbId: x.tmdbId || '',
+    rawgId: x.rawgId || '',
+    type: x.type || 'movie',
+    title: x.title,
+    year: x.year || '',
+    poster: x.poster || '',
+    desc: x.desc || '',
+    genres: x.genres || [],
+    extRating: x.extRating || '',
+    url: x.url || '',
+    weight: 1,
+    addedBy: activeUser
+  }));
+  if (typeof applyChaosToWheel === 'function') applyChaosToWheel(ss);
+  saveMySlot(targetSlot);
+  renderWheelArea();
+  const wheelBtn = document.querySelector('[data-tab="wheel"]');
+  if (wheelBtn) switchTab('wheel', wheelBtn);
+  toast(`🎡 Загружено ${ss.wheel.length} вариантов из «${col.name}» на колесо!`);
 }
 
 function removeCollectionItem(collectionId, itemId) {
@@ -2952,33 +3198,48 @@ function renderCollections() {
   box.innerHTML = collections.map(c => {
     const items = Array.isArray(c.items) ? c.items : [];
     const doneCount = items.filter(x => x.status === 'done').length;
+    const needsMetaCount = items.filter(x => !x.poster || !x.url).length;
     return `<article class="club-collection-card">
       <div class="collection-card-head">
         <div class="collection-heading-copy">
           <h3>🗂️ ${esc(c.name)}</h3>
           <p>${esc(c.description || 'Подборка клуба Kakaha')}</p>
-          <span class="collection-meta">${items.length} элементов · ${doneCount} отмечено как готовое · создал ${esc(USERS[c.createdBy]?.name || 'участник')}</span>
+          <span class="collection-meta">${items.length} элементов · ${doneCount} готово · создал ${esc(USERS[c.createdBy]?.name || 'участник')}</span>
         </div>
-        <button class="small danger" type="button" onclick="deleteClubCollection('${esc(c.id)}')" title="Удалить коллекцию">🗑️</button>
+        <div class="row" style="gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+          ${items.length >= 2 ? `<button class="small primary" type="button" onclick="loadCollectionToWheel('${esc(c.id)}')" title="Загрузить коллекцию на колесо">🎡 На колесо</button>` : ''}
+          ${needsMetaCount > 0 ? `<button class="small" type="button" onclick="enrichCollectionMetadata('${esc(c.id)}')" title="Докачать постеры и ссылки из TMDB/RAWG">🔄 Постеры (${needsMetaCount})</button>` : ''}
+          <button class="small danger" type="button" onclick="deleteClubCollection('${esc(c.id)}')" title="Удалить коллекцию">🗑️</button>
+        </div>
       </div>
       <div class="collection-add-row">
-        <input id="collectionItemTitle_${esc(c.id)}" placeholder="Добавить фильм, игру, сериал…" maxlength="100" onkeydown="if(event.key==='Enter'){event.preventDefault();addCollectionItem('${esc(c.id)}')}">
-        <select id="collectionItemType_${esc(c.id)}" aria-label="Тип элемента">
+        <div class="ac-wrap collection-ac-wrap">
+          <input id="collectionItemTitle_${esc(c.id)}" autocomplete="off" placeholder="Поиск в TMDB/RAWG или вручную…" maxlength="100" oninput="onCollectionSearchInput('${esc(c.id)}')" onkeydown="if(event.key==='Enter'){event.preventDefault();addCollectionItem('${esc(c.id)}')}">
+          <div id="collectionAc_${esc(c.id)}" class="ac-list"></div>
+        </div>
+        <select id="collectionItemType_${esc(c.id)}" aria-label="Тип элемента" onchange="onCollectionSearchInput('${esc(c.id)}')">
           <option value="movie">🎬 Кино</option><option value="game">🎮 Игра</option><option value="series">📺 Сериал</option><option value="anime">⛩️ Аниме</option>
         </select>
         <button class="primary" type="button" onclick="addCollectionItem('${esc(c.id)}')">＋ Добавить</button>
       </div>
       <div class="collection-items-list">${items.length ? items.map(item => `
         <div class="collection-item ${item.status === 'done' ? 'is-done' : ''}">
-          ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : `<div class="collection-item-poster">${typeIcon(item.type)}</div>`}
+          ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy" onclick="openCollectionItemInfo('${esc(c.id)}','${esc(item.id)}')" style="cursor:pointer;">` : `<div class="collection-item-poster" onclick="openCollectionItemInfo('${esc(c.id)}','${esc(item.id)}')" style="cursor:pointer;">${typeIcon(item.type)}</div>`}
           <div class="collection-item-copy">
             <b>${esc(item.title)}</b>
             <span>${typeIcon(item.type)} ${esc(TYPE_META[item.type]?.label || 'Тайтл')}${item.year ? ' · ' + esc(item.year) : ''}${item.extRating ? ' · ★ ' + esc(item.extRating) : ''}</span>
-            ${item.notes ? `<small>${esc(item.notes)}</small>` : ''}
+            <div class="collection-item-links">
+              ${item.url ? `<a href="${esc(item.url)}" target="_blank" class="history-link-chip" title="Карточка TMDB / RAWG">🔗</a>` : ''}
+              ${item.type !== 'game'
+                ? `<a href="https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(item.title)}" target="_blank" class="history-link-chip">КП</a>`
+                : `<a href="https://howlongtobeat.com/?q=${encodeURIComponent(item.title)}" target="_blank" class="history-link-chip">HLTB</a>`}
+              ${item.notes ? `<small style="margin-left:4px;">${esc(item.notes)}</small>` : ''}
+            </div>
           </div>
-          <button class="small collection-done-btn" type="button" onclick="toggleCollectionItemDone('${esc(c.id)}','${esc(item.id)}')">${item.status === 'done' ? '↶ В планах' : '✓ Готово'}</button>
+          <button class="small collection-done-btn" type="button" onclick="openCollectionItemInfo('${esc(c.id)}','${esc(item.id)}')" title="Подробнее">ℹ️</button>
+          <button class="small collection-done-btn" type="button" onclick="toggleCollectionItemDone('${esc(c.id)}','${esc(item.id)}')">${item.status === 'done' ? '↶' : '✓'}</button>
           <button class="small danger collection-remove-btn" type="button" onclick="removeCollectionItem('${esc(c.id)}','${esc(item.id)}')" title="Убрать из коллекции">✕</button>
-        </div>`).join('') : '<div class="collection-no-items">Добавьте сюда то, что хотите посмотреть или пройти.</div>'}</div>
+        </div>`).join('') : '<div class="collection-no-items">Добавьте сюда то, что хотите посмотреть или пройти — поиск подхватит постер и рейтинг из TMDB/RAWG.</div>'}</div>
     </article>`;
   }).join('');
 }
