@@ -7,7 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=8.2">
+<link rel="stylesheet" href="style.css?v=8.2.1">
 </head>
 <body data-theme="kakaha">
 
@@ -149,6 +149,7 @@
               🎮 Из моего Steam <span id="wheelSteamCnt" style="opacity:.75;"></span>
             </label>
             <button id="btnLoadWheel" class="primary small" onclick="loadPoolForActiveRound()">🎲 Загрузить варианты</button>
+            <button id="btnLoadCollection" class="small" style="display:none;border-color:var(--gold);color:var(--gold);" onclick="openCollectionWheelModal()" title="Загрузить варианты из клубной коллекции (доступно на Чистом ролле)">🗂️ Из коллекции (150 🪙)</button>
             <button class="small" onclick="loadWheelFromRecommendations()">📨 Из вбросов</button>
             <button class="small" onclick="loadWheelFromBacklog()">📋 Из бэклога</button>
             <button class="small" onclick="clearWheel()">🚽 Смыть</button>
@@ -816,6 +817,31 @@
 
 
 
+
+<!-- COLLECTION WHEEL PICKER MODAL (v8.2.1) -->
+<div id="collectionWheelModal" class="modal-bg" onclick="if(event.target===this)closeModal('collectionWheelModal')">
+  <div class="modal" style="max-width:520px;width:95vw;">
+    <h3>
+      <span>🗂️ Загрузить из коллекции</span>
+      <button type="button" class="small" onclick="closeModal('collectionWheelModal')">✕</button>
+    </h3>
+    <div id="collectionWheelModalBody"></div>
+  </div>
+</div>
+
+<!-- COLLECTION SECTOR REPLACE MODAL (v8.2.1) -->
+<div id="collectionReplaceModal" class="modal-bg" onclick="if(event.target===this)closeModal('collectionReplaceModal')">
+  <div class="modal" style="max-width:520px;width:95vw;">
+    <h3>
+      <span>🔄 Заменить сектор из коллекции</span>
+      <button type="button" class="small" onclick="closeModal('collectionReplaceModal')">✕</button>
+    </h3>
+    <div id="collectionReplaceHeader" class="muted" style="font-size:12.5px;margin-bottom:8px;"></div>
+    <input id="collectionReplaceSearch" type="text" placeholder="🔍 Поиск по названию в этой папке..." oninput="renderCollectionReplaceList()" style="width:100%;margin-bottom:10px;">
+    <div id="collectionReplaceList" class="col-replace-list"></div>
+  </div>
+</div>
+
 <!-- KAKAHA WRAPPED MODAL (v8.2) -->
 <div id="wrappedModal" class="modal-bg" onclick="if(event.target===this)closeModal('wrappedModal')">
   <div class="modal wrapped-modal">
@@ -1347,11 +1373,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=8.2"></script>
-<script src="profile.js?v=8.2"></script>
-<script src="wheel.js?v=8.2"></script>
-<script src="diary.js?v=8.2"></script>
-<script src="app.js?v=8.2"></script>
-<script src="extras.js?v=8.2"></script>
+<script src="data.js?v=8.2.1"></script>
+<script src="profile.js?v=8.2.1"></script>
+<script src="wheel.js?v=8.2.1"></script>
+<script src="diary.js?v=8.2.1"></script>
+<script src="app.js?v=8.2.1"></script>
+<script src="extras.js?v=8.2.1"></script>
 </body>
 </html>

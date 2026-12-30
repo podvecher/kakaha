@@ -2089,7 +2089,7 @@ document.addEventListener('keydown', e => {
     if (e.code === 'ArrowRight') { e.preventDefault(); if (typeof stepWrappedSlide === 'function') stepWrappedSlide(1); return; }
     if (e.code === 'ArrowLeft') { e.preventDefault(); if (typeof stepWrappedSlide === 'function') stepWrappedSlide(-1); return; }
   }
-  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','wheelSettingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal','profileCosmeticsModal','dailyEventArchiveModal','roosterCongratsModal','wrappedModal'].forEach(closeModal); }
+  if (e.code === 'Escape') { toggleFeedPopover(false); ['diaryAddModal','infoModal','settingsModal','wheelSettingsModal','techRerollModal','sendMediaModal','mandatoryDropModal','incomingImgModal','devModal','achievementsModal','profileEditModal','banSearchModal','steamCleanerModal','techDropModal','showcaseUpgradeModal','marathonsModal','profileCosmeticsModal','dailyEventArchiveModal','roosterCongratsModal','wrappedModal','collectionWheelModal','collectionReplaceModal'].forEach(closeModal); }
 });
 
 function renderAll() {
@@ -3104,53 +3104,26 @@ async function enrichCollectionMetadata(collectionId) {
 
 function loadCollectionToWheel(collectionId) {
   const col = (state.collections || []).find(c => c.id === collectionId);
-  if (!col || !Array.isArray(col.items) || !col.items.length) {
-    toast('В коллекции пока пусто!'); return;
-  }
-  const planned = col.items.filter(x => x.status !== 'done');
-  const sourceItems = planned.length >= 2 ? planned : col.items;
-  if (sourceItems.length < 2) {
+  if (!col || !Array.isArray(col.items) || col.items.length < 2) {
     toast('Для колеса нужно минимум 2 элемента в коллекции!'); return;
   }
   const p = me();
   const counts = { movie: 0, game: 0, series_anime: 0 };
-  sourceItems.forEach(it => {
+  col.items.forEach(it => {
     const sl = it.type === 'game' ? 'game' : ((it.type === 'series' || it.type === 'anime') ? 'series_anime' : 'movie');
     counts[sl]++;
   });
   const targetSlot = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
   const ss = getSlotState(p, targetSlot);
-  if (p.contracts?.[targetSlot]) {
-    toast(`Слот «${SLOT_META[targetSlot].label}» занят активным контрактом!`); return;
+  if (!ss.activeCard || ss.activeCard.cat !== 'clean') {
+    toast(`Вытяни «Чистый ролл» в слоте «${SLOT_META[targetSlot].label}», чтобы загрузить коллекцию (150 🪙)!`);
+    return;
   }
-  if (ss.pendingWinner || (ss.hasSpun && ss.wheel.length >= 2)) {
-    toast(`Колесо в слоте «${SLOT_META[targetSlot].label}» уже крутили в этом раунде!`); return;
+  const ok = typeof applyCollectionToCleanRoll === 'function' ? applyCollectionToCleanRoll(collectionId, targetSlot) : false;
+  if (ok) {
+    const wheelBtn = document.querySelector('[data-tab="wheel"]');
+    if (wheelBtn) switchTab('wheel', wheelBtn);
   }
-  if (!ss.activeCard) {
-    ss.activeCard = { id: 'clean', cat: 'clean', name: `🗂️ Коллекция «${col.name}»`, desc: 'Собственный пул из клубной коллекции.', mult: 1.0, fp: {} };
-  }
-  p.wheelSlot = targetSlot;
-  ss.wheel = sourceItems.slice(0, 24).map(x => ({
-    id: x.sourceId || x.id,
-    tmdbId: x.tmdbId || '',
-    rawgId: x.rawgId || '',
-    type: x.type || 'movie',
-    title: x.title,
-    year: x.year || '',
-    poster: x.poster || '',
-    desc: x.desc || '',
-    genres: x.genres || [],
-    extRating: x.extRating || '',
-    url: x.url || '',
-    weight: 1,
-    addedBy: activeUser
-  }));
-  if (typeof applyChaosToWheel === 'function') applyChaosToWheel(ss);
-  saveMySlot(targetSlot);
-  renderWheelArea();
-  const wheelBtn = document.querySelector('[data-tab="wheel"]');
-  if (wheelBtn) switchTab('wheel', wheelBtn);
-  toast(`🎡 Загружено ${ss.wheel.length} вариантов из «${col.name}» на колесо!`);
 }
 
 function removeCollectionItem(collectionId, itemId) {
@@ -3207,7 +3180,7 @@ function renderCollections() {
           <span class="collection-meta">${items.length} элементов · ${doneCount} готово · создал ${esc(USERS[c.createdBy]?.name || 'участник')}</span>
         </div>
         <div class="row" style="gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-          ${items.length >= 2 ? `<button class="small primary" type="button" onclick="loadCollectionToWheel('${esc(c.id)}')" title="Загрузить коллекцию на колесо">🎡 На колесо</button>` : ''}
+          ${items.length >= 2 ? `<button class="small primary" type="button" onclick="loadCollectionToWheel('${esc(c.id)}')" title="Загрузить на колесо при выпадении «Чистого ролла» (150 🪙)">🎡 На колесо (150 🪙)</button>` : ''}
           ${needsMetaCount > 0 ? `<button class="small" type="button" onclick="enrichCollectionMetadata('${esc(c.id)}')" title="Докачать постеры и ссылки из TMDB/RAWG">🔄 Постеры (${needsMetaCount})</button>` : ''}
           <button class="small danger" type="button" onclick="deleteClubCollection('${esc(c.id)}')" title="Удалить коллекцию">🗑️</button>
         </div>

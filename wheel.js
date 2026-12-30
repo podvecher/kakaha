@@ -80,6 +80,8 @@ function rollConditionCard(slot) {
   p.wheelSlot = slot;
   ss.activeCard = card;
   ss.wheel = [];
+  ss.collectionSourceId = null;
+  ss.collectionSourceName = '';
   ss.lastEliminated = null;
   ss.hasSpun = false;
   if (card.chaos === 'elim_only') ss.wheelMode = 'elim';
@@ -417,7 +419,15 @@ function renderWheelArea() {
 
   const canSpin = isMe && ss.activeCard && !ss.pendingWinner && !slotBusy && ss.wheel.length >= 2;
   document.getElementById('spinBtn').disabled = !canSpin;
-  document.getElementById('btnLoadWheel').disabled = !isMe || !ss.activeCard || Boolean(ss.pendingWinner) || slotBusy || (Boolean(ss.hasSpun) && ss.wheel.length >= 2);
+  const wheelLockedForLoad = !isMe || !ss.activeCard || Boolean(ss.pendingWinner) || slotBusy || (Boolean(ss.hasSpun) && ss.wheel.length >= 2);
+  document.getElementById('btnLoadWheel').disabled = wheelLockedForLoad;
+  const colBtn = document.getElementById('btnLoadCollection');
+  if (colBtn) {
+    const isClean = isMe && ss.activeCard?.cat === 'clean';
+    colBtn.style.display = isClean ? 'inline-flex' : 'none';
+    colBtn.disabled = wheelLockedForLoad;
+    colBtn.textContent = ss.activeCard?.collectionPass ? '🗂️ Из коллекции ✓' : '🗂️ Из коллекции (150 🪙)';
+  }
 
   const restBtn = document.getElementById('btnRestoreSector');
   restBtn.style.display = (isMe && ss.lastEliminated && !ss.pendingWinner) ? 'inline-flex' : 'none';
@@ -680,8 +690,13 @@ function renderWheelList() {
   const totalW = ss.wheel.reduce((s, x) => s + (x.weight || 1), 0);
   const hasFreeAction = !viewingFriendWheel && ss.activeCard?.buff === 'free_shield' && ss.activeCard.freeActionLeft > 0;
   const locked = Boolean(ss.pendingWinner);
+  const canReplaceFromCol = !viewingFriendWheel && !locked && !ss.hasSpun && Boolean(ss.collectionSourceId);
 
-  box.innerHTML = ss.wheel.map((it, i) => {
+  const colHeaderHtml = ss.collectionSourceId
+    ? `<div class="col-wheel-banner"><span>🗂️ Папка: <b>${esc(ss.collectionSourceName || 'Коллекция')}</b></span>${canReplaceFromCol ? '<span class="muted">Жми 🔄 чтобы заменить сектор вручную</span>' : ''}</div>`
+    : '';
+
+  box.innerHTML = colHeaderHtml + ss.wheel.map((it, i) => {
     const pct = Math.round(((it.weight || 1) / totalW) * 100);
     const dotCls = it.addedBy === 'dimas' ? 'dot-dimas' : (it.addedBy === 'leha' ? 'dot-leha' : 'dot-auto');
     const titleStr = blind ? `??? Скрытый сектор #${i+1}` : it.title;
@@ -694,6 +709,7 @@ function renderWheelList() {
           <span class="tag">${pct}%</span>
         </div>
         <div class="row" style="gap:4px;flex-wrap:nowrap;">
+          ${canReplaceFromCol ? `<button class="small" style="border-color:var(--gold);color:var(--gold);" onclick="openCollectionReplaceModal(${i})" title="Заменить на другой тайтл из этой коллекции">🔄</button>` : ''}
           ${!blind ? `<button class="small" onclick="openItemInfo(${i})" title="Описание">ℹ️</button>` : ''}
           ${!locked && ss.wheelMode === 'elim' && !it.shield ? `<button class="small" onclick="buySectorShield('${targetUser}',${i})" title="Щит (${hasFreeAction?'Бесплатно':'50 🪙'})">🛡️</button>` : ''}
           ${!locked ? `<button class="small" onclick="buyDoubleSector('${targetUser}',${i})" title="Увеличить шанс ×2 (70 🪙)">×2</button>` : ''}
@@ -1377,6 +1393,8 @@ async function loadPoolForActiveRound() {
     }
     if (!pool.length) { toast('⚠️ База (TMDB/RAWG) ничего не вернула или временно не ответила — попробуй ещё раз или чуть ослабь фильтры!'); return; }
     ss.wheel = pool.map(x => ({ ...x, weight: 1, addedBy: 'auto' }));
+    ss.collectionSourceId = null;
+    ss.collectionSourceName = '';
     applyChaosToWheel(ss);
     rememberRecentWheelItems(activeUser, curSlot, pool);
     saveMySlot(curSlot);
@@ -1429,7 +1447,7 @@ function loadWheelFromBacklog() {
 function clearWheel() {
   const p = me(), ss = activeSlotState(p);
   if (ss.pendingWinner || (ss.hasSpun && ss.wheel.length >= 2)) { toast('После прокрутки очищать колесо нельзя!'); return; }
-  ss.wheel = []; playSound('fart'); saveMySlot(p.wheelSlot || 'movie'); renderWheelArea();
+  ss.wheel = []; ss.collectionSourceId = null; ss.collectionSourceName = ''; playSound('fart'); saveMySlot(p.wheelSlot || 'movie'); renderWheelArea();
 }
 
 function addManualToWheel() {
@@ -1528,3 +1546,246 @@ async function trashAndReplaceWheelItem(idx) {
   toast(repl.length ? `🗑️ «${it.title}» → в мусор! Заменено на «${repl[0].title}»` : `🗑️ «${it.title}» отправлен в мусор!`);
 }
 
+/* ===================== v8.2.1: PAID COLLECTION PASS ON CLEAN ROLL (150 🪙) & SECTOR REPLACE ===================== */
+const COLLECTION_WHEEL_COST = 150;
+let pendingReplaceSectorIdx = -1;
+
+function mapCollectionItemToWheelSector(x) {
+  return {
+    id: x.sourceId || x.id,
+    tmdbId: x.tmdbId || '',
+    rawgId: x.rawgId || '',
+    type: x.type || 'movie',
+    title: x.title,
+    year: x.year || '',
+    poster: x.poster || '',
+    desc: x.desc || '',
+    genres: Array.isArray(x.genres) ? x.genres : [],
+    extRating: x.extRating || '',
+    url: x.url || '',
+    weight: 1,
+    addedBy: 'auto'
+  };
+}
+
+function openCollectionWheelModal() {
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  if (!ss.activeCard || ss.activeCard.cat !== 'clean') {
+    toast('Загрузка из коллекции доступна только при выпадении «Чистого ролла»!');
+    return;
+  }
+  if (p.contracts?.[curSlot]) {
+    toast('Сначала закрой активный контракт в этом слоте!');
+    return;
+  }
+  if (ss.pendingWinner || (ss.hasSpun && ss.wheel.length >= 2)) {
+    toast('Колесо уже крутили в этом раунде!');
+    return;
+  }
+  const cols = Array.isArray(state.collections) ? state.collections : [];
+  const body = document.getElementById('collectionWheelModalBody');
+  if (!body) return;
+
+  if (!cols.length) {
+    body.innerHTML = '<p class="muted" style="text-align:center;padding:18px;">Коллекций пока нет — создай первую на вкладке «Коллекции».</p>';
+    openModal('collectionWheelModal');
+    return;
+  }
+
+  const paid = Boolean(ss.activeCard.collectionPass);
+  const spec = getEffectiveFilterSpec(curSlot, ss.activeCard);
+  const slotTarget = Math.max(2, spec.slots || 10);
+
+  const infoHtml = paid
+    ? `<div class="col-pass-banner paid">✅ Доступ к коллекциям на этот «Чистый ролл» уже оплачен! Выбери папку — подтянется до <b>${slotTarget}</b> случайных вариантов, и любой из них потом можно заменить вручную кнопкой 🔄.</div>`
+    : `<div class="col-pass-banner">🪙 Доступ к коллекциям на этот «Чистый ролл» стоит <b>${COLLECTION_WHEEL_COST} 🪙</b> (у тебя сейчас: <b>${p.coins} 🪙</b>).<br>Подтянется до <b>${slotTarget}</b> вариантов из выбранной папки, а ненужные можно будет заменить вручную кнопкой 🔄 до крутки.</div>`;
+
+  const listHtml = cols.map(c => {
+    const items = Array.isArray(c.items) ? c.items : [];
+    const plannedCnt = items.filter(x => x.status !== 'done').length;
+    const canPick = items.length >= 2;
+    return `
+      <div class="col-pick-row">
+        <div class="col-pick-copy">
+          <b>🗂️ ${esc(c.name)}</b>
+          <span class="muted" style="font-size:11.5px;">Всего: ${items.length} · В планах: ${plannedCnt} · Создал: ${esc(USERS[c.createdBy]?.name || 'участник')}</span>
+        </div>
+        <button type="button" class="small primary" ${!canPick ? 'disabled title="Нужно минимум 2 элемента"' : ''} onclick="applyCollectionToCleanRoll('${esc(c.id)}')">
+          ${paid ? '🎡 Загрузить' : `🪙 ${COLLECTION_WHEEL_COST} · Выбрать`}
+        </button>
+      </div>`;
+  }).join('');
+
+  body.innerHTML = infoHtml + `<div class="col-pick-list">${listHtml}</div>`;
+  openModal('collectionWheelModal');
+}
+
+function applyCollectionToCleanRoll(collectionId, forcedSlot = null) {
+  const p = me();
+  const curSlot = forcedSlot || p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  if (!ss.activeCard || ss.activeCard.cat !== 'clean') {
+    toast('Загрузка из коллекции доступна только при выпадении «Чистого ролла»!');
+    return false;
+  }
+  if (p.contracts?.[curSlot]) {
+    toast(`Слот «${SLOT_META[curSlot].label}» занят активным контрактом!`);
+    return false;
+  }
+  if (ss.pendingWinner || (ss.hasSpun && ss.wheel.length >= 2)) {
+    toast('Колесо в этом раунде уже крутили!');
+    return false;
+  }
+  const col = (state.collections || []).find(c => c.id === collectionId);
+  if (!col || !Array.isArray(col.items) || col.items.length < 2) {
+    toast('В коллекции должно быть минимум 2 элемента!');
+    return false;
+  }
+
+  let justPaid = false;
+  if (!ss.activeCard.collectionPass) {
+    if (p.coins < COLLECTION_WHEEL_COST) {
+      toast(`Нужно ${COLLECTION_WHEEL_COST} 🪙 для загрузки из коллекции (у тебя ${p.coins} 🪙)!`);
+      return false;
+    }
+    if (!confirm(`Потратить ${COLLECTION_WHEEL_COST} 🪙 за загрузку тайтлов из коллекции «${col.name}» на этот Чистый ролл?`)) {
+      return false;
+    }
+    addCoins(activeUser, -COLLECTION_WHEEL_COST, 0);
+    ss.activeCard.collectionPass = true;
+    justPaid = true;
+  }
+
+  const spec = getEffectiveFilterSpec(curSlot, ss.activeCard);
+  const targetCount = Math.max(2, spec.slots || 10);
+
+  const planned = shuffle(col.items.filter(x => x.status !== 'done'));
+  const doneFallback = shuffle(col.items.filter(x => x.status === 'done'));
+  const ordered = [...planned, ...doneFallback];
+
+  // Softly prefer titles not in diary / KP archive when antiRepeat is enabled, but always fill up to targetCount
+  const diaryTitles = new Set(state.diary.filter(d => d.users && d.users[activeUser]).map(d => normTitle(d.title)));
+  const fresh = [];
+  const seenFallback = [];
+  ordered.forEach(it => {
+    const nt = normTitle(it.title);
+    const alreadySeen = spec.antiRepeat && (diaryTitles.has(nt) || (it.type !== 'game' && findKpArchiveItem(activeUser, it)));
+    if (alreadySeen) seenFallback.push(it);
+    else fresh.push(it);
+  });
+
+  const picked = [...fresh, ...seenFallback].slice(0, targetCount);
+  p.wheelSlot = curSlot;
+  ss.wheel = picked.map(mapCollectionItemToWheelSector);
+  ss.collectionSourceId = col.id;
+  ss.collectionSourceName = col.name;
+  applyChaosToWheel(ss);
+
+  if (justPaid) {
+    logEvent('🗂️', `потратил ${COLLECTION_WHEEL_COST} 🪙 и загрузил коллекцию «${col.name}» на Чистый ролл (${ss.wheel.length} сект.)`);
+  }
+  savePaths({
+    ['players/' + activeUser + '/coins']: p.coins,
+    ['players/' + activeUser + '/wheelSlot']: p.wheelSlot,
+    ['players/' + activeUser + '/slotStates/' + curSlot]: ss,
+    ...(justPaid ? { feed: state.feed } : {})
+  });
+  closeModal('collectionWheelModal');
+  renderHUD();
+  renderWheelArea();
+  toast(`🗂️ Загружено ${ss.wheel.length} вариантов из «${col.name}»! Ненужные можно заменить кнопкой 🔄.`);
+  return true;
+}
+
+function openCollectionReplaceModal(sectorIdx) {
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  if (ss.hasSpun || ss.pendingWinner) {
+    toast('После начала крутки ручная замена недоступна!');
+    return;
+  }
+  if (!ss.collectionSourceId) return;
+  const currentItem = ss.wheel[sectorIdx];
+  if (!currentItem) return;
+
+  pendingReplaceSectorIdx = sectorIdx;
+  const hdr = document.getElementById('collectionReplaceHeader');
+  if (hdr) {
+    hdr.innerHTML = `Заменяем <b>${esc(currentItem.title)}</b> на другой тайтл из папки <b>«${esc(ss.collectionSourceName || 'Коллекция')}»</b>:`;
+  }
+  const searchEl = document.getElementById('collectionReplaceSearch');
+  if (searchEl) searchEl.value = '';
+  renderCollectionReplaceList();
+  openModal('collectionReplaceModal');
+  if (searchEl) setTimeout(() => searchEl.focus(), 60);
+}
+
+function renderCollectionReplaceList() {
+  const box = document.getElementById('collectionReplaceList');
+  if (!box) return;
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  const col = (state.collections || []).find(c => c.id === ss.collectionSourceId);
+  if (!col || !Array.isArray(col.items)) {
+    box.innerHTML = '<p class="muted" style="text-align:center;padding:16px;">Коллекция не найдена.</p>';
+    return;
+  }
+
+  const onWheelTitles = new Set((ss.wheel || []).map(x => normTitle(x.title)));
+  const q = (document.getElementById('collectionReplaceSearch')?.value || '').trim().toLowerCase();
+
+  let candidates = col.items.filter(it => !onWheelTitles.has(normTitle(it.title)));
+  if (q) {
+    candidates = candidates.filter(it => (it.title || '').toLowerCase().includes(q));
+  }
+  // Planned items first, then alphabetical
+  candidates.sort((a, b) => {
+    const aDone = a.status === 'done' ? 1 : 0;
+    const bDone = b.status === 'done' ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+    return String(a.title || '').localeCompare(String(b.title || ''), 'ru');
+  });
+
+  if (!candidates.length) {
+    box.innerHTML = `<p class="muted" style="text-align:center;padding:16px;">${q ? 'Ничего не нашлось по запросу.' : 'Все тайтлы из этой коллекции уже на колесе!'}</p>`;
+    return;
+  }
+
+  box.innerHTML = candidates.slice(0, 120).map(it => `
+    <div class="col-replace-row" onclick="confirmCollectionSectorReplace('${esc(it.id)}')">
+      ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : `<div class="col-replace-ph">${typeIcon(it.type)}</div>`}
+      <div class="col-replace-copy">
+        <b>${esc(it.title)}</b>
+        <span>${typeIcon(it.type)} ${it.year || '—'}${it.extRating ? ' · ★ ' + it.extRating : ''}${it.status === 'done' ? ' · ✓ готово' : ' · в планах'}</span>
+      </div>
+      <span class="tag" style="flex-shrink:0;">Выбрать</span>
+    </div>`).join('');
+}
+
+function confirmCollectionSectorReplace(collectionItemId) {
+  const p = me();
+  const curSlot = p.wheelSlot || 'movie';
+  const ss = getSlotState(p, curSlot);
+  if (ss.hasSpun || ss.pendingWinner) {
+    closeModal('collectionReplaceModal');
+    return;
+  }
+  const col = (state.collections || []).find(c => c.id === ss.collectionSourceId);
+  const picked = col?.items?.find(x => x.id === collectionItemId);
+  const old = ss.wheel[pendingReplaceSectorIdx];
+  if (!picked || !old) return;
+
+  const replacement = mapCollectionItemToWheelSector(picked);
+  replacement.weight = old.weight || 1;
+  ss.wheel.splice(pendingReplaceSectorIdx, 1, replacement);
+  pendingReplaceSectorIdx = -1;
+
+  saveMySlot(curSlot);
+  closeModal('collectionReplaceModal');
+  renderWheelArea();
+  toast(`🔄 Заменено: «${old.title}» → «${picked.title}»`);
+}
